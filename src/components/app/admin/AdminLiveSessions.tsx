@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect, useState, useCallback, useRef } from 'react'
-import { io, Socket } from 'socket.io-client'
+import { useEffect, useState, useCallback } from 'react'
 import { useAppStore } from '@/lib/store'
 import { api, ApiError } from '@/lib/api'
 import { PageHeader } from '@/components/app/AppShell'
+import LiveSessionViewer from '@/components/app/LiveSessionViewer'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -41,26 +41,9 @@ import {
   Video,
   Calendar,
   User,
-  Send,
-  Users as UsersIcon,
+  Link as LinkIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
-
-type ChatMessage = {
-  id: string
-  username: string
-  role: 'host' | 'student'
-  content: string
-  timestamp: number
-  type: 'user' | 'system'
-}
-
-type RoomUser = {
-  id: string
-  username: string
-  role: 'host' | 'student'
-  joinedAt: number
-}
 
 const STATUS_TABS = [
   { value: 'ALL', label: 'All' },
@@ -124,6 +107,7 @@ const EMPTY_FORM: FormState = {
 }
 
 export default function AdminLiveSessions() {
+  const user = useAppStore((s) => s.user)
   const [sessions, setSessions] = useState<LiveSession[]>([])
   const [loading, setLoading] = useState(true)
   const [activeStatus, setActiveStatus] = useState('ALL')
@@ -137,6 +121,35 @@ export default function AdminLiveSessions() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
+
+  const copyShareLink = (roomId: string) => {
+    const url = `${window.location.origin}/?join=${roomId}`
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard
+        .writeText(url)
+        .then(() => toast.success('Link copied to clipboard!'))
+        .catch(() => fallbackCopy(url))
+    } else {
+      fallbackCopy(url)
+    }
+  }
+
+  const fallbackCopy = (text: string) => {
+    try {
+      const ta = document.createElement('textarea')
+      ta.value = text
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.focus()
+      ta.select()
+      document.execCommand('copy')
+      document.body.removeChild(ta)
+      toast.success('Link copied to clipboard!')
+    } catch {
+      toast.error('Could not copy link. Please copy manually: ' + text)
+    }
+  }
 
   const loadSessions = useCallback(() => {
     setLoading(true)
@@ -343,6 +356,16 @@ export default function AdminLiveSessions() {
                         <Button
                           size="sm"
                           variant="outline"
+                          onClick={() => copyShareLink(s.roomId)}
+                          className="border-violet-200 text-violet-700 hover:bg-violet-50"
+                          title="Copy shareable join link"
+                        >
+                          <LinkIcon className="w-3.5 h-3.5" />
+                          Copy Link
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
                           onClick={() => changeStatus(s, 'ENDED')}
                           disabled={updatingId === s.id}
                           className="border-gray-300 text-gray-700 hover:bg-gray-100"
@@ -460,6 +483,8 @@ export default function AdminLiveSessions() {
       {viewerSession && (
         <LiveSessionViewer
           session={viewerSession}
+          username={user?.name || 'Admin'}
+          role="host"
           onClose={() => setViewerSession(null)}
         />
       )}
@@ -485,197 +510,6 @@ export default function AdminLiveSessions() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
-  )
-}
-
-function LiveSessionViewer({
-  session,
-  onClose,
-}: {
-  session: LiveSession
-  onClose: () => void
-}) {
-  const user = useAppStore((s) => s.user)
-  const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [input, setInput] = useState('')
-  const [connected, setConnected] = useState(false)
-  const [onlineUsers, setOnlineUsers] = useState<RoomUser[]>([])
-  const socketRef = useRef<Socket | null>(null)
-  const chatEndRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages])
-
-  useEffect(() => {
-    const socket = io('/?XTransformPort=3003', {
-      transports: ['websocket', 'polling'],
-      reconnection: true,
-      reconnectionAttempts: 3,
-    })
-    socketRef.current = socket
-
-    socket.on('connect', () => {
-      setConnected(true)
-      socket.emit('join-room', {
-        roomId: session.roomId,
-        username: user?.name || 'Admin',
-        role: 'host',
-      })
-      toast.success('Connected to live session')
-    })
-
-    socket.on('connect_error', () => {
-      setConnected(false)
-    })
-
-    socket.on('message-history', (data: { messages: ChatMessage[] }) => {
-      setMessages(data.messages)
-    })
-
-    socket.on('chat-message', (msg: ChatMessage) => {
-      setMessages((m) => [...m, msg])
-    })
-
-    socket.on('room-users', (data: { roomId: string; users: RoomUser[] }) => {
-      setOnlineUsers(data.users)
-    })
-
-    return () => {
-      socket.disconnect()
-      socketRef.current = null
-    }
-  }, [session.roomId, user?.name])
-
-  const sendMessage = () => {
-    if (!input.trim() || !socketRef.current) return
-    socketRef.current.emit('send-message', {
-      roomId: session.roomId,
-      content: input.trim(),
-    })
-    setInput('')
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white rounded-lg w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-red-500 to-rose-600 text-white px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-2.5 h-2.5 rounded-full bg-white animate-pulse flex-shrink-0" />
-            <div className="min-w-0">
-              <h3 className="font-bold text-sm truncate">{session.title}</h3>
-              <p className="text-xs text-white/80 truncate">
-                Host: {session.hostName} • {onlineUsers.length} online
-              </p>
-            </div>
-          </div>
-          <Button
-            size="sm"
-            onClick={onClose}
-            className="bg-white/20 hover:bg-white/30 text-white border-0"
-          >
-            <X className="w-4 h-4 mr-1" />
-            LEAVE SESSION
-          </Button>
-        </div>
-
-        {/* Body */}
-        <div className="flex-1 flex flex-col lg:flex-row min-h-0">
-          {/* Video Area */}
-          <div className="flex-1 bg-gray-900 flex items-center justify-center p-4 min-h-[200px]">
-            <div className="text-center text-white">
-              <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-red-500 to-rose-600 flex items-center justify-center mb-4 shadow-lg">
-                <Video className="w-12 h-12" />
-              </div>
-              <h4 className="text-lg font-bold mb-1">{session.title}</h4>
-              <p className="text-sm text-gray-300 mb-3">Live streaming</p>
-              <div className="inline-flex items-center gap-2 bg-red-500/20 text-red-300 px-3 py-1 rounded-full text-xs">
-                <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                {connected ? 'CONNECTED' : 'CONNECTING...'}
-              </div>
-              <p className="text-xs text-gray-400 mt-4 max-w-md">
-                {session.description ||
-                  'The host is broadcasting. Use the chat to ask questions.'}
-              </p>
-            </div>
-          </div>
-
-          {/* Chat Panel */}
-          <div className="lg:w-80 border-t lg:border-t-0 lg:border-l border-gray-200 bg-white flex flex-col h-64 lg:h-auto">
-            <div className="px-4 py-2.5 border-b border-gray-200 font-semibold text-sm text-gray-700 flex items-center justify-between">
-              <span className="flex items-center gap-2">
-                <Send className="w-4 h-4 text-orange-500" />
-                Live Chat
-              </span>
-              <span className="flex items-center gap-1 text-xs text-gray-500 font-normal">
-                <UsersIcon className="w-3.5 h-3.5" />
-                {onlineUsers.length}
-              </span>
-            </div>
-            <div className="flex-1 overflow-y-auto p-3 space-y-2 custom-scroll">
-              {messages.length === 0 && (
-                <p className="text-center text-xs text-gray-400 py-4">
-                  No messages yet. Start the conversation!
-                </p>
-              )}
-              {messages.map((m) => {
-                const isSelf = m.username === user?.name
-                if (m.type === 'system') {
-                  return (
-                    <div key={m.id} className="text-center">
-                      <span className="inline-block text-[10px] text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
-                        {m.content}
-                      </span>
-                    </div>
-                  )
-                }
-                return (
-                  <div key={m.id} className={`text-sm ${isSelf ? 'text-right' : ''}`}>
-                    <div
-                      className={`inline-block px-3 py-1.5 rounded-lg max-w-[85%] ${
-                        isSelf
-                          ? 'bg-orange-500 text-white'
-                          : m.role === 'host'
-                          ? 'bg-violet-100 text-violet-900'
-                          : 'bg-gray-100 text-gray-800'
-                      }`
-                    }>
-                      {!isSelf && (
-                        <div className={`text-[10px] font-bold mb-0.5 ${m.role === 'host' ? 'text-violet-600' : 'text-orange-600'}`}>
-                          {m.username} {m.role === 'host' && '• Host'}
-                        </div>
-                      )}
-                      <div className="text-xs">{m.content}</div>
-                    </div>
-                  </div>
-                )
-              })}
-              <div ref={chatEndRef} />
-            </div>
-            <div className="p-2 border-t border-gray-200 flex gap-2">
-              <Input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') sendMessage()
-                }}
-                placeholder="Type a message..."
-                className="h-9 text-sm"
-                disabled={!connected}
-              />
-              <Button
-                size="icon"
-                onClick={sendMessage}
-                className="bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white h-9 w-9 flex-shrink-0"
-              >
-                <Send className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   )
 }

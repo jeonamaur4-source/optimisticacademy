@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react'
 import { useAppStore } from '@/lib/store'
 import { api } from '@/lib/api'
+import type { SessionUser } from '@/lib/types'
 import Landing from '@/components/app/Landing'
 import Login from '@/components/app/Login'
 import AppShell from '@/components/app/AppShell'
+import LiveSessionViewer from '@/components/app/LiveSessionViewer'
 import AdminDashboard from '@/components/app/admin/AdminDashboard'
 import AdminStudents from '@/components/app/admin/AdminStudents'
 import AdminStudentDetail from '@/components/app/admin/AdminStudentDetail'
@@ -22,10 +24,131 @@ import StudentExams from '@/components/app/student/StudentExams'
 import StudentCertificates from '@/components/app/student/StudentCertificates'
 import StudentVideos from '@/components/app/student/StudentVideos'
 import StudentLive from '@/components/app/student/StudentLive'
+import { Loader2, AlertCircle } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+
+type LiveSession = {
+  id: string
+  title: string
+  description?: string | null
+  hostName: string
+  roomId: string
+  status: string
+  scheduledAt?: string
+}
+
+function AutoJoinHandler({
+  roomId,
+  user,
+  onClose,
+}: {
+  roomId: string
+  user: SessionUser
+  onClose: () => void
+}) {
+  const [session, setSession] = useState<LiveSession | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    api
+      .listLiveSessions()
+      .then((res: any) => {
+        if (cancelled) return
+        const sessions: LiveSession[] = res.liveSessions || res || []
+        const found = sessions.find((s) => s.roomId === roomId)
+        if (found) {
+          setSession(found)
+        } else {
+          setError(
+            'Live session not found. It may have ended or the link is invalid.',
+          )
+        }
+      })
+      .catch(() => {
+        if (cancelled) return
+        setError('Failed to load live session. Please try again.')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [roomId])
+
+  if (loading) {
+    return (
+      <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div className="bg-white rounded-lg p-8 max-w-sm w-full text-center">
+          <Loader2 className="w-10 h-10 animate-spin mx-auto mb-3 text-orange-500" />
+          <p className="text-gray-700 font-medium">Finding live session...</p>
+          <p className="text-xs text-gray-400 mt-1">Room: {roomId}</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (error || !session) {
+    return (
+      <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div className="bg-white rounded-lg p-8 max-w-sm w-full text-center">
+          <AlertCircle className="w-10 h-10 mx-auto mb-3 text-red-500" />
+          <p className="text-gray-700 font-medium mb-1">
+            Cannot join session
+          </p>
+          <p className="text-xs text-gray-500 mb-4">
+            {error || 'Unknown error'}
+          </p>
+          <Button onClick={onClose} className="bg-orange-500 hover:bg-orange-600 text-white">
+            Close
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  // Only allow joining if session is LIVE
+  if (session.status !== 'LIVE') {
+    return (
+      <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div className="bg-white rounded-lg p-8 max-w-sm w-full text-center">
+          <AlertCircle className="w-10 h-10 mx-auto mb-3 text-amber-500" />
+          <p className="text-gray-700 font-medium mb-1">
+            Session not live yet
+          </p>
+          <p className="text-xs text-gray-500 mb-4">
+            This session is currently{' '}
+            <span className="font-semibold">{session.status}</span>. Please wait
+            for the host to start it.
+          </p>
+          <Button onClick={onClose} className="bg-orange-500 hover:bg-orange-600 text-white">
+            Close
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <LiveSessionViewer
+      session={session}
+      username={user.name}
+      role={user.role === 'ADMIN' ? 'host' : 'student'}
+      onClose={onClose}
+    />
+  )
+}
 
 export default function Home() {
   const { user, token, view, setUser, setView } = useAppStore()
   const [checking, setChecking] = useState(() => !!token)
+  const [joinRoomId, setJoinRoomId] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null
+    const params = new URLSearchParams(window.location.search)
+    return params.get('join')
+  })
 
   // Check session on mount
   useEffect(() => {
@@ -55,12 +178,26 @@ export default function Home() {
     }
   }, [])
 
+  // Detect ?join=ROOM_ID URL parameter for auto-joining a live session
+  // (read once on mount via useState initializer above)
+
+  const clearJoinParam = () => {
+    setJoinRoomId(null)
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('join')
+      window.history.replaceState({}, '', url.toString())
+    }
+  }
+
   if (checking) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-orange-50 to-amber-50">
         <div className="text-center">
           <div className="w-16 h-16 border-4 border-orange-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-orange-700 font-medium">Loading The Optimistic Academy...</p>
+          <p className="text-orange-700 font-medium">
+            Loading The Optimistic Academy...
+          </p>
         </div>
       </div>
     )
@@ -103,5 +240,16 @@ export default function Home() {
     }
   }
 
-  return <AppShell>{renderView()}</AppShell>
+  return (
+    <>
+      <AppShell>{renderView()}</AppShell>
+      {joinRoomId && user && (
+        <AutoJoinHandler
+          roomId={joinRoomId}
+          user={user}
+          onClose={clearJoinParam}
+        />
+      )}
+    </>
+  )
 }

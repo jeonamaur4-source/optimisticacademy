@@ -54,7 +54,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Hash,
+  FileText,
 } from 'lucide-react'
+import { CertificateDocument } from '@/components/app/CertificateDocument'
+import { MarksheetDocument } from '@/components/app/MarksheetDocument'
 
 type Certificate = {
   id: string
@@ -118,6 +121,8 @@ export default function AdminCertificates() {
 
   // View state
   const [viewCert, setViewCert] = useState<Certificate | null>(null)
+  const [viewMode, setViewMode] = useState<'certificate' | 'marksheet'>('certificate')
+  const [studentData, setStudentData] = useState<any>(null)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -174,9 +179,17 @@ export default function AdminCertificates() {
     setEditOpen(true)
   }
 
-  const openView = (cert: Certificate) => {
+  const openView = async (cert: Certificate) => {
     setViewCert(cert)
+    setViewMode('certificate')
     setViewOpen(true)
+    // Fetch full student data for marksheet
+    try {
+      const student = await api.getStudent(cert.studentId)
+      setStudentData(student)
+    } catch {
+      setStudentData(null)
+    }
   }
 
   const handleCreate = async () => {
@@ -630,131 +643,89 @@ export default function AdminCertificates() {
       <Dialog open={viewOpen} onOpenChange={setViewOpen}>
         <DialogContent className="sm:max-w-4xl max-h-[95vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-left">CERTIFICATE PREVIEW</DialogTitle>
+            <DialogTitle className="text-left">
+              {viewMode === 'certificate' ? 'CERTIFICATE PREVIEW' : 'MARKSHEET PREVIEW'}
+            </DialogTitle>
           </DialogHeader>
 
           {viewCert && (
             <div className="space-y-4">
-              {/* Certificate */}
-              <div className="print-area bg-white">
-                <div
-                  className="relative font-serif mx-auto"
-                  style={{ aspectRatio: '1.414 / 1' }}
+              {/* Mode toggle */}
+              <div className="flex gap-2 no-print">
+                <Button
+                  size="sm"
+                  variant={viewMode === 'certificate' ? 'default' : 'outline'}
+                  onClick={() => setViewMode('certificate')}
+                  className={viewMode === 'certificate' ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white' : ''}
                 >
-                  {/* Decorative double border */}
-                  <div className="absolute inset-0 border-4 border-orange-500 rounded-md" />
-                  <div className="absolute inset-2 border-2 border-amber-400 rounded-md" />
-                  <div className="absolute inset-3 border border-orange-300 rounded-md" />
+                  <Award className="w-4 h-4 mr-1" />
+                  Certificate
+                </Button>
+                <Button
+                  size="sm"
+                  variant={viewMode === 'marksheet' ? 'default' : 'outline'}
+                  onClick={() => setViewMode('marksheet')}
+                  className={viewMode === 'marksheet' ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white' : ''}
+                >
+                  <FileText className="w-4 h-4 mr-1" />
+                  Marksheet
+                </Button>
+              </div>
 
-                  {/* Corner ornaments */}
-                  <div className="absolute top-3 left-3 w-12 h-12 border-l-4 border-t-4 border-orange-600 rounded-tl-md" />
-                  <div className="absolute top-3 right-3 w-12 h-12 border-r-4 border-t-4 border-orange-600 rounded-tr-md" />
-                  <div className="absolute bottom-3 left-3 w-12 h-12 border-l-4 border-b-4 border-orange-600 rounded-bl-md" />
-                  <div className="absolute bottom-3 right-3 w-12 h-12 border-r-4 border-b-4 border-orange-600 rounded-br-md" />
-
-                  {/* Content */}
-                  <div className="relative h-full flex flex-col items-center justify-between px-8 sm:px-16 py-8 sm:py-10 text-center">
-                    {/* Header */}
-                    <div className="flex flex-col items-center">
-                      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg ring-4 ring-orange-100">
-                        <GraduationCap className="w-9 h-9 sm:w-11 sm:h-11 text-white" />
-                      </div>
-                      <h1 className="mt-3 text-xl sm:text-3xl font-bold tracking-wider text-gray-800" style={{ fontFamily: 'Georgia, serif' }}>
-                        THE OPTIMISTIC ACADEMY
-                      </h1>
-                      <p className="text-xs sm:text-sm text-gray-600 italic mt-0.5">
-                        Dhanaula, Punjab &middot; Empowering Minds, Building Futures
-                      </p>
-                      <div className="w-24 h-0.5 bg-gradient-to-r from-transparent via-orange-500 to-transparent mt-2" />
-                    </div>
-
-                    {/* Title */}
-                    <div className="my-2">
-                      <h2
-                        className="text-2xl sm:text-4xl font-bold text-orange-700 tracking-widest"
-                        style={{ fontFamily: 'Georgia, serif' }}
-                      >
-                        CERTIFICATE
-                      </h2>
-                      <p className="text-sm sm:text-base text-gray-500 tracking-[0.3em] uppercase mt-1">
-                        of Completion
-                      </p>
-                    </div>
-
-                    {/* Body */}
-                    <div className="flex flex-col items-center max-w-2xl">
-                      <p className="text-sm sm:text-base text-gray-600 italic">
-                        This is to proudly certify that
-                      </p>
-                      <p
-                        className="mt-3 text-3xl sm:text-5xl font-bold text-gray-900 italic border-b-2 border-orange-400 px-8 pb-1"
-                        style={{ fontFamily: 'Georgia, serif' }}
-                      >
-                        {viewCert.student?.studentName || '—'}
-                      </p>
-                      <p className="mt-4 text-sm sm:text-base text-gray-700">
-                        has successfully completed the course of study in
-                      </p>
-                      <p
-                        className="mt-2 text-xl sm:text-2xl font-semibold text-orange-700"
-                        style={{ fontFamily: 'Georgia, serif' }}
-                      >
-                        {viewCert.course?.courseName || '—'}
-                      </p>
-
-                      {/* Grade */}
-                      <div className="mt-4 flex items-center gap-2">
-                        <span className="text-sm sm:text-base text-gray-600">with grade</span>
-                        <span
-                          className="inline-flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br from-orange-500 to-amber-600 text-white text-xl sm:text-2xl font-bold shadow-md"
-                          style={{ fontFamily: 'Georgia, serif' }}
-                        >
-                          {viewCert.grade}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Footer row */}
-                    <div className="w-full grid grid-cols-3 items-end gap-4 mt-2">
-                      <div className="text-center">
-                        <div className="border-t-2 border-gray-400 pt-1">
-                          <p className="text-xs sm:text-sm font-semibold text-gray-700">
-                            {formatDate(viewCert.issueDate)}
-                          </p>
-                          <p className="text-[10px] sm:text-xs text-gray-500 uppercase tracking-wider">Issue Date</p>
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-center">
-                        {/* Seal */}
-                        <div className="relative w-20 h-20 sm:w-24 sm:h-24">
-                          <div className="absolute inset-0 rounded-full border-4 border-dashed border-orange-500 flex items-center justify-center" />
-                          <div className="absolute inset-2 rounded-full bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg">
-                            <div className="text-center text-white" style={{ fontFamily: 'Georgia, serif' }}>
-                              <GraduationCap className="w-5 h-5 sm:w-6 sm:h-6 mx-auto" />
-                              <p className="text-[7px] sm:text-[8px] font-bold tracking-wider mt-0.5 leading-tight">OPTIMISTIC</p>
-                              <p className="text-[7px] sm:text-[8px] font-bold tracking-wider leading-tight">ACADEMY</p>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-center">
-                        <div className="border-t-2 border-gray-400 pt-1">
-                          <p className="text-sm sm:text-base font-semibold text-gray-700 italic" style={{ fontFamily: 'Brush Script MT, cursive' }}>
-                            Director
-                          </p>
-                          <p className="text-[10px] sm:text-xs text-gray-500 uppercase tracking-wider">Signature &amp; Seal</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Certificate number */}
-                    <div className="mt-3 flex items-center gap-2 text-[10px] sm:text-xs text-gray-500 font-mono">
-                      <Hash className="w-3 h-3" />
-                      Certificate No: {viewCert.certificateNo}
-                    </div>
+              {/* Certificate Document */}
+              {viewMode === 'certificate' && (
+                <div className="bg-white rounded-lg overflow-hidden shadow-inner">
+                  <div className="overflow-x-auto">
+                    <CertificateDocument
+                      data={{
+                        studentName: viewCert.student?.studentName || '',
+                        fatherName: studentData?.fatherName || '',
+                        courseName: viewCert.course?.courseName || '',
+                        courseGroup: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.courseGroup || '',
+                        duration: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.duration || 180,
+                        grade: viewCert.grade,
+                        certificateNo: viewCert.certificateNo,
+                        accountNo: viewCert.student?.accountNo || '',
+                        issueDate: viewCert.issueDate,
+                        admissionDate: studentData?.admissionDate || '',
+                        dob: studentData?.dob || '',
+                        image: studentData?.image,
+                      }}
+                    />
                   </div>
                 </div>
-              </div>
+              )}
+
+              {/* Marksheet Document */}
+              {viewMode === 'marksheet' && studentData && (
+                <div className="bg-white rounded-lg overflow-hidden shadow-inner">
+                  <div className="overflow-x-auto">
+                    <MarksheetDocument
+                      data={{
+                        studentName: viewCert.student?.studentName || '',
+                        fatherName: studentData?.fatherName || '',
+                        courseName: viewCert.course?.courseName || '',
+                        courseGroup: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.courseGroup || '',
+                        duration: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.duration || 180,
+                        certificateNo: viewCert.certificateNo,
+                        accountNo: viewCert.student?.accountNo || '',
+                        issueDate: viewCert.issueDate,
+                        admissionDate: studentData?.admissionDate || '',
+                        dob: studentData?.dob || '',
+                        image: studentData?.image,
+                        modules: (() => {
+                          try {
+                            const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
+                            return c?.modules ? JSON.parse(c.modules) : []
+                          } catch {
+                            return []
+                          }
+                        })(),
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Print button (hidden on print) */}
               <div className="flex justify-end gap-2 pt-3 border-t no-print">
@@ -770,7 +741,7 @@ export default function AdminCertificates() {
                   className="bg-gradient-to-r from-orange-500 to-amber-600 text-white"
                 >
                   <Printer className="w-4 h-4 mr-1" />
-                  PRINT CERTIFICATE
+                  PRINT {viewMode === 'certificate' ? 'CERTIFICATE' : 'MARKSHEET'}
                 </Button>
               </div>
             </div>
@@ -798,27 +769,6 @@ export default function AdminCertificates() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      {/* Print-only style block */}
-      <style jsx global>{`
-        @media print {
-          @page {
-            size: A4 landscape;
-            margin: 0;
-          }
-          body {
-            margin: 0;
-            padding: 0;
-          }
-          .print-area {
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            height: 100% !important;
-          }
-        }
-      `}</style>
     </div>
   )
 }

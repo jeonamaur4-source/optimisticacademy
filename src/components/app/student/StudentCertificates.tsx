@@ -12,17 +12,18 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from '@/components/ui/dialog'
 import {
   Award,
   Loader2,
   Printer,
   Eye,
-  GraduationCap,
   Calendar,
   BookOpen,
+  FileText,
 } from 'lucide-react'
+import { CertificateDocument } from '@/components/app/CertificateDocument'
+import { MarksheetDocument } from '@/components/app/MarksheetDocument'
 import { toast } from 'sonner'
 
 type Certificate = {
@@ -31,28 +32,38 @@ type Certificate = {
   issueDate: string
   grade: string
   status: string
-  course?: { id: string; courseName: string; courseGroup: string }
+  course?: { id: string; courseName: string; courseGroup: string; duration: number; modules: string }
   student?: { id: string; studentName: string; accountNo: string }
 }
 
 export default function StudentCertificates() {
   const { user } = useAppStore()
   const [certificates, setCertificates] = useState<Certificate[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !!user?.studentId)
   const [viewCert, setViewCert] = useState<Certificate | null>(null)
+  const [viewMode, setViewMode] = useState<'certificate' | 'marksheet'>('certificate')
+  const [studentData, setStudentData] = useState<any>(null)
 
   useEffect(() => {
-    if (!user?.studentId) {
-      // No studentId -> not loading. Disable rule for sync setState in effect.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setLoading(false)
-      return
-    }
+    if (!user?.studentId) return
+    let cancelled = false
     api
       .listCertificates({ studentId: user.studentId })
-      .then((res: any) => setCertificates(res.certificates || []))
-      .catch(() => toast.error('Failed to load certificates'))
-      .finally(() => setLoading(false))
+      .then((res: any) => {
+        if (cancelled) return
+        setCertificates(res.certificates || [])
+      })
+      .catch(() => {
+        if (cancelled) return
+        toast.error('Failed to load certificates')
+      })
+      .finally(() => {
+        if (cancelled) return
+        setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [user?.studentId])
 
   if (loading) {
@@ -71,11 +82,24 @@ export default function StudentCertificates() {
     return 'bg-gray-100 text-gray-700'
   }
 
+  const openView = async (cert: Certificate) => {
+    setViewCert(cert)
+    setViewMode('certificate')
+    try {
+      if (user?.studentId) {
+        const student = await api.getStudent(user.studentId)
+        setStudentData(student)
+      }
+    } catch {
+      setStudentData(null)
+    }
+  }
+
   return (
     <div>
       <PageHeader
         title="My Certificates"
-        subtitle="View and print your earned certificates"
+        subtitle="View and print your earned certificates and marksheets"
       />
 
       {certificates.length === 0 ? (
@@ -95,11 +119,10 @@ export default function StudentCertificates() {
               key={c.id}
               className="border-0 shadow-sm overflow-hidden hover:shadow-md transition-shadow"
             >
-              {/* Decorative Top Strip */}
-              <div className="h-2 bg-gradient-to-r from-emerald-500 via-amber-500 to-orange-500" />
+              <div className="h-2 bg-gradient-to-r from-amber-500 via-orange-500 to-yellow-500" />
               <CardContent className="p-5">
                 <div className="flex items-start justify-between mb-4">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center">
                     <Award className="w-6 h-6 text-white" />
                   </div>
                   <Badge className={gradeColor(c.grade)}>Grade {c.grade}</Badge>
@@ -121,8 +144,8 @@ export default function StudentCertificates() {
                   </p>
                 </div>
                 <Button
-                  onClick={() => setViewCert(c)}
-                  className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white"
+                  onClick={() => openView(c)}
+                  className="w-full bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white"
                 >
                   <Eye className="w-4 h-4" />
                   VIEW CERTIFICATE
@@ -133,112 +156,109 @@ export default function StudentCertificates() {
         </div>
       )}
 
-      {/* Certificate Viewer Modal */}
+      {/* Certificate/Marksheet Viewer Modal */}
       <Dialog open={!!viewCert} onOpenChange={(o) => !o && setViewCert(null)}>
-        <DialogContent className="sm:max-w-3xl p-0 overflow-hidden">
-          <DialogHeader className="sr-only">
-            <DialogTitle>Certificate</DialogTitle>
+        <DialogContent className="sm:max-w-4xl max-h-[95vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-left">
+              {viewMode === 'certificate' ? 'CERTIFICATE PREVIEW' : 'MARKSHEET PREVIEW'}
+            </DialogTitle>
           </DialogHeader>
-          <div className="print-area bg-white">
-            {/* Decorative Border */}
-            <div className="p-3 bg-gradient-to-br from-amber-100 via-orange-50 to-emerald-50">
-              <div className="border-4 border-double border-orange-500 rounded-lg p-6 relative">
-                {/* Corner Decorations */}
-                <div className="absolute top-2 left-2 w-10 h-10 border-l-4 border-t-4 border-emerald-500 rounded-tl" />
-                <div className="absolute top-2 right-2 w-10 h-10 border-r-4 border-t-4 border-emerald-500 rounded-tr" />
-                <div className="absolute bottom-2 left-2 w-10 h-10 border-l-4 border-b-4 border-emerald-500 rounded-bl" />
-                <div className="absolute bottom-2 right-2 w-10 h-10 border-r-4 border-b-4 border-emerald-500 rounded-br" />
 
-                {/* Header */}
-                <div className="text-center mb-4">
-                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center mx-auto mb-3 shadow-md">
-                    <GraduationCap className="w-9 h-9 text-white" />
-                  </div>
-                  <h2 className="text-2xl font-bold text-orange-700 tracking-wide">
-                    THE OPTIMISTIC ACADEMY
-                  </h2>
-                  <p className="text-xs text-gray-500 mt-1">
-                    Dhanaula, Punjab | Excellence in Education
-                  </p>
-                  <div className="mt-3 inline-block px-4 py-0.5 border-y border-orange-300">
-                    <p className="text-sm font-semibold text-gray-700 tracking-widest">
-                      CERTIFICATE OF COMPLETION
-                    </p>
+          {viewCert && (
+            <div className="space-y-3">
+              {/* Mode toggle */}
+              <div className="flex gap-2 no-print">
+                <Button
+                  size="sm"
+                  variant={viewMode === 'certificate' ? 'default' : 'outline'}
+                  onClick={() => setViewMode('certificate')}
+                  className={viewMode === 'certificate' ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white' : ''}
+                >
+                  <Award className="w-4 h-4 mr-1" />
+                  Certificate
+                </Button>
+                <Button
+                  size="sm"
+                  variant={viewMode === 'marksheet' ? 'default' : 'outline'}
+                  onClick={() => setViewMode('marksheet')}
+                  className={viewMode === 'marksheet' ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white' : ''}
+                >
+                  <FileText className="w-4 h-4 mr-1" />
+                  Marksheet
+                </Button>
+              </div>
+
+              {viewMode === 'certificate' && (
+                <div className="bg-white rounded-lg overflow-hidden shadow-inner">
+                  <div className="overflow-x-auto">
+                    <CertificateDocument
+                      data={{
+                        studentName: viewCert.student?.studentName || user?.name || '',
+                        fatherName: studentData?.fatherName || '',
+                        courseName: viewCert.course?.courseName || '',
+                        courseGroup: viewCert.course?.courseGroup || '',
+                        duration: viewCert.course?.duration || 180,
+                        grade: viewCert.grade,
+                        certificateNo: viewCert.certificateNo,
+                        accountNo: viewCert.student?.accountNo || '',
+                        issueDate: viewCert.issueDate,
+                        admissionDate: studentData?.admissionDate || '',
+                        dob: studentData?.dob || '',
+                        image: studentData?.image,
+                      }}
+                    />
                   </div>
                 </div>
+              )}
 
-                {/* Body */}
-                <div className="text-center py-4">
-                  <p className="text-sm text-gray-500 mb-2">This is to certify that</p>
-                  <p className="text-3xl font-bold text-gray-800 mb-3 font-serif">
-                    {viewCert?.student?.studentName || user?.name}
-                  </p>
-                  <p className="text-sm text-gray-600 max-w-md mx-auto mb-4">
-                    has successfully completed the course
-                  </p>
-                  <p className="text-xl font-bold text-emerald-700 mb-3">
-                    {viewCert?.course?.courseName || 'Course'}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    ({viewCert?.course?.courseGroup || 'Course Program'})
-                  </p>
-                </div>
-
-                {/* Grade Seal */}
-                <div className="flex items-center justify-center my-4">
-                  <div className="w-20 h-20 rounded-full border-4 border-orange-500 bg-orange-50 flex flex-col items-center justify-center">
-                    <p className="text-[10px] text-gray-500 uppercase">Grade</p>
-                    <p className="text-2xl font-bold text-orange-600">
-                      {viewCert?.grade || 'A'}
-                    </p>
+              {viewMode === 'marksheet' && studentData && (
+                <div className="bg-white rounded-lg overflow-hidden shadow-inner">
+                  <div className="overflow-x-auto">
+                    <MarksheetDocument
+                      data={{
+                        studentName: viewCert.student?.studentName || user?.name || '',
+                        fatherName: studentData?.fatherName || '',
+                        courseName: viewCert.course?.courseName || '',
+                        courseGroup: viewCert.course?.courseGroup || '',
+                        duration: viewCert.course?.duration || 180,
+                        certificateNo: viewCert.certificateNo,
+                        accountNo: viewCert.student?.accountNo || '',
+                        issueDate: viewCert.issueDate,
+                        admissionDate: studentData?.admissionDate || '',
+                        dob: studentData?.dob || '',
+                        image: studentData?.image,
+                        modules: (() => {
+                          try {
+                            return viewCert.course?.modules ? JSON.parse(viewCert.course.modules) : []
+                          } catch {
+                            return []
+                          }
+                        })(),
+                      }}
+                    />
                   </div>
                 </div>
+              )}
 
-                {/* Footer */}
-                <div className="flex justify-between items-end mt-6 px-4">
-                  <div className="text-center">
-                    <div className="w-32 border-b border-gray-400 mb-1" />
-                    <p className="text-xs text-gray-500">Date of Issue</p>
-                    <p className="text-sm font-semibold text-gray-700">
-                      {viewCert?.issueDate || '-'}
-                    </p>
-                  </div>
-                  <div className="text-center">
-                    <div className="w-24 h-24 rounded-full border-2 border-emerald-500 flex items-center justify-center bg-emerald-50">
-                      <div className="text-center">
-                        <Award className="w-6 h-6 text-emerald-500 mx-auto" />
-                        <p className="text-[8px] text-emerald-600 font-bold mt-0.5">OFFICIAL</p>
-                        <p className="text-[8px] text-emerald-600">SEAL</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-center">
-                    <div className="w-32 border-b border-gray-400 mb-1" />
-                    <p className="text-xs text-gray-500">Director</p>
-                    <p className="text-sm font-semibold text-gray-700">Academy Director</p>
-                  </div>
-                </div>
-
-                {/* Cert No */}
-                <p className="text-center text-[10px] text-gray-400 mt-4">
-                  Certificate No: {viewCert?.certificateNo}
-                </p>
+              <div className="flex justify-end gap-2 pt-3 border-t no-print">
+                <Button
+                  variant="destructive"
+                  onClick={() => setViewCert(null)}
+                  className="bg-red-600 hover:bg-red-700"
+                >
+                  CLOSE
+                </Button>
+                <Button
+                  onClick={() => window.print()}
+                  className="bg-gradient-to-r from-orange-500 to-amber-600 text-white"
+                >
+                  <Printer className="w-4 h-4 mr-1" />
+                  PRINT {viewMode === 'certificate' ? 'CERTIFICATE' : 'MARKSHEET'}
+                </Button>
               </div>
             </div>
-          </div>
-
-          <DialogFooter className="p-3 bg-gray-50 no-print">
-            <p className="text-xs text-gray-500 mr-auto">
-              Verify at: {viewCert?.certificateNo}
-            </p>
-            <Button
-              onClick={() => window.print()}
-              className="bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white"
-            >
-              <Printer className="w-4 h-4" />
-              PRINT CERTIFICATE
-            </Button>
-          </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
     </div>

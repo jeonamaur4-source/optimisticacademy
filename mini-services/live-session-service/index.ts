@@ -96,11 +96,27 @@ io.on('connection', (socket) => {
       messageHistory.set(roomId, hist)
       io.to(roomId).emit('chat-message', sysMsg)
 
+      // --- WebRTC signaling: notify existing users about the new user ---
+      const existingSocketIds = Array.from(room.keys()).filter(
+        (id) => id !== socket.id,
+      )
+      // Tell the new user about everyone already in the room
+      socket.emit('existing-users', { roomId, socketIds: existingSocketIds })
+      // Tell existing users to initiate a peer connection with the new user
+      socket.to(roomId).emit('user-joined-signaling', {
+        roomId,
+        socketId: socket.id,
+        username,
+        role,
+      })
+
       // Broadcast updated user list
       broadcastRoomState(roomId)
 
-      console.log(`[Live] ${username} (${role}) joined room ${roomId}. Total: ${room.size}`)
-    }
+      console.log(
+        `[Live] ${username} (${role}) joined room ${roomId}. Total: ${room.size}`,
+      )
+    },
   )
 
   // Send chat message
@@ -127,7 +143,7 @@ io.on('connection', (socket) => {
       messageHistory.set(roomId, hist)
 
       io.to(roomId).emit('chat-message', msg)
-    }
+    },
   )
 
   // Raise hand
@@ -151,6 +167,51 @@ io.on('connection', (socket) => {
       isTyping: data.isTyping,
     })
   })
+
+  // --- WebRTC signaling relay ---
+
+  // Relay an SDP offer to a specific target socket
+  socket.on(
+    'offer',
+    (data: { roomId: string; targetSocketId: string; sdp: any }) => {
+      const { roomId, targetSocketId, sdp } = data
+      io.to(targetSocketId).emit('offer', {
+        roomId,
+        from: socket.id,
+        sdp,
+      })
+    },
+  )
+
+  // Relay an SDP answer to a specific target socket
+  socket.on(
+    'answer',
+    (data: { roomId: string; targetSocketId: string; sdp: any }) => {
+      const { roomId, targetSocketId, sdp } = data
+      io.to(targetSocketId).emit('answer', {
+        roomId,
+        from: socket.id,
+        sdp,
+      })
+    },
+  )
+
+  // Relay an ICE candidate to a specific target socket
+  socket.on(
+    'ice-candidate',
+    (data: {
+      roomId: string
+      targetSocketId: string
+      candidate: any
+    }) => {
+      const { roomId, targetSocketId, candidate } = data
+      io.to(targetSocketId).emit('ice-candidate', {
+        roomId,
+        from: socket.id,
+        candidate,
+      })
+    },
+  )
 
   // Disconnect
   socket.on('disconnect', () => {
@@ -178,6 +239,13 @@ io.on('connection', (socket) => {
         if (hist.length > 50) hist.shift()
         messageHistory.set(roomId, hist)
         io.to(roomId).emit('chat-message', sysMsg)
+
+        // Notify other participants that this peer has left (so they can close
+        // their RTCPeerConnection for this socketId).
+        io.to(roomId).emit('user-left-signaling', {
+          roomId,
+          socketId: socket.id,
+        })
 
         broadcastRoomState(roomId)
 
