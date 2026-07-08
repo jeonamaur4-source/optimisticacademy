@@ -74,6 +74,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { generateIDCardHTML, generateCertificateHTML, printHTML } from '@/lib/printUtils'
 
 const avatarColors = [
   'from-orange-400 to-amber-600',
@@ -360,7 +361,17 @@ export default function AdminStudentDetail() {
   }
 
   const handlePrintIdCard = () => {
-    window.print()
+    if (!student) return
+    const html = generateIDCardHTML({
+      studentName: student.studentName,
+      fatherName: student.fatherName,
+      accountNo: student.accountNo,
+      dob: student.dob,
+      admissionDate: student.admissionDate,
+      courseName: primaryCourseName,
+      image: student.image,
+    })
+    printHTML(html)
   }
 
   const setEditField = (k: string, v: string) => {
@@ -734,7 +745,23 @@ export default function AdminStudentDetail() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => window.print()}
+                    onClick={() => {
+                      const course = student.enrollments?.find((e: any) => e.courseId === c.courseId)?.course
+                      printHTML(generateCertificateHTML({
+                        studentName: student.studentName,
+                        fatherName: student.fatherName,
+                        courseName: c.course?.courseName || '',
+                        courseGroup: course?.courseGroup || '',
+                        duration: course?.duration || 180,
+                        grade: c.grade,
+                        certificateNo: c.certificateNo,
+                        accountNo: student.accountNo,
+                        issueDate: c.issueDate,
+                        admissionDate: student.admissionDate,
+                        dob: student.dob,
+                        image: student.image,
+                      }))
+                    }}
                     className="mt-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
                   >
                     <Printer className="w-3.5 h-3.5 mr-1" /> Print

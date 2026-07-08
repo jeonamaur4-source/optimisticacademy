@@ -36,6 +36,7 @@ import {
   BookOpen,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { generateIDCardHTML, printHTML } from '@/lib/printUtils'
 
 type Student = {
   id: string
@@ -399,7 +400,18 @@ export default function StudentProfile() {
 
           <DialogFooter className="p-3 bg-gray-50 no-print">
             <Button
-              onClick={() => window.print()}
+              onClick={() => {
+                if (!student) return
+                printHTML(generateIDCardHTML({
+                  studentName: student.studentName,
+                  fatherName: student.fatherName,
+                  accountNo: student.accountNo,
+                  dob: student.dob,
+                  admissionDate: student.admissionDate,
+                  courseName: student.enrollments?.[0]?.course?.courseName || 'Not Enrolled',
+                  image: student.image,
+                }))
+              }}
               className="bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white"
             >
               <Printer className="w-4 h-4" />

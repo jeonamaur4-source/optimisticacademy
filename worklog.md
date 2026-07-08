@@ -576,3 +576,40 @@ Stage Summary:
 - Print: full A4 page with print-ancestor class fixing dialog clipping ✓
 - QR verification: dedicated page at /?verify=CERT_NO, public, no login needed ✓
 - Lint: 0 errors, 0 warnings
+
+---
+Task ID: 10
+Agent: Main Orchestrator
+Task: Fix print (new window approach) + certificate professional design
+
+Work Log:
+- Created /src/lib/printTypes.ts with CertificateData + MarksheetData types
+- Created /src/lib/printUtils.ts with:
+  - generateCertificateHTML(): Complete standalone A4 portrait HTML with all CSS inline
+    - Golden border, logo, ISO+MSME badges, QR code (verification URL), student photo
+    - Red CERTIFICATE title, cursive student name, grade circle, stamp, signatures
+    - Black bottom bar with certificate/enrollment/issue date
+  - generateMarksheetHTML(): Complete standalone A4 portrait HTML
+    - Header with logo + badges, MARKSHEET title, 3-column student grid
+    - Statement of Marks table (S.No/Subject/Theory/Practical/Total)
+    - Grand total, percentage, grade, result, stamp, signatures
+  - generateIDCardHTML(): Complete standalone ID card HTML
+    - Green header with logo, photo, fields, QR code, gray footer
+  - printHTML(): Opens NEW WINDOW with standalone HTML, waits for images, prints, closes
+    - This bypasses ALL dialog/portal/CSS conflict issues
+    - Full A4 page prints correctly
+- Updated AdminCertificates.tsx: handlePrint now uses generateCertificateHTML/generateMarksheetHTML + printHTML
+- Updated StudentCertificates.tsx: print button uses new print utility
+- Updated AdminStudentDetail.tsx: 
+  - handlePrintIdCard uses generateIDCardHTML + printHTML
+  - Certificate print button in student detail uses generateCertificateHTML + printHTML
+- Updated StudentProfile.tsx: ID card print uses generateIDCardHTML + printHTML
+- Lint: 0 errors, 0 warnings
+- Browser verified: certificate viewer shows logo, title, print button works
+
+Stage Summary:
+- Print: NEW WINDOW approach - opens standalone HTML, full A4 page prints correctly ✓
+- Certificate: professional design with logo, stamp, golden border, QR verification ✓
+- Marksheet: professional design with marks table, grade, stamp ✓
+- ID Card: professional design with logo, photo, QR code ✓
+- No more "only 2 characters" or "half page" print issues ✓

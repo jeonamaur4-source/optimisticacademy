@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import { CertificateDocument } from '@/components/app/CertificateDocument'
 import { MarksheetDocument } from '@/components/app/MarksheetDocument'
+import { generateCertificateHTML, generateMarksheetHTML, printHTML } from '@/lib/printUtils'
 import { toast } from 'sonner'
 
 type Certificate = {
@@ -250,7 +251,46 @@ export default function StudentCertificates() {
                   CLOSE
                 </Button>
                 <Button
-                  onClick={() => window.print()}
+                  onClick={() => {
+                    if (!viewCert) return
+                    if (viewMode === 'certificate') {
+                      printHTML(generateCertificateHTML({
+                        studentName: viewCert.student?.studentName || user?.name || '',
+                        fatherName: studentData?.fatherName || '',
+                        courseName: viewCert.course?.courseName || '',
+                        courseGroup: viewCert.course?.courseGroup || '',
+                        duration: viewCert.course?.duration || 180,
+                        grade: viewCert.grade,
+                        certificateNo: viewCert.certificateNo,
+                        accountNo: viewCert.student?.accountNo || '',
+                        issueDate: viewCert.issueDate,
+                        admissionDate: studentData?.admissionDate || '',
+                        dob: studentData?.dob || '',
+                        image: studentData?.image,
+                      }))
+                    } else {
+                      printHTML(generateMarksheetHTML({
+                        studentName: viewCert.student?.studentName || user?.name || '',
+                        fatherName: studentData?.fatherName || '',
+                        courseName: viewCert.course?.courseName || '',
+                        courseGroup: viewCert.course?.courseGroup || '',
+                        duration: viewCert.course?.duration || 180,
+                        certificateNo: viewCert.certificateNo,
+                        accountNo: viewCert.student?.accountNo || '',
+                        issueDate: viewCert.issueDate,
+                        admissionDate: studentData?.admissionDate || '',
+                        dob: studentData?.dob || '',
+                        image: studentData?.image,
+                        modules: (() => {
+                          try {
+                            return viewCert.course?.modules ? JSON.parse(viewCert.course.modules) : []
+                          } catch {
+                            return []
+                          }
+                        })(),
+                      }))
+                    }
+                  }}
                   className="bg-gradient-to-r from-orange-500 to-amber-600 text-white"
                 >
                   <Printer className="w-4 h-4 mr-1" />

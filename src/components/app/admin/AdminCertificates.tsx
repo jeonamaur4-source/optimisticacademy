@@ -58,6 +58,7 @@ import {
 } from 'lucide-react'
 import { CertificateDocument } from '@/components/app/CertificateDocument'
 import { MarksheetDocument } from '@/components/app/MarksheetDocument'
+import { generateCertificateHTML, generateMarksheetHTML, printHTML } from '@/lib/printUtils'
 
 type Certificate = {
   id: string
@@ -251,7 +252,47 @@ export default function AdminCertificates() {
   }
 
   const handlePrint = () => {
-    window.print()
+    if (!viewCert) return
+    if (viewMode === 'certificate') {
+      const html = generateCertificateHTML({
+        studentName: viewCert.student?.studentName || '',
+        fatherName: studentData?.fatherName || '',
+        courseName: viewCert.course?.courseName || '',
+        courseGroup: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.courseGroup || '',
+        duration: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.duration || 180,
+        grade: viewCert.grade,
+        certificateNo: viewCert.certificateNo,
+        accountNo: viewCert.student?.accountNo || '',
+        issueDate: viewCert.issueDate,
+        admissionDate: studentData?.admissionDate || '',
+        dob: studentData?.dob || '',
+        image: studentData?.image,
+      })
+      printHTML(html)
+    } else {
+      const html = generateMarksheetHTML({
+        studentName: viewCert.student?.studentName || '',
+        fatherName: studentData?.fatherName || '',
+        courseName: viewCert.course?.courseName || '',
+        courseGroup: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.courseGroup || '',
+        duration: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.duration || 180,
+        certificateNo: viewCert.certificateNo,
+        accountNo: viewCert.student?.accountNo || '',
+        issueDate: viewCert.issueDate,
+        admissionDate: studentData?.admissionDate || '',
+        dob: studentData?.dob || '',
+        image: studentData?.image,
+        modules: (() => {
+          try {
+            const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
+            return c?.modules ? JSON.parse(c.modules) : []
+          } catch {
+            return []
+          }
+        })(),
+      })
+      printHTML(html)
+    }
   }
 
   const formatDate = (d: string) => {
