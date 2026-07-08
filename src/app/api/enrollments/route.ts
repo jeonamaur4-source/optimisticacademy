@@ -1,0 +1,100 @@
+import { NextRequest } from 'next/server'
+import { db } from '@/lib/db'
+import { getSessionFromRequest } from '@/lib/auth'
+
+// GET /api/enrollments?studentId=
+export async function GET(req: NextRequest) {
+  try {
+    const session = await getSessionFromRequest(req)
+    if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+
+    const { searchParams } = new URL(req.url)
+    const studentId = searchParams.get('studentId')
+
+    // Students can only view their own enrollments
+    if (session.role === 'STUDENT' && studentId && session.studentId !== studentId) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    const where = studentId ? { studentId } : {}
+
+    const enrollments = await db.enrollment.findMany({
+      where,
+      include: {
+        student: {
+          select: {
+            id: true,
+            studentName: true,
+            accountNo: true,
+            mobile: true,
+            email: true,
+          },
+        },
+        course: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    })
+
+    return Response.json({ enrollments })
+  } catch (err) {
+    console.error('GET /api/enrollments error:', err)
+    return Response.json({ error: 'Failed to fetch enrollments' }, { status: 500 })
+  }
+}
+
+// POST /api/enrollments - admin only
+export async function POST(req: NextRequest) {
+  try {
+    const session = await getSessionFromRequest(req)
+    if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+    if (session.role !== 'ADMIN') {
+      return Response.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    const body = await req.json()
+    const { studentId, courseId, paymentType, paidAmount } = body
+
+    if (!studentId || !courseId) {
+      return Response.json(
+        { error: 'studentId and courseId are required' },
+        { status: 400 },
+      )
+    }
+
+    const student = await db.student.findUnique({ where: { id: studentId } })
+    if (!student) {
+      return Response.json({ error: 'Student not found' }, { status: 404 })
+    }
+
+    const course = await db.course.findUnique({ where: { id: courseId } })
+    if (!course) {
+      return Response.json({ error: 'Course not found' }, { status: 404 })
+    }
+
+    // Check if already enrolled (active)
+    const existing = await db.enrollment.findFirst({
+      where: { studentId, courseId, status: 'ACTIVE' },
+    })
+    if (existing) {
+      return Response.json(
+        { error: 'Student is already actively enrolled in this course' },
+        { status: 409 },
+      )
+    }
+
+    const enrollment = await db.enrollment.create({
+      data: {
+        studentId,
+        courseId,
+        paymentType: paymentType || 'ONE_TIME',
+        paidAmount: Number(paidAmount) || 0,
+      },
+      include: { course: true, student: true },
+    })
+
+    return Response.json({ enrollment }, { status: 201 })
+  } catch (err) {
+    console.error('POST /api/enrollments error:', err)
+    return Response.json({ error: 'Failed to create enrollment' }, { status: 500 })
+  }
+}
