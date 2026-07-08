@@ -386,3 +386,54 @@ Stage Summary:
 - Zero lint errors, zero TypeScript errors
 - Database-backed sessions survive server restarts
 - Design matches reference images (orange/amber theme, colorful tiles, dark sidebar)
+
+---
+Task ID: 3-COURSES
+Agent: Course Management Builder
+Task: Build Course Management page with modules/subjects
+
+Work Log:
+- Read prior worklog to understand project context (Foundation + Auth + Students + Exams + Videos/Live already complete)
+- Inspected existing AdminDates.tsx to match established design patterns (PageHeader, Dialog, AlertDialog, orange gradient SUBMIT + red CLOSE, green add buttons, custom-scroll)
+- Added 'admin-courses' to the View union type in /src/lib/types.ts (placed right after 'admin-student-detail')
+- Added a 'Courses' nav item with BookOpen icon (text-orange-500) to the adminNav array in /src/components/app/AppShell.tsx, positioned after 'Students'
+- Imported AdminCourses and added `case 'admin-courses': return <AdminCourses />` to the admin switch in /src/app/page.tsx
+- Created /src/components/app/admin/AdminCourses.tsx with full feature set:
+  * PageHeader "Course Management" + green "ADD COURSE" button
+  * Search bar (filters by name or group) with clear button
+  * Responsive course card grid (1/2/3 cols) showing: name, course group badge, duration in days, module/subject counts, fee trio (Admission/Tuition/Total), and an accordion with expandable modules where subjects appear as amber pills
+  * Add/Edit Dialog (max-w-2xl, scrollable): Course Group, Course Name, Duration, Admission Fee, Tuition Fee, Total Fee (auto-calculated = admission + tuition, but editable)
+  * Dynamic Modules Builder: each module has name input + X remove button, comma-separated/Enter-to-add subject input with "Add" button, subject pills each with their own X remove, "ADD MODULE" (green) button to append new module, supports comma-separated batch subject entry
+  * On submit: modules array is JSON.stringify'd and sent to API; on edit: existing modules parsed via safe parseModules() helper
+  * Delete confirmation via AlertDialog with CANCEL/DELETE actions
+  * Loading skeletons, empty state with quick-add CTA, sonner toast notifications throughout
+- Ran `bun run lint` — zero errors, zero warnings
+
+Stage Summary:
+- Course Management page is fully functional and integrated into admin sidebar + router
+- Admins can create courses with arbitrary number of modules, each with multiple subjects (stored as JSON string in the Course.modules column)
+- All UI matches existing orange/amber design language with green add buttons, red delete/close, and orange gradient SUBMIT
+- Responsive across mobile/tablet/desktop, with custom-styled scrollable module lists inside cards
+- Lint clean; dev server running normally on port 3000
+
+---
+Task ID: 6
+Agent: Main Orchestrator
+Task: Fix photo upload, add Course Management, editable fees, print fixes, unique numbers
+
+Work Log:
+- Fixed student photo upload: Replaced URL input with file upload (base64) in both AdminStudents add dialog and AdminStudentDetail edit dialog. Files converted to base64 via FileReader, max 2MB.
+- Created AdminCourses.tsx: Full Course Management page with dynamic modules builder (add/remove modules, add/remove subjects per module). Added to sidebar navigation and page router.
+- Made enrollment fee editable: Added customPaidAmount input field in AdminStudentDetail enrollment dialog. Auto-fills with course default but admin can override. Used in enrollment submission.
+- Fixed printing: Enhanced global print CSS in globals.css with !important rules, dialog overlay reset, color-adjust:exact for proper color printing. Applied to both certificate and ID card.
+- Verified unique numbers: certificateNo and accountNo have @unique in schema. Added retry logic (up to 10 attempts) in API routes to guarantee uniqueness on generation.
+- Fixed student registration: Server was down causing "request failed". Confirmed API works correctly when server runs.
+- All changes lint clean (0 errors, 0 warnings).
+
+Stage Summary:
+- Photo upload: file-based (base64) in add + edit dialogs ✓
+- Course Management: new tab with modules/subjects builder ✓
+- Editable fees: admin can manually enter paid amount ✓
+- Printing: enhanced global CSS with dialog overlay reset ✓
+- Unique numbers: DB constraint + retry logic ✓
+- Student registration: works (was server issue) ✓

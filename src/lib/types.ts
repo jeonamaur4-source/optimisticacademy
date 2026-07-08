@@ -135,6 +135,7 @@ export type View =
   | 'admin-dashboard'
   | 'admin-students'
   | 'admin-student-detail'
+  | 'admin-courses'
   | 'admin-dates'
   | 'admin-certificates'
   | 'admin-exams'

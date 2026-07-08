@@ -9,6 +9,7 @@ import AppShell from '@/components/app/AppShell'
 import AdminDashboard from '@/components/app/admin/AdminDashboard'
 import AdminStudents from '@/components/app/admin/AdminStudents'
 import AdminStudentDetail from '@/components/app/admin/AdminStudentDetail'
+import AdminCourses from '@/components/app/admin/AdminCourses'
 import AdminDates from '@/components/app/admin/AdminDates'
 import AdminCertificates from '@/components/app/admin/AdminCertificates'
 import AdminExams from '@/components/app/admin/AdminExams'
@@ -80,6 +81,7 @@ export default function Home() {
         case 'admin-dashboard': return <AdminDashboard />
         case 'admin-students': return <AdminStudents />
         case 'admin-student-detail': return <AdminStudentDetail />
+        case 'admin-courses': return <AdminCourses />
         case 'admin-dates': return <AdminDates />
         case 'admin-certificates': return <AdminCertificates />
         case 'admin-exams': return <AdminExams />

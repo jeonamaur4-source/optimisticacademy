@@ -40,6 +40,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const adminNav: NavItem[] = [
     { label: 'Dashboard', icon: LayoutDashboard, view: 'admin-dashboard', color: 'text-orange-500' },
     { label: 'Students', icon: Users, view: 'admin-students', color: 'text-amber-500' },
+    { label: 'Courses', icon: BookOpen, view: 'admin-courses', color: 'text-orange-500' },
     { label: 'Exams', icon: FileText, view: 'admin-exams', color: 'text-rose-500' },
     { label: 'Certificates', icon: Award, view: 'admin-certificates', color: 'text-emerald-500' },
     { label: 'Important Dates', icon: Calendar, view: 'admin-dates', color: 'text-yellow-500' },

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { api, ApiError } from '@/lib/api'
 import { useAppStore } from '@/lib/store'
 import { PageHeader } from '@/components/app/AppShell'
@@ -53,6 +53,8 @@ import {
   ChevronRight,
   Users,
   Loader2,
+  Upload,
+  User as UserIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -140,6 +142,26 @@ export default function AdminStudents() {
 
   const [deleteTarget, setDeleteTarget] = useState<Student | null>(null)
   const [deleting, setDeleting] = useState(false)
+
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // Convert file to base64 for storage
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Image size must be less than 2MB')
+      e.target.value = ''
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      setField('image', reader.result as string)
+    }
+    reader.onerror = () => toast.error('Failed to read image')
+    reader.readAsDataURL(file)
+    e.target.value = ''
+  }
 
   const fetchStudents = useCallback(async () => {
     setLoading(true)
@@ -632,15 +654,47 @@ export default function AdminStudents() {
               />
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label className="text-gray-700">Student Image URL (optional)</Label>
-              <Input
-                value={form.image}
-                onChange={(e) => setField('image', e.target.value)}
-                placeholder="https://example.com/photo.jpg"
-              />
-              <p className="text-xs text-gray-500">
-                Paste a direct image URL. Leave blank to use initials avatar.
-              </p>
+              <Label className="text-gray-700">Student Photo (optional)</Label>
+              <div className="flex items-center gap-4">
+                <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-orange-200 bg-gray-100 flex items-center justify-center flex-shrink-0">
+                  {form.image ? (
+                    <img src={form.image} alt="Student" className="w-full h-full object-cover" />
+                  ) : (
+                    <UserIcon className="w-8 h-8 text-gray-400" />
+                  )}
+                </div>
+                <div className="flex-1">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    ref={fileInputRef}
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="border-orange-300 text-orange-700 hover:bg-orange-50"
+                  >
+                    <Upload className="w-4 h-4 mr-2" />
+                    {form.image ? 'Change Photo' : 'Upload Photo'}
+                  </Button>
+                  {form.image && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setField('image', '')}
+                      className="ml-2 text-rose-600 hover:bg-rose-50"
+                    >
+                      Remove
+                    </Button>
+                  )}
+                  <p className="text-xs text-gray-500 mt-1">
+                    Upload a photo from your device (JPG, PNG). Leave blank to use initials avatar.
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
 

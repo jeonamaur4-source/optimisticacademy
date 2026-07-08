@@ -76,7 +76,15 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Course not found' }, { status: 404 })
     }
 
-    const certificateNo = generateCertificateNo()
+    // Generate unique certificate number with retry
+    let certificateNo = generateCertificateNo()
+    let attempts = 0
+    while (attempts < 10) {
+      const existing = await db.certificate.findUnique({ where: { certificateNo } })
+      if (!existing) break
+      certificateNo = generateCertificateNo()
+      attempts++
+    }
 
     const certificate = await db.certificate.create({
       data: {

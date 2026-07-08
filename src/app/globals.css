@@ -139,20 +139,49 @@
 
 /* Print styles for certificates and ID cards */
 @media print {
+  /* Hide everything */
   body * {
-    visibility: hidden;
+    visibility: hidden !important;
   }
+  /* Show only print area and its children */
   .print-area,
   .print-area * {
-    visibility: visible;
+    visibility: visible !important;
   }
+  /* Position print area at top of page */
   .print-area {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
+  /* Hide elements marked no-print */
   .no-print {
     display: none !important;
+  }
+  /* Reset dialog overlays for printing */
+  [data-radix-dialog-overlay],
+  [data-radix-dialog-content] {
+    position: static !important;
+    transform: none !important;
+    background: white !important;
+    max-width: none !important;
+    width: 100% !important;
+    height: auto !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  /* Ensure colors print */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  @page {
+    size: A4 landscape;
+    margin: 0.5in;
   }
 }

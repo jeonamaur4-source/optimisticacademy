@@ -96,7 +96,16 @@ export async function POST(req: NextRequest) {
     }
 
     const hashedPassword = hashPassword('student123')
-    const accountNo = generateAccountNo()
+
+    // Generate unique account number with retry
+    let accountNo = generateAccountNo()
+    let attempts = 0
+    while (attempts < 10) {
+      const existing = await db.student.findUnique({ where: { accountNo } })
+      if (!existing) break
+      accountNo = generateAccountNo()
+      attempts++
+    }
 
     // Create User + Student in a transaction
     const user = await db.user.create({

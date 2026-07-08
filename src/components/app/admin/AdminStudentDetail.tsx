@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { api, ApiError } from '@/lib/api'
 import { useAppStore } from '@/lib/store'
 import { PageBreadcrumb } from '@/components/app/AppShell'
@@ -71,6 +71,7 @@ import {
   GraduationCap,
   CheckCircle2,
   XCircle,
+  Upload,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -153,10 +154,31 @@ export default function AdminStudentDetail() {
   const [enrollGroup, setEnrollGroup] = useState<string>('')
   const [enrollCourseId, setEnrollCourseId] = useState<string>('')
   const [enrollPayment, setEnrollPayment] = useState<string>('ONE_TIME')
+  const [customPaidAmount, setCustomPaidAmount] = useState<string>('')
 
   // Delete enrollment
   const [deleteEnrollTarget, setDeleteEnrollTarget] = useState<any>(null)
   const [deletingEnroll, setDeletingEnroll] = useState(false)
+
+  const editFileInputRef = useRef<HTMLInputElement>(null)
+
+  // Convert file to base64 for edit form
+  const handleEditFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Image size must be less than 2MB')
+      e.target.value = ''
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      setEditField('image', reader.result as string)
+    }
+    reader.onerror = () => toast.error('Failed to read image')
+    reader.readAsDataURL(file)
+    e.target.value = ''
+  }
 
   const fetchStudent = async () => {
     if (!selectedStudentId) {
@@ -221,6 +243,13 @@ export default function AdminStudentDetail() {
     ? (paymentTypeAmounts[enrollPayment] || paymentTypeAmounts.ONE_TIME)(selectedCourse)
     : 0
 
+  // Auto-fill paid amount when course or payment type changes
+  useEffect(() => {
+    if (selectedCourse && paymentAmount > 0) {
+      setCustomPaidAmount(String(paymentAmount))
+    }
+  }, [enrollCourseId, enrollPayment, selectedCourse, paymentAmount])
+
   // Open edit dialog prefilled
   const openEdit = () => {
     if (!student) return
@@ -277,19 +306,25 @@ export default function AdminStudentDetail() {
       toast.error('Please select a course')
       return
     }
+    const paid = parseFloat(customPaidAmount)
+    if (isNaN(paid) || paid < 0) {
+      toast.error('Please enter a valid paid amount')
+      return
+    }
     setSubmitting(true)
     try {
       await api.createEnrollment({
         studentId: student.id,
         courseId: enrollCourseId,
         paymentType: enrollPayment,
-        paidAmount: paymentAmount,
+        paidAmount: paid,
       })
       toast.success('Enrollment created successfully')
       setEnrollOpen(false)
       setEnrollGroup('')
       setEnrollCourseId('')
       setEnrollPayment('ONE_TIME')
+      setCustomPaidAmount('')
       fetchStudent()
     } catch (e) {
       const msg = e instanceof ApiError ? e.message : 'Failed to create enrollment'
@@ -795,12 +830,47 @@ export default function AdminStudentDetail() {
               </Select>
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label className="text-gray-700">Student Image URL</Label>
-              <Input
-                value={editForm.image || ''}
-                onChange={(e) => setEditField('image', e.target.value)}
-                placeholder="https://..."
-              />
+              <Label className="text-gray-700">Student Photo (optional)</Label>
+              <div className="flex items-center gap-4">
+                <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-orange-200 bg-gray-100 flex items-center justify-center flex-shrink-0">
+                  {editForm.image ? (
+                    <img src={editForm.image} alt="Student" className="w-full h-full object-cover" />
+                  ) : (
+                    <User className="w-8 h-8 text-gray-400" />
+                  )}
+                </div>
+                <div className="flex-1">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    ref={editFileInputRef}
+                    onChange={handleEditFileUpload}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => editFileInputRef.current?.click()}
+                    className="border-orange-300 text-orange-700 hover:bg-orange-50"
+                  >
+                    <Upload className="w-4 h-4 mr-2" />
+                    {editForm.image ? 'Change Photo' : 'Upload Photo'}
+                  </Button>
+                  {editForm.image && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setEditField('image', '')}
+                      className="ml-2 text-rose-600 hover:bg-rose-50"
+                    >
+                      Remove
+                    </Button>
+                  )}
+                  <p className="text-xs text-gray-500 mt-1">
+                    Upload a photo from your device (JPG, PNG, max 2MB).
+                  </p>
+                </div>
+              </div>
             </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label className="text-gray-700">Address</Label>
@@ -913,6 +983,23 @@ export default function AdminStudentDetail() {
                     value={`₹${Number(selectedCourse.totalFee || 0).toLocaleString('en-IN')}`}
                     highlight
                   />
+                </div>
+                {/* Editable Paid Amount */}
+                <div className="mt-4 p-3 rounded-md bg-white border border-orange-200">
+                  <Label className="text-xs font-bold text-gray-700 mb-1.5 block">
+                    Paid Amount (₹) <span className="text-rose-500">*</span>
+                  </Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    value={customPaidAmount}
+                    onChange={(e) => setCustomPaidAmount(e.target.value)}
+                    placeholder="Enter paid amount"
+                    className="text-lg font-bold text-emerald-700"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Enter the amount the student has paid. You can change this from the default course fee.
+                  </p>
                 </div>
               </div>
 
