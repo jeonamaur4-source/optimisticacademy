@@ -22,6 +22,7 @@ import {
   Wifi,
   Trophy,
   TrendingUp,
+  ShieldCheck,
 } from 'lucide-react'
 
 export default function Landing() {
@@ -64,9 +65,24 @@ export default function Landing() {
             <a href="#courses" className="text-sm font-medium text-gray-600 hover:text-orange-600 transition-colors">Courses</a>
             <a href="#about" className="text-sm font-medium text-gray-600 hover:text-orange-600 transition-colors">About</a>
             <a href="#contact" className="text-sm font-medium text-gray-600 hover:text-orange-600 transition-colors">Contact</a>
+            <button
+              onClick={() => setView('verify')}
+              className="text-sm font-medium text-emerald-600 hover:text-emerald-700 transition-colors flex items-center gap-1"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              Verify Certificate
+            </button>
           </nav>
 
           <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setView('verify')}
+              className="border-emerald-300 text-emerald-700 hover:bg-emerald-50 hidden sm:inline-flex"
+            >
+              <ShieldCheck className="w-4 h-4 mr-1" />
+              Verify
+            </Button>
             <Button
               onClick={() => setView('login')}
               className="bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white shadow-md"

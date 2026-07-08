@@ -63,7 +63,7 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
               <div className="cert-qr-photo">
                 <div className="cert-qr-box">
                   <img
-                    src={`https://api.qrserver.com/v1/create-qr-code/?size=90x90&data=CertNo:${certificateNo}|Enroll:${accountNo}|Name:${encodeURIComponent(studentName)}`}
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=90x90&data=${encodeURIComponent(typeof window !== 'undefined' ? `${window.location.origin}/?verify=${certificateNo}` : `CertNo:${certificateNo}|Enroll:${accountNo}`)}`}
                     alt="QR Code"
                     className="cert-qr-img"
                   />

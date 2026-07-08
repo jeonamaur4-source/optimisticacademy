@@ -158,7 +158,7 @@ export default function StudentCertificates() {
 
       {/* Certificate/Marksheet Viewer Modal */}
       <Dialog open={!!viewCert} onOpenChange={(o) => !o && setViewCert(null)}>
-        <DialogContent className="sm:max-w-4xl max-h-[95vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-4xl max-h-[95vh] overflow-y-auto print-ancestor">
           <DialogHeader>
             <DialogTitle className="text-left">
               {viewMode === 'certificate' ? 'CERTIFICATE PREVIEW' : 'MARKSHEET PREVIEW'}

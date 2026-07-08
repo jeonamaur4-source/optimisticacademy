@@ -24,6 +24,7 @@ import StudentExams from '@/components/app/student/StudentExams'
 import StudentCertificates from '@/components/app/student/StudentCertificates'
 import StudentVideos from '@/components/app/student/StudentVideos'
 import StudentLive from '@/components/app/student/StudentLive'
+import VerifyCertificate from '@/components/app/VerifyCertificate'
 import { Loader2, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
@@ -149,6 +150,11 @@ export default function Home() {
     const params = new URLSearchParams(window.location.search)
     return params.get('join')
   })
+  const [verifyMode, setVerifyMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false
+    const params = new URLSearchParams(window.location.search)
+    return params.has('verify')
+  })
 
   // Check session on mount
   useEffect(() => {
@@ -200,6 +206,23 @@ export default function Home() {
           </p>
         </div>
       </div>
+    )
+  }
+
+  // Verify mode (accessible without login - for QR code verification)
+  if (verifyMode || view === 'verify') {
+    return (
+      <VerifyCertificate
+        onBack={() => {
+          setVerifyMode(false)
+          setView('landing')
+          if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href)
+            url.searchParams.delete('verify')
+            window.history.replaceState({}, '', url.toString())
+          }
+        }}
+      />
     )
   }
 

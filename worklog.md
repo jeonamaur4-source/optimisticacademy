@@ -524,3 +524,55 @@ Stage Summary:
 - Marksheet: new feature with marks table, grade, percentage, stamp ✓
 - Live session: WebRTC camera+mic working, shareable link generation ✓
 - Unique numbers: guaranteed by DB constraint + retry logic ✓
+
+---
+Task ID: 9
+Agent: Main Orchestrator
+Task: Student credentials, empty fee, print fix, QR verification page
+
+Work Log:
+- Task 1: Student credentials (username+password)
+  - Updated POST /api/students to accept optional `password` field (min 4 chars, default "student123")
+  - Updated PUT /api/students/[id] to accept optional `password` for password change
+  - Added "Login Password" field to AdminStudents add dialog (with hint text)
+  - Added "Change Login Password" field to AdminStudentDetail edit dialog
+  - Email serves as login username (label updated to "Email Id (Login Username)")
+  - Verified: created student with custom password, login works with that password
+- Task 2: Fee starts empty
+  - Removed auto-fill useEffect in AdminStudentDetail enrollment dialog
+  - Paid Amount field now starts EMPTY when course selected
+  - Placeholder shows suggested amount but admin enters manually
+  - Updated hint text to show suggested amount
+- Task 3: Print fix (full A4 page)
+  - Rewrote global print CSS in globals.css:
+    - visibility:hidden on body *, visible on print-area + ancestors
+    - New .print-ancestor class forces display:block, position:static, overflow:visible, max-height:none
+    - Resets transform, inset, clip, opacity, z-index for proper rendering
+    - @page A4 portrait margin:0
+  - Added print-ancestor class to DialogContent in:
+    - AdminCertificates view dialog
+    - StudentCertificates view dialog
+    - AdminStudentDetail ID card dialog
+- Task 4: QR verification page
+  - Created GET /api/verify route (public, no auth): accepts ?cert=TOA-XXX or ?enroll=XXX
+    - Returns certificate + student + course data if valid
+    - Returns revoked status if certificate is revoked
+    - Returns 404 if not found
+  - Created VerifyCertificate.tsx component:
+    - Search box for certificate/enrollment number
+    - Auto-detects TOA- prefix for cert vs enrollment
+    - Shows VALID result (green) with student photo, name, course, grade, dates
+    - Shows REVOKED result (red) if certificate revoked
+    - Shows NOT FOUND (gray) if invalid
+    - Auto-verifies from ?verify=XXX URL parameter (for QR code scanning)
+  - Added 'verify' to View type, page router handles verify view (accessible without login)
+  - Added "Verify Certificate" link in Landing page nav + header button
+  - Updated CertificateDocument QR code to encode verification URL: origin/?verify=CERT_NO
+  - Verified: QR code links to verification page, auto-verifies, shows valid certificate
+
+Stage Summary:
+- Student credentials: admin can set custom username(email)+password ✓
+- Fee: starts empty, admin enters manually ✓
+- Print: full A4 page with print-ancestor class fixing dialog clipping ✓
+- QR verification: dedicated page at /?verify=CERT_NO, public, no login needed ✓
+- Lint: 0 errors, 0 warnings

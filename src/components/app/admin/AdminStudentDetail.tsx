@@ -243,12 +243,11 @@ export default function AdminStudentDetail() {
     ? (paymentTypeAmounts[enrollPayment] || paymentTypeAmounts.ONE_TIME)(selectedCourse)
     : 0
 
-  // Auto-fill paid amount when course or payment type changes
+  // Reset paid amount (start EMPTY) when course or payment type changes.
+  // Admin enters the fee manually.
   useEffect(() => {
-    if (selectedCourse && paymentAmount > 0) {
-      setCustomPaidAmount(String(paymentAmount))
-    }
-  }, [enrollCourseId, enrollPayment, selectedCourse, paymentAmount])
+    setCustomPaidAmount('')
+  }, [enrollCourseId, enrollPayment])
 
   // Open edit dialog prefilled
   const openEdit = () => {
@@ -265,6 +264,7 @@ export default function AdminStudentDetail() {
       admissionDate: student.admissionDate || '',
       image: student.image || '',
       status: student.status || 'ACTIVE',
+      password: '',
     })
     setEditOpen(true)
   }
@@ -277,7 +277,7 @@ export default function AdminStudentDetail() {
     }
     setSubmitting(true)
     try {
-      await api.updateStudent(student.id, {
+      const updatePayload: any = {
         studentName: editForm.studentName.trim(),
         fatherName: editForm.fatherName.trim(),
         motherName: editForm.motherName.trim(),
@@ -289,7 +289,11 @@ export default function AdminStudentDetail() {
         admissionDate: editForm.admissionDate,
         image: editForm.image.trim() || null,
         status: editForm.status,
-      })
+      }
+      if (editForm.password && editForm.password.trim().length >= 4) {
+        updatePayload.password = editForm.password.trim()
+      }
+      await api.updateStudent(student.id, updatePayload)
       toast.success('Student updated successfully')
       setEditOpen(false)
       fetchStudent()
@@ -829,6 +833,18 @@ export default function AdminStudentDetail() {
                 </SelectContent>
               </Select>
             </div>
+            <div className="space-y-1.5">
+              <Label className="text-gray-700">Change Login Password</Label>
+              <Input
+                type="text"
+                value={editForm.password || ''}
+                onChange={(e) => setEditField('password', e.target.value)}
+                placeholder="Leave blank to keep current password"
+              />
+              <p className="text-xs text-gray-500">
+                Student logs in with Email + this password. Min 4 characters.
+              </p>
+            </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label className="text-gray-700">Student Photo (optional)</Label>
               <div className="flex items-center gap-4">
@@ -994,11 +1010,11 @@ export default function AdminStudentDetail() {
                     min="0"
                     value={customPaidAmount}
                     onChange={(e) => setCustomPaidAmount(e.target.value)}
-                    placeholder="Enter paid amount"
+                    placeholder={selectedCourse ? `Enter paid amount (suggested: ₹${paymentAmount.toLocaleString('en-IN')})` : 'Select a course first'}
                     className="text-lg font-bold text-emerald-700"
                   />
                   <p className="text-xs text-gray-500 mt-1">
-                    Enter the amount the student has paid. You can change this from the default course fee.
+                    Enter the fee amount the student has paid. Suggested: ₹{paymentAmount.toLocaleString('en-IN')} (you can enter any amount).
                   </p>
                 </div>
               </div>
@@ -1154,7 +1170,7 @@ export default function AdminStudentDetail() {
 
       {/* ID Card Modal */}
       <Dialog open={idCardOpen} onOpenChange={setIdCardOpen}>
-        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto" showCloseButton>
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto print-ancestor" showCloseButton>
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-gray-800">Student ID Card</DialogTitle>
           </DialogHeader>

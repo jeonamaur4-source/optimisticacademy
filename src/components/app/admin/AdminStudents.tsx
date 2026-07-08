@@ -86,6 +86,7 @@ const emptyForm = {
   address: '',
   admissionDate: new Date().toISOString().slice(0, 10),
   image: '',
+  password: '',
 }
 
 const avatarColors = [
@@ -241,7 +242,7 @@ export default function AdminStudents() {
     }
     setSubmitting(true)
     try {
-      const payload = {
+      const payload: any = {
         studentName: form.studentName.trim(),
         fatherName: form.fatherName.trim(),
         motherName: form.motherName.trim(),
@@ -253,12 +254,19 @@ export default function AdminStudents() {
         admissionDate: form.admissionDate,
         image: form.image.trim() || null,
       }
+      if (form.password.trim()) {
+        payload.password = form.password.trim()
+      }
       if (editingId) {
         await api.updateStudent(editingId, payload)
         toast.success('Student updated successfully')
       } else {
         await api.createStudent(payload)
-        toast.success('Student added successfully (default password: student123)')
+        toast.success(
+          form.password.trim()
+            ? 'Student added successfully with your chosen password'
+            : 'Student added successfully (default password: student123)'
+        )
       }
       setDialogOpen(false)
       fetchStudents()
@@ -619,7 +627,7 @@ export default function AdminStudents() {
             </div>
             <div className="space-y-1.5">
               <Label className="text-gray-700">
-                Email Id <span className="text-rose-500">*</span>
+                Email Id (Login Username) <span className="text-rose-500">*</span>
               </Label>
               <Input
                 type="email"
@@ -627,6 +635,22 @@ export default function AdminStudents() {
                 onChange={(e) => setField('email', e.target.value)}
                 placeholder="e.g. student@example.com"
               />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-gray-700">
+                Login Password {editingId ? '(leave blank to keep current)' : '(optional)'}
+              </Label>
+              <Input
+                type="text"
+                value={form.password}
+                onChange={(e) => setField('password', e.target.value)}
+                placeholder={editingId ? 'Enter new password to change' : 'Default: student123'}
+              />
+              <p className="text-xs text-gray-500">
+                {editingId
+                  ? 'Leave blank to keep existing password. Min 4 characters.'
+                  : 'Leave blank to use default password "student123". Min 4 characters.'}
+              </p>
             </div>
             <div className="space-y-1.5">
               <Label className="text-gray-700">Aadhaar Number</Label>

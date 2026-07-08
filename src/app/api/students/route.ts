@@ -78,6 +78,8 @@ export async function POST(req: NextRequest) {
       address,
       image,
       admissionDate,
+      username,
+      password,
     } = body
 
     if (!studentName || !email || !mobile) {
@@ -87,7 +89,12 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    // Email is used as the login username. If a separate password is provided use it,
+    // otherwise default to "student123"
     const normalizedEmail = String(email).toLowerCase().trim()
+    const finalPassword = password && String(password).trim().length >= 4
+      ? String(password).trim()
+      : 'student123'
 
     // Check if email already exists
     const existingUser = await db.user.findUnique({ where: { email: normalizedEmail } })
@@ -95,7 +102,7 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Email already registered' }, { status: 409 })
     }
 
-    const hashedPassword = hashPassword('student123')
+    const hashedPassword = hashPassword(finalPassword)
 
     // Generate unique account number with retry
     let accountNo = generateAccountNo()

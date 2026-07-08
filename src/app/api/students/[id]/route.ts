@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { getSessionFromRequest } from '@/lib/auth'
+import { getSessionFromRequest, hashPassword } from '@/lib/auth'
 
 // GET /api/students/[id]
 export async function GET(
@@ -80,6 +80,7 @@ export async function PUT(
       image,
       admissionDate,
       status,
+      password,
     } = body
 
     // Update student
@@ -103,14 +104,17 @@ export async function PUT(
       },
     })
 
-    // If email changed, also update the linked user email and name
-    if (email !== undefined || studentName !== undefined) {
+    // Update linked user (email, name, and optionally password)
+    const userUpdate: any = {}
+    if (email !== undefined) userUpdate.email = String(email).toLowerCase().trim()
+    if (studentName !== undefined) userUpdate.name = studentName
+    if (password && String(password).trim().length >= 4) {
+      userUpdate.password = hashPassword(String(password).trim())
+    }
+    if (Object.keys(userUpdate).length > 0) {
       await db.user.update({
         where: { id: existing.userId },
-        data: {
-          ...(email !== undefined && { email: String(email).toLowerCase().trim() }),
-          ...(studentName !== undefined && { name: studentName }),
-        },
+        data: userUpdate,
       })
     }
 
