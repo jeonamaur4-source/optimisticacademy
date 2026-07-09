@@ -21,542 +21,211 @@ type MarksheetData = {
 export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetData }>(
   function MarksheetDocument({ data }, ref) {
     const {
-      studentName,
-      fatherName,
-      courseName,
-      courseGroup,
-      duration,
-      certificateNo,
-      accountNo,
-      issueDate,
-      admissionDate,
-      dob,
-      session = '2025-2026',
-      image,
-      modules,
+      studentName, fatherName, courseName, courseGroup, duration,
+      certificateNo, accountNo, issueDate, admissionDate, dob, session = '2025-2026', image, modules,
     } = data
 
-    // Build subjects list from modules
     const allSubjects: string[] = []
-    modules.forEach((m) => {
-      m.subjects.forEach((s) => allSubjects.push(s))
-    })
+    modules.forEach((m) => m.subjects.forEach((s) => allSubjects.push(s)))
 
-    // Calculate marks - each subject: theory 60 total, practical 40 total, total 100
     const subjectRows = allSubjects.map((subject, i) => {
-      // Generate realistic marks based on subject index (deterministic)
-      const theoryObt = Math.floor(42 + (i * 7) % 16) // 42-57 out of 60
-      const practicalObt = Math.floor(32 + (i * 5) % 8) // 32-39 out of 40
+      const theoryObt = Math.floor(42 + (i * 7) % 16)
+      const practicalObt = Math.floor(32 + (i * 5) % 8)
       const total = theoryObt + practicalObt
-      return {
-        sno: i + 1,
-        subject,
-        theoryTotal: 60,
-        theoryObt,
-        practicalTotal: 40,
-        practicalObt,
-        total,
-      }
+      return { sno: i + 1, subject, theoryObt, practicalObt, total }
     })
 
     const grandTotal = subjectRows.reduce((sum, r) => sum + r.total, 0)
-    const maxTotal = subjectRows.length * 100
-    const percentage = Math.round((grandTotal / maxTotal) * 100)
-    const grade =
-      percentage >= 90 ? 'A+' :
-      percentage >= 80 ? 'A' :
-      percentage >= 70 ? 'B+' :
-      percentage >= 60 ? 'B' :
-      percentage >= 50 ? 'C' : 'D'
+    const maxTotal = subjectRows.length * 100 || 100
+    const percentage = subjectRows.length > 0 ? Math.round((grandTotal / maxTotal) * 100) : 0
+    const grade = percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B+' : percentage >= 60 ? 'B' : percentage >= 50 ? 'C' : 'D'
     const result = percentage >= 40 ? 'PASS' : 'FAIL'
+    const initials = studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
     return (
-      <div ref={ref} className="print-area marksheet-root">
-        <div className="ms-page">
-          <div className="ms-border-outer">
-            <div className="ms-border-inner">
-              {/* Header */}
-              <div className="ms-header">
-                <div className="ms-logo-wrap">
-                  <img src="/assets/logo.png" alt="Academy Logo" className="ms-logo" />
-                </div>
-                <h1 className="ms-institution">The Optimistic Academy</h1>
-                <p className="ms-contact">
-                  DHANAULA, PUNJAB, 148105 &nbsp;|&nbsp; PHONE: 9217521029 &nbsp;|&nbsp; EMAIL: THEOPTIMISTICACADEMY@GMAIL.COM
-                </p>
-                <div className="ms-badges">
-                  <span className="ms-badge ms-badge-iso">
-                    ISO 9001:2015 CERTIFIED INSTITUTION FOR QUALITY &amp; EXCELLENCE
-                  </span>
-                  <span className="ms-badge ms-badge-msme">
-                    AN MSME REGISTERED CENTER COMMITTED TO STANDARDIZED EDUCATION AND GROWTH
-                  </span>
-                </div>
-              </div>
+      <div ref={ref} className="print-area" style={{ background: '#fffef5', padding: '5mm', fontFamily: 'Arial, sans-serif' }}>
+        <div style={{ border: '2px solid #1a1a1a', minHeight: '287mm', display: 'flex', flexDirection: 'column' }}>
 
-              {/* Title */}
-              <div className="ms-title-section">
-                <h2 className="ms-title">MARKSHEET</h2>
-              </div>
+          {/* Orange Header */}
+          <div style={{ background: 'linear-gradient(180deg, #e8650f, #d54a08)', padding: '4mm 6mm 3mm', textAlign: 'center', color: '#fff' }}>
+            <h1 style={{ fontSize: '24pt', fontWeight: 'bold', color: '#ffd700', margin: 0, letterSpacing: '1px' }}>The Optimistic Academy</h1>
+            <p style={{ fontSize: '8pt', color: '#fff', margin: '1.5mm 0 2mm' }}>
+              DHANAULA, PUNJAB, 148105 &nbsp;|&nbsp; PHONE NO: 9217521029 &nbsp;|&nbsp; EMAIL: THEOPTIMISTICACADEMY@GMAIL.COM
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1mm', alignItems: 'center' }}>
+              <span style={{ fontSize: '7pt', color: '#fff', background: '#c0392b', padding: '1mm 4mm', fontWeight: 600 }}>ISO 9001:2015 CERTIFIED INSTITUTION FOR QUALITY &amp; EXCELLENCE</span>
+              <span style={{ fontSize: '7pt', color: '#fff', background: '#6c1d2f', padding: '1mm 4mm', fontWeight: 600 }}>AN MSME REGISTERED CENTER COMMITTED TO STANDARDIZED EDUCATION AND GROWTH</span>
+            </div>
+          </div>
 
-              {/* Student Details Grid */}
-              <div className="ms-student-grid">
-                <div className="ms-student-col">
-                  <div className="ms-field">
-                    <span className="ms-field-label">Name of Student:</span>
-                    <span className="ms-field-value">{studentName}</span>
-                  </div>
-                  <div className="ms-field">
-                    <span className="ms-field-label">Enrollment No.:</span>
-                    <span className="ms-field-value">{accountNo}</span>
-                  </div>
-                  <div className="ms-field">
-                    <span className="ms-field-label">Duration Of Course:</span>
-                    <span className="ms-field-value">Months: {Math.round(duration / 30)}</span>
-                  </div>
-                </div>
-                <div className="ms-student-col">
-                  <div className="ms-field">
-                    <span className="ms-field-label">Father's Name:</span>
-                    <span className="ms-field-value">{fatherName}</span>
-                  </div>
-                  <div className="ms-field">
-                    <span className="ms-field-label">Certificate No.:</span>
-                    <span className="ms-field-value">{certificateNo}</span>
-                  </div>
-                  <div className="ms-field">
-                    <span className="ms-field-label">Issue Date:</span>
-                    <span className="ms-field-value">{issueDate}</span>
-                  </div>
-                </div>
-                <div className="ms-student-col">
-                  <div className="ms-field">
-                    <span className="ms-field-label">Date Of Birth:</span>
-                    <span className="ms-field-value">{dob || '-'}</span>
-                  </div>
-                  <div className="ms-field">
-                    <span className="ms-field-label">Admission Date:</span>
-                    <span className="ms-field-value">{admissionDate}</span>
-                  </div>
-                  <div className="ms-field">
-                    <span className="ms-field-label">Session:</span>
-                    <span className="ms-field-value">{session}</span>
-                  </div>
-                </div>
-              </div>
+          {/* Marksheet Title */}
+          <div style={{ background: '#fce4ec', textAlign: 'center', padding: '2mm', borderBottom: '1px solid #e8c44a' }}>
+            <span style={{ fontSize: '16pt', fontWeight: 'bold', color: '#c0392b', letterSpacing: '4px', padding: '0 8mm' }}>MARKSHEET</span>
+          </div>
 
-              {/* Statement of Marks Table */}
-              <div className="ms-table-section">
-                <h3 className="ms-table-title">Statement Of Marks</h3>
-                <table className="ms-marks-table">
-                  <thead>
-                    <tr>
-                      <th className="ms-th-sno">S.No</th>
-                      <th className="ms-th-subject">Subject</th>
-                      <th className="ms-th-marks" colSpan={2}>Theory</th>
-                      <th className="ms-th-marks" colSpan={2}>Practical</th>
-                      <th className="ms-th-total">Total</th>
-                    </tr>
-                    <tr>
-                      <th></th>
-                      <th></th>
-                      <th className="ms-th-sub">Total</th>
-                      <th className="ms-th-sub">Obt.</th>
-                      <th className="ms-th-sub">Total</th>
-                      <th className="ms-th-sub">Obt.</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {subjectRows.map((row) => (
-                      <tr key={row.sno}>
-                        <td className="ms-td-sno">{row.sno}</td>
-                        <td className="ms-td-subject">{row.subject}</td>
-                        <td className="ms-td-marks">{row.theoryTotal}</td>
-                        <td className="ms-td-marks ms-td-obt">{row.theoryObt}</td>
-                        <td className="ms-td-marks">{row.practicalTotal}</td>
-                        <td className="ms-td-marks ms-td-obt">{row.practicalObt}</td>
-                        <td className="ms-td-total">{row.total}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="ms-total-row">
-                      <td colSpan={5} className="ms-grand-label">GRAND TOTAL</td>
-                      <td className="ms-grand-value">{maxTotal}</td>
-                      <td className="ms-grand-value">{grandTotal}</td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
+          {/* QR / Logo / Photo */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '3mm 6mm', background: '#fffef5' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '28mm' }}>
+              <img src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(accountNo)}`} alt="QR" style={{ width: '22mm', height: '22mm' }} />
+              <p style={{ fontSize: '6.5pt', color: '#555', marginTop: '1mm' }}>Scan to Verify</p>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <img src="/assets/logo.png" alt="Logo" style={{ width: '24mm', height: '24mm', objectFit: 'contain' }} />
+              <p style={{ fontSize: '6pt', color: '#888', marginTop: '1mm' }}>The Optimistic Academy</p>
+            </div>
+            <div style={{ width: '28mm', height: '35mm', border: '1.5px solid #c0392b', borderRadius: '2px', overflow: 'hidden', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {image ? <img src={image} alt="Student" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span style={{ fontSize: '14pt', fontWeight: 'bold', color: '#ccc' }}>{initials}</span>}
+            </div>
+          </div>
 
-              {/* Result Summary */}
-              <div className="ms-result-section">
-                <div className="ms-result-box">
-                  <div className="ms-result-item">
-                    <span className="ms-result-label">Percentage:</span>
-                    <span className="ms-result-value">{percentage}%</span>
-                  </div>
-                  <div className="ms-result-item">
-                    <span className="ms-result-label">Grade:</span>
-                    <span className="ms-result-value ms-grade-badge">{grade}</span>
-                  </div>
-                  <div className="ms-result-item">
-                    <span className="ms-result-label">Result:</span>
-                    <span className={`ms-result-value ms-result-status ${result === 'PASS' ? 'ms-pass' : 'ms-fail'}`}>
-                      {result}
-                    </span>
-                  </div>
-                </div>
+          {/* Student Details */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '3mm', padding: '3mm 6mm', background: '#fff8e7', borderTop: '1px solid #e8c44a', borderBottom: '1px solid #e8c44a' }}>
+            <div>
+              <div style={{ marginBottom: '1.5mm' }}>
+                <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Name of Student:</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>{studentName}</span>
               </div>
-
-              {/* Footer: Stamp + Signatures */}
-              <div className="ms-footer">
-                <div className="ms-sig-block">
-                  <div className="ms-sig-line"></div>
-                  <p className="ms-sig-label">Class Teacher</p>
-                </div>
-                <div className="ms-stamp-box">
-                  <img src="/assets/stamp.png" alt="Official Stamp" className="ms-stamp" />
-                </div>
-                <div className="ms-sig-block">
-                  <div className="ms-sig-line"></div>
-                  <p className="ms-sig-label">Director</p>
-                </div>
+              <div style={{ marginBottom: '1.5mm' }}>
+                <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Enrollment No.:</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>{accountNo}</span>
               </div>
-
-              {/* Bottom bar */}
-              <div className="ms-bottom-bar">
-                <span>Enrollment No: <strong>{accountNo}</strong></span>
-                <span>Certificate No: <strong>{certificateNo}</strong></span>
-                <span>This is a computer generated marksheet</span>
+              <div>
+                <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Duration Of Course:</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>Months: {Math.round(duration / 30)}</span>
+              </div>
+            </div>
+            <div>
+              <div style={{ marginBottom: '1.5mm' }}>
+                <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Father&apos;s Name:</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>{fatherName}</span>
+              </div>
+              <div style={{ marginBottom: '1.5mm' }}>
+                <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Certificate No.:</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>{certificateNo}</span>
+              </div>
+              <div>
+                <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Issue Date:</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>{issueDate}</span>
+              </div>
+            </div>
+            <div>
+              <div style={{ marginBottom: '1.5mm' }}>
+                <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Date Of Birth:</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>{dob || '-'}</span>
+              </div>
+              <div style={{ marginBottom: '1.5mm' }}>
+                <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Admission Date:</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>{admissionDate}</span>
+              </div>
+              <div>
+                <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Session:</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>{session}</span>
               </div>
             </div>
           </div>
+
+          {/* Center Details */}
+          <div style={{ padding: '2mm 6mm', textAlign: 'center', fontSize: '9pt', color: '#1a1a1a' }}>
+            <p><strong>Center Name :</strong> The Optimistic Academy</p>
+            <p><strong>Address :</strong> Near Leaf Store, Bangehar Patti Road, Dhanaula, Punjab, 148105</p>
+            <p><strong>Course Name:</strong> {courseName}</p>
+          </div>
+
+          {/* Marks Table */}
+          <div style={{ padding: '0 6mm 3mm' }}>
+            <h3 style={{ fontSize: '11pt', fontWeight: 'bold', color: '#1a1a1a', textAlign: 'center', margin: '1mm 0 2mm', textDecoration: 'underline' }}>Statement Of Marks</h3>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '9pt' }}>
+              <thead>
+                <tr>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: '#fff3d0' }}>S.No</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: '#fff3d0' }}>Subject</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: '#fff3d0', fontSize: '7pt' }} colSpan={2}>Theory</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: '#fff3d0', fontSize: '7pt' }} colSpan={2}>Practical</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: '#fff3d0' }}>Total</th>
+                </tr>
+                <tr>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1mm' }}></th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1mm' }}></th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1mm', fontSize: '7pt', background: '#fff8e7' }}>Total</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1mm', fontSize: '7pt', background: '#fff8e7' }}>Obt.</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1mm', fontSize: '7pt', background: '#fff8e7' }}>Total</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1mm', fontSize: '7pt', background: '#fff8e7' }}>Obt.</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1mm' }}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {subjectRows.length > 0 ? subjectRows.map((r) => (
+                  <tr key={r.sno}>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold' }}>{r.sno}</td>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'left' }}>{r.subject}</td>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center' }}>60</td>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 600, color: '#1a6b1a' }}>{r.theoryObt}</td>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center' }}>40</td>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 600, color: '#1a6b1a' }}>{r.practicalObt}</td>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold', background: '#fff8e7' }}>{r.total}</td>
+                  </tr>
+                )) : (
+                  <tr><td colSpan={7} style={{ border: '1px solid #1a1a1a', padding: '4mm', textAlign: 'center', color: '#999' }}>No subjects defined</td></tr>
+                )}
+              </tbody>
+              <tfoot>
+                <tr style={{ background: '#d4a017', color: '#fff' }}>
+                  <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'right', fontWeight: 'bold', fontSize: '10pt' }} colSpan={5}>GRAND TOTAL</td>
+                  <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold', fontSize: '10pt' }}>{maxTotal}</td>
+                  <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold', fontSize: '10pt' }}>{grandTotal}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          {/* Result */}
+          <div style={{ padding: '0 6mm 2mm' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-around', padding: '3mm', background: '#fff8e7', border: '1.5px solid #d4a017', borderRadius: '2px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '2mm' }}>
+                <span style={{ fontSize: '10pt', fontWeight: 600, color: '#555' }}>Percentage:</span>
+                <span style={{ fontSize: '12pt', fontWeight: 'bold', color: '#1a1a1a' }}>{percentage}%</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '2mm' }}>
+                <span style={{ fontSize: '10pt', fontWeight: 600, color: '#555' }}>Grade:</span>
+                <span style={{ display: 'inline-block', width: '8mm', height: '8mm', lineHeight: '8mm', textAlign: 'center', background: '#d4a017', color: '#fff', borderRadius: '50%', fontSize: '11pt', fontWeight: 'bold' }}>{grade}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '2mm' }}>
+                <span style={{ fontSize: '10pt', fontWeight: 600, color: '#555' }}>Result:</span>
+                <span style={{ fontSize: '14pt', fontWeight: 'bold', color: result === 'PASS' ? '#1a6b1a' : '#c0392b' }}>{result}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Stamp LEFT + Signature RIGHT */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', padding: '3mm 10mm 3mm', marginTop: 'auto' }}>
+            <div style={{ textAlign: 'center', width: '60mm' }}>
+              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '1mm', fontWeight: 600 }}>Center Stamp</p>
+              <img src="/assets/stamp.png" alt="Stamp" style={{ width: '28mm', height: '28mm', objectFit: 'contain' }} />
+            </div>
+            <div style={{ textAlign: 'center', width: '60mm' }}>
+              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '1mm', fontWeight: 600 }}>Center Signature</p>
+              <div style={{ height: '16mm', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Brush Script MT', cursive", fontSize: '16pt', color: '#1a6b1a' }}>Director</div>
+              <div style={{ borderTop: '1px solid #333', marginTop: '2mm', paddingTop: '1mm', fontSize: '8pt', color: '#555' }}>Authorised Signatory</div>
+            </div>
+          </div>
+
+          {/* Bottom Bar */}
+          <div style={{ display: 'flex', justifyContent: 'space-around', background: '#1a1a1a', color: '#fff', padding: '2.5mm 6mm' }}>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ color: '#ffd700', fontSize: '6.5pt', textTransform: 'uppercase' }}>Enrollment No.</div>
+              <div style={{ color: '#fff', fontWeight: 'bold', fontFamily: "'Courier New', monospace", fontSize: '9pt' }}>{accountNo}</div>
+            </div>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ color: '#ffd700', fontSize: '6.5pt', textTransform: 'uppercase' }}>Certificate No.</div>
+              <div style={{ color: '#fff', fontWeight: 'bold', fontFamily: "'Courier New', monospace", fontSize: '9pt' }}>{certificateNo}</div>
+            </div>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ color: '#ffd700', fontSize: '6.5pt', textTransform: 'uppercase' }}>Issue Date</div>
+              <div style={{ color: '#fff', fontWeight: 'bold', fontFamily: "'Courier New', monospace", fontSize: '9pt' }}>{issueDate}</div>
+            </div>
+          </div>
+
         </div>
-
-        <style jsx>{`
-          .marksheet-root {
-            width: 100%;
-            display: flex;
-            justify-content: center;
-          }
-          .ms-page {
-            width: 210mm;
-            min-height: 297mm;
-            background: #fffef9;
-            padding: 8mm;
-            box-sizing: border-box;
-          }
-          .ms-border-outer {
-            border: 3px solid #d4a017;
-            border-radius: 8px;
-            padding: 3mm;
-            min-height: 281mm;
-          }
-          .ms-border-inner {
-            border: 1.5px solid #e8c44a;
-            border-radius: 5px;
-            padding: 6mm 8mm;
-            min-height: 273mm;
-            display: flex;
-            flex-direction: column;
-            background: linear-gradient(135deg, #fffef9 0%, #fffdf0 100%);
-          }
-
-          /* Header */
-          .ms-header {
-            text-align: center;
-            margin-bottom: 3mm;
-          }
-          .ms-logo-wrap {
-            display: flex;
-            justify-content: center;
-            margin-bottom: 2mm;
-          }
-          .ms-logo {
-            width: 22mm;
-            height: 22mm;
-            object-fit: contain;
-          }
-          .ms-institution {
-            font-family: Georgia, serif;
-            font-size: 20pt;
-            font-weight: bold;
-            color: #1a1a1a;
-            margin: 0;
-            letter-spacing: 1px;
-          }
-          .ms-contact {
-            font-size: 7.5pt;
-            color: #555;
-            margin: 1.5mm 0 2mm 0;
-            font-family: Arial, sans-serif;
-            letter-spacing: 0.3px;
-          }
-          .ms-badges {
-            display: flex;
-            flex-direction: column;
-            gap: 1mm;
-            align-items: center;
-          }
-          .ms-badge {
-            font-size: 6.5pt;
-            color: #fff;
-            padding: 1mm 3mm;
-            border-radius: 2px;
-            font-weight: 600;
-            letter-spacing: 0.3px;
-            font-family: Arial, sans-serif;
-            text-align: center;
-          }
-          .ms-badge-iso {
-            background: #c0392b;
-          }
-          .ms-badge-msme {
-            background: #6c1d45;
-          }
-
-          /* Title */
-          .ms-title-section {
-            text-align: center;
-            margin: 2mm 0 3mm 0;
-          }
-          .ms-title {
-            display: inline-block;
-            font-family: Georgia, serif;
-            font-size: 18pt;
-            font-weight: bold;
-            color: #c0392b;
-            background: #fce4ec;
-            padding: 2mm 15mm;
-            border-radius: 3px;
-            letter-spacing: 3px;
-            margin: 0;
-          }
-
-          /* Student grid */
-          .ms-student-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
-            gap: 3mm;
-            padding: 3mm;
-            background: #fff8e7;
-            border: 1px solid #e8c44a;
-            border-radius: 3px;
-            margin-bottom: 3mm;
-          }
-          .ms-student-col {
-            display: flex;
-            flex-direction: column;
-            gap: 1.5mm;
-          }
-          .ms-field {
-            display: flex;
-            flex-direction: column;
-          }
-          .ms-field-label {
-            font-size: 7pt;
-            color: #888;
-            font-family: Arial, sans-serif;
-            text-transform: uppercase;
-          }
-          .ms-field-value {
-            font-size: 9.5pt;
-            color: #1a1a1a;
-            font-weight: 600;
-            font-family: Arial, sans-serif;
-            border-bottom: 0.5px dotted #ccc;
-            padding-bottom: 0.5mm;
-          }
-
-          /* Table */
-          .ms-table-section {
-            margin: 2mm 0;
-          }
-          .ms-table-title {
-            font-family: Georgia, serif;
-            font-size: 11pt;
-            color: #1a1a1a;
-            text-align: center;
-            margin: 0 0 2mm 0;
-            text-decoration: underline;
-          }
-          .ms-marks-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-family: Arial, sans-serif;
-            font-size: 9pt;
-          }
-          .ms-marks-table th {
-            border: 1px solid #d4a017;
-            padding: 1.5mm 2mm;
-            text-align: center;
-            font-weight: bold;
-            color: #1a1a1a;
-            background: #fff3d0;
-          }
-          .ms-th-sno {
-            width: 10mm;
-          }
-          .ms-th-subject {
-            width: auto;
-          }
-          .ms-th-marks {
-            width: 18mm;
-            font-size: 8pt;
-          }
-          .ms-th-total {
-            width: 16mm;
-            background: #ffe0b2 !important;
-          }
-          .ms-th-sub {
-            font-size: 7pt !important;
-            font-weight: 600;
-            background: #fff8e7 !important;
-          }
-          .ms-marks-table td {
-            border: 1px solid #d4a017;
-            padding: 1.5mm 2mm;
-            text-align: center;
-            color: #333;
-          }
-          .ms-td-sno {
-            font-weight: bold;
-          }
-          .ms-td-subject {
-            text-align: left;
-          }
-          .ms-td-obt {
-            font-weight: 600;
-            color: #1a6b1a;
-          }
-          .ms-td-total {
-            font-weight: bold;
-            background: #fff8e7;
-          }
-          .ms-total-row td {
-            background: #d4a017 !important;
-            color: #fff !important;
-            font-weight: bold;
-            font-size: 10pt;
-          }
-          .ms-grand-label {
-            text-align: right !important;
-            padding-right: 4mm !important;
-          }
-
-          /* Result */
-          .ms-result-section {
-            margin: 3mm 0;
-          }
-          .ms-result-box {
-            display: flex;
-            justify-content: space-around;
-            padding: 3mm;
-            background: #fff8e7;
-            border: 1.5px solid #d4a017;
-            border-radius: 3px;
-          }
-          .ms-result-item {
-            display: flex;
-            align-items: center;
-            gap: 2mm;
-          }
-          .ms-result-label {
-            font-size: 10pt;
-            font-weight: 600;
-            color: #555;
-            font-family: Arial, sans-serif;
-          }
-          .ms-result-value {
-            font-size: 12pt;
-            font-weight: bold;
-            color: #1a1a1a;
-          }
-          .ms-grade-badge {
-            display: inline-block;
-            width: 8mm;
-            height: 8mm;
-            line-height: 8mm;
-            text-align: center;
-            background: #d4a017;
-            color: #fff;
-            border-radius: 50%;
-            font-size: 11pt;
-          }
-          .ms-result-status.ms-pass {
-            color: #1a6b1a;
-            font-size: 14pt;
-          }
-          .ms-result-status.ms-fail {
-            color: #c0392b;
-            font-size: 14pt;
-          }
-
-          /* Footer */
-          .ms-footer {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 0 3mm;
-            margin-top: auto;
-            margin-bottom: 3mm;
-          }
-          .ms-sig-block {
-            text-align: center;
-            width: 40mm;
-          }
-          .ms-sig-line {
-            border-top: 1.5px solid #333;
-            margin-bottom: 1.5mm;
-          }
-          .ms-sig-label {
-            font-size: 8pt;
-            color: #555;
-            font-family: Arial, sans-serif;
-          }
-          .ms-stamp-box {
-            width: 30mm;
-            height: 30mm;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-          }
-          .ms-stamp {
-            width: 28mm;
-            height: 28mm;
-            object-fit: contain;
-            opacity: 0.9;
-            transform: rotate(-8deg);
-          }
-
-          /* Bottom bar */
-          .ms-bottom-bar {
-            display: flex;
-            justify-content: space-between;
-            width: 100%;
-            padding: 2mm 3mm;
-            background: #1a1a1a;
-            color: #e8c44a;
-            border-radius: 3px;
-            font-size: 7.5pt;
-            font-family: Arial, sans-serif;
-          }
-          .ms-bottom-bar strong {
-            color: #fff;
-          }
-
-          @media print {
-            @page {
-              size: A4 portrait;
-              margin: 0;
-            }
-            .ms-page {
-              box-shadow: none !important;
-            }
-          }
-        `}</style>
       </div>
     )
   }

@@ -20,457 +20,130 @@ type CertificateData = {
 export const CertificateDocument = forwardRef<HTMLDivElement, { data: CertificateData }>(
   function CertificateDocument({ data }, ref) {
     const {
-      studentName,
-      fatherName,
-      courseName,
-      courseGroup,
-      duration,
-      grade,
-      certificateNo,
-      accountNo,
-      issueDate,
-      admissionDate,
-      dob,
-      image,
+      studentName, fatherName, courseName, courseGroup, duration, grade,
+      certificateNo, accountNo, issueDate, image,
     } = data
 
+    const verifyUrl = typeof window !== 'undefined'
+      ? `${window.location.origin}/?verify=${certificateNo}`
+      : `/?verify=${certificateNo}`
+    const initials = studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
+
     return (
-      <div ref={ref} className="print-area certificate-root">
-        <div className="cert-page">
-          {/* Decorative border */}
-          <div className="cert-border-outer">
-            <div className="cert-border-inner">
-              {/* Header */}
-              <div className="cert-header">
-                <div className="cert-logo-wrap">
-                  <img src="/assets/logo.png" alt="Academy Logo" className="cert-logo" />
-                </div>
-                <h1 className="cert-institution">The Optimistic Academy</h1>
-                <p className="cert-address">
-                  Dhanaula, Punjab, 148105 &nbsp;|&nbsp; Phone: 9217521029 &nbsp;|&nbsp; Email: theoptimisticacademy@gmail.com
-                </p>
-                <div className="cert-badges">
-                  <span className="cert-badge cert-badge-iso">
-                    ISO 9001:2015 CERTIFIED INSTITUTION FOR QUALITY &amp; EXCELLENCE
-                  </span>
-                  <span className="cert-badge cert-badge-msme">
-                    AN MSME REGISTERED CENTER COMMITTED TO STANDARDIZED EDUCATION AND GROWTH
-                  </span>
-                </div>
-              </div>
+      <div ref={ref} className="print-area" style={{ background: '#fffef5', padding: '5mm', fontFamily: 'Arial, sans-serif' }}>
+        <div style={{ border: '2px solid #1a1a1a', minHeight: '287mm', display: 'flex', flexDirection: 'column' }}>
 
-              {/* QR + Photo row */}
-              <div className="cert-qr-photo">
-                <div className="cert-qr-box">
-                  <img
-                    src={`https://api.qrserver.com/v1/create-qr-code/?size=90x90&data=${encodeURIComponent(typeof window !== 'undefined' ? `${window.location.origin}/?verify=${certificateNo}` : `CertNo:${certificateNo}|Enroll:${accountNo}`)}`}
-                    alt="QR Code"
-                    className="cert-qr-img"
-                  />
-                  <p className="cert-qr-label">Scan to Verify</p>
-                </div>
-                <div className="cert-photo-box">
-                  {image ? (
-                    <img src={image} alt="Student" className="cert-photo-img" />
-                  ) : (
-                    <div className="cert-photo-placeholder">
-                      {studentName.split(' ').map((n) => n[0]).join('').slice(0, 2)}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Title */}
-              <div className="cert-title-section">
-                <h2 className="cert-title-main">CERTIFICATE</h2>
-                <p className="cert-title-sub">Certificate Of Completion</p>
-                <div className="cert-divider"></div>
-              </div>
-
-              {/* Body */}
-              <div className="cert-body">
-                <p className="cert-intro">This is to certify that</p>
-                <h3 className="cert-student-name">{studentName}</h3>
-                <p className="cert-intro">
-                  S/o, D/o <span className="cert-father">{fatherName}</span>
-                </p>
-                <p className="cert-course-text">
-                  has successfully completed the <strong>{courseGroup}</strong> course in
-                </p>
-                <h4 className="cert-course-name">{courseName}</h4>
-                <p className="cert-duration">
-                  (Duration: {duration} Days / {Math.round(duration / 30)} Months)
-                </p>
-
-                {/* Grade circle */}
-                <div className="cert-grade-section">
-                  <div className="cert-grade-circle">
-                    <span className="cert-grade-label">Grade</span>
-                    <span className="cert-grade-value">{grade}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer: Stamp + Signatures */}
-              <div className="cert-footer">
-                <div className="cert-signature-block">
-                  <div className="cert-sig-line"></div>
-                  <p className="cert-sig-label">Director's Signature</p>
-                </div>
-
-                <div className="cert-stamp-box">
-                  <img src="/assets/stamp.png" alt="Official Stamp" className="cert-stamp" />
-                </div>
-
-                <div className="cert-signature-block">
-                  <div className="cert-sig-line"></div>
-                  <p className="cert-sig-label">Authorised Signatory</p>
-                </div>
-              </div>
-
-              {/* Bottom info bar */}
-              <div className="cert-bottom-bar">
-                <div className="cert-bottom-item">
-                  <span className="cert-bottom-label">Certificate No:</span>
-                  <span className="cert-bottom-value">{certificateNo}</span>
-                </div>
-                <div className="cert-bottom-item">
-                  <span className="cert-bottom-label">Enrollment No:</span>
-                  <span className="cert-bottom-value">{accountNo}</span>
-                </div>
-                <div className="cert-bottom-item">
-                  <span className="cert-bottom-label">Issue Date:</span>
-                  <span className="cert-bottom-value">{issueDate}</span>
-                </div>
-              </div>
+          {/* Orange Header */}
+          <div style={{ background: 'linear-gradient(180deg, #e8650f, #d54a08)', padding: '4mm 6mm 3mm', textAlign: 'center', color: '#fff' }}>
+            <h1 style={{ fontSize: '26pt', fontWeight: 'bold', color: '#ffd700', margin: 0, letterSpacing: '1px' }}>
+              The Optimistic Academy
+            </h1>
+            <p style={{ fontSize: '8pt', color: '#fff', margin: '1.5mm 0 2mm' }}>
+              DHANAULA, PUNJAB, 148105 &nbsp;|&nbsp; PHONE NO: 9217521029 &nbsp;|&nbsp; EMAIL: THEOPTIMISTICACADEMY@GMAIL.COM
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1mm', alignItems: 'center' }}>
+              <span style={{ fontSize: '7pt', color: '#fff', background: '#c0392b', padding: '1mm 4mm', fontWeight: 600 }}>
+                ISO 9001:2015 CERTIFIED INSTITUTION FOR QUALITY &amp; EXCELLENCE
+              </span>
+              <span style={{ fontSize: '7pt', color: '#fff', background: '#6c1d2f', padding: '1mm 4mm', fontWeight: 600 }}>
+                AN MSME REGISTERED CENTER COMMITTED TO STANDARDIZED EDUCATION AND GROWTH
+              </span>
             </div>
           </div>
+
+          {/* Certificate Title Bar */}
+          <div style={{ background: '#c0392b', color: '#fff', textAlign: 'center', padding: '2mm' }}>
+            <h2 style={{ fontSize: '18pt', fontWeight: 'bold', letterSpacing: '6px', margin: 0 }}>CERTIFICATE</h2>
+          </div>
+
+          {/* QR / Logo / Photo Row */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '3mm 6mm', background: '#fffef5', borderBottom: '1px solid #e8c44a' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '28mm' }}>
+              <img src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(verifyUrl)}`} alt="QR" style={{ width: '22mm', height: '22mm' }} />
+              <p style={{ fontSize: '6.5pt', color: '#555', marginTop: '1mm' }}>Scan to Verify</p>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <img src="/assets/logo.png" alt="Logo" style={{ width: '26mm', height: '26mm', objectFit: 'contain' }} />
+              <p style={{ fontSize: '6pt', color: '#888', marginTop: '1mm' }}>The Optimistic Academy</p>
+            </div>
+            <div style={{ width: '28mm', height: '35mm', border: '1.5px solid #c0392b', borderRadius: '2px', overflow: 'hidden', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {image ? (
+                <img src={image} alt="Student" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ) : (
+                <span style={{ fontSize: '14pt', fontWeight: 'bold', color: '#ccc' }}>{initials}</span>
+              )}
+            </div>
+          </div>
+
+          {/* Enrollment / Serial Numbers */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2mm 6mm', fontSize: '9pt', fontWeight: 'bold', background: '#fff8e7', borderBottom: '1px solid #e8c44a' }}>
+            <span>Enrollment {accountNo}</span>
+            <span>Serial No. {certificateNo}</span>
+          </div>
+
+          {/* Body */}
+          <div style={{ flex: 1, padding: '5mm 10mm', textAlign: 'center', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+            <p style={{ fontSize: '13pt', fontWeight: 'bold', marginBottom: '4mm', letterSpacing: '2px' }}>Certificate Of Completion</p>
+            <p style={{ fontSize: '11pt', color: '#333', margin: '1mm 0' }}>This is to certify that</p>
+            <div style={{ marginBottom: '3mm' }}>
+              <span style={{ fontSize: '22pt', fontWeight: 'bold', borderBottom: '1.5px solid #d4a017', paddingBottom: '2mm', display: 'inline-block' }}>
+                {studentName}
+              </span>
+            </div>
+            <p style={{ fontSize: '11pt', color: '#333', lineHeight: 1.7, textAlign: 'justify', margin: '2mm 0' }}>
+              S/o, D/o <strong>{fatherName}</strong> has successfully completed the <strong>{courseGroup}</strong> course in{' '}
+              <span style={{ color: '#c0392b', fontWeight: 'bold' }}>{courseName}</span>{' '}
+              (Duration: {duration} Days / {Math.round(duration / 30)} Months) and has been awarded Grade{' '}
+              <span style={{ color: '#c0392b', fontWeight: 'bold' }}>{grade}</span>.
+            </p>
+            <p style={{ fontSize: '11pt', color: '#333', lineHeight: 1.7, textAlign: 'justify', margin: '2mm 0' }}>
+              This certificate is awarded in recognition of successful completion of the course requirements as set forth by <strong>The Optimistic Academy</strong>.
+            </p>
+          </div>
+
+          {/* Feature Badges */}
+          <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '2mm', padding: '3mm 6mm', borderTop: '1px solid #e8c44a', borderBottom: '1px solid #e8c44a', background: '#fff8e7' }}>
+            {['ISO 9001:2015', 'Practical Skills', 'MSME Registered', 'Digital System First In India', 'Academy Certified', 'Online Verified'].map((b) => (
+              <span key={b} style={{ fontSize: '6.5pt', padding: '1mm 2.5mm', border: '0.5px solid #d4a017', borderRadius: '8px', color: '#555', background: '#fff' }}>{b}</span>
+            ))}
+          </div>
+
+          {/* Verification */}
+          <div style={{ padding: '2mm 6mm', fontSize: '7.5pt', color: '#555', textAlign: 'center', lineHeight: 1.5, background: '#fffef5' }}>
+            <strong>To verify this certificate:</strong> Scan the QR code or visit our website and enter the Serial Number.<br />
+            Website: www.theoptimisticacademy.com &nbsp;|&nbsp; Email: theoptimisticacademy@gmail.com &nbsp;|&nbsp; Phone: 9217521029
+          </div>
+
+          {/* Stamp LEFT + Signature RIGHT */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', padding: '3mm 10mm 4mm', background: '#fffef5' }}>
+            <div style={{ textAlign: 'center', width: '60mm' }}>
+              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '1mm', fontWeight: 600 }}>Center Stamp</p>
+              <img src="/assets/stamp.png" alt="Stamp" style={{ width: '30mm', height: '30mm', objectFit: 'contain' }} />
+            </div>
+            <div style={{ textAlign: 'center', width: '60mm' }}>
+              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '1mm', fontWeight: 600 }}>Center Signature</p>
+              <div style={{ height: '18mm', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Brush Script MT', cursive", fontSize: '18pt', color: '#1a6b1a' }}>Director</div>
+              <div style={{ borderTop: '1px solid #333', marginTop: '2mm', paddingTop: '1mm', fontSize: '8pt', color: '#555' }}>Authorised Signatory</div>
+            </div>
+          </div>
+
+          {/* Bottom Bar */}
+          <div style={{ display: 'flex', justifyContent: 'space-around', background: '#1a1a1a', color: '#fff', padding: '2.5mm 6mm' }}>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ color: '#ffd700', fontSize: '6.5pt', textTransform: 'uppercase' }}>Enrollment No.</div>
+              <div style={{ color: '#fff', fontWeight: 'bold', fontFamily: "'Courier New', monospace", fontSize: '9pt' }}>{accountNo}</div>
+            </div>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ color: '#ffd700', fontSize: '6.5pt', textTransform: 'uppercase' }}>Certificate No.</div>
+              <div style={{ color: '#fff', fontWeight: 'bold', fontFamily: "'Courier New', monospace", fontSize: '9pt' }}>{certificateNo}</div>
+            </div>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ color: '#ffd700', fontSize: '6.5pt', textTransform: 'uppercase' }}>Issue Date</div>
+              <div style={{ color: '#fff', fontWeight: 'bold', fontFamily: "'Courier New', monospace", fontSize: '9pt' }}>{issueDate}</div>
+            </div>
+          </div>
+
         </div>
-
-        <style jsx>{`
-          .certificate-root {
-            width: 100%;
-            display: flex;
-            justify-content: center;
-          }
-          .cert-page {
-            width: 210mm;
-            min-height: 297mm;
-            background: #fffdf5;
-            padding: 8mm;
-            box-sizing: border-box;
-            position: relative;
-          }
-          .cert-border-outer {
-            border: 3px solid #d4a017;
-            border-radius: 8px;
-            padding: 3mm;
-            height: 100%;
-            min-height: 281mm;
-          }
-          .cert-border-inner {
-            border: 1.5px solid #e8c44a;
-            border-radius: 5px;
-            padding: 8mm 10mm;
-            height: 100%;
-            min-height: 273mm;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            background: linear-gradient(135deg, #fffef9 0%, #fffdf0 100%);
-          }
-
-          /* Header */
-          .cert-header {
-            text-align: center;
-            width: 100%;
-          }
-          .cert-logo-wrap {
-            display: flex;
-            justify-content: center;
-            margin-bottom: 4mm;
-          }
-          .cert-logo {
-            width: 28mm;
-            height: 28mm;
-            object-fit: contain;
-          }
-          .cert-institution {
-            font-family: Georgia, 'Times New Roman', serif;
-            font-size: 24pt;
-            font-weight: bold;
-            color: #1a1a1a;
-            margin: 0;
-            letter-spacing: 1px;
-          }
-          .cert-address {
-            font-size: 8.5pt;
-            color: #555;
-            margin: 2mm 0 3mm 0;
-            font-family: Arial, sans-serif;
-          }
-          .cert-badges {
-            display: flex;
-            flex-direction: column;
-            gap: 1.5mm;
-            align-items: center;
-            margin-bottom: 4mm;
-          }
-          .cert-badge {
-            font-size: 7pt;
-            color: #fff;
-            padding: 1.2mm 4mm;
-            border-radius: 2px;
-            font-weight: 600;
-            letter-spacing: 0.3px;
-            font-family: Arial, sans-serif;
-            text-align: center;
-          }
-          .cert-badge-iso {
-            background: #c0392b;
-          }
-          .cert-badge-msme {
-            background: #6c1d45;
-          }
-
-          /* QR + Photo */
-          .cert-qr-photo {
-            display: flex;
-            justify-content: space-between;
-            width: 100%;
-            padding: 0 10mm;
-            margin-bottom: 4mm;
-          }
-          .cert-qr-box,
-          .cert-photo-box {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-          }
-          .cert-qr-img {
-            width: 25mm;
-            height: 25mm;
-          }
-          .cert-qr-label {
-            font-size: 6.5pt;
-            color: #888;
-            margin-top: 1mm;
-            font-family: Arial, sans-serif;
-          }
-          .cert-photo-box {
-            width: 30mm;
-            height: 38mm;
-            border: 1.5px solid #d4a017;
-            border-radius: 3px;
-            overflow: hidden;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: #f5f5f5;
-          }
-          .cert-photo-img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-          }
-          .cert-photo-placeholder {
-            font-size: 16pt;
-            font-weight: bold;
-            color: #ccc;
-            font-family: Arial, sans-serif;
-          }
-
-          /* Title */
-          .cert-title-section {
-            text-align: center;
-            width: 100%;
-            margin: 2mm 0;
-          }
-          .cert-title-main {
-            font-family: Georgia, 'Times New Roman', serif;
-            font-size: 28pt;
-            font-weight: bold;
-            color: #1a1a1a;
-            margin: 0;
-            letter-spacing: 4px;
-          }
-          .cert-title-sub {
-            font-family: Georgia, serif;
-            font-size: 13pt;
-            color: #d4a017;
-            font-style: italic;
-            margin: 1mm 0 0 0;
-          }
-          .cert-divider {
-            width: 60mm;
-            height: 2px;
-            background: linear-gradient(90deg, transparent, #d4a017, transparent);
-            margin: 3mm auto;
-          }
-
-          /* Body */
-          .cert-body {
-            text-align: center;
-            width: 100%;
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 0 8mm;
-          }
-          .cert-intro {
-            font-family: Georgia, serif;
-            font-size: 12pt;
-            color: #333;
-            margin: 1mm 0;
-          }
-          .cert-student-name {
-            font-family: 'Brush Script MT', 'Lucida Handwriting', cursive;
-            font-size: 32pt;
-            color: #1a1a1a;
-            margin: 3mm 0 2mm 0;
-            border-bottom: 1.5px solid #d4a017;
-            padding-bottom: 2mm;
-            display: inline-block;
-            min-width: 120mm;
-          }
-          .cert-father {
-            font-weight: bold;
-            color: #1a1a1a;
-          }
-          .cert-course-text {
-            font-family: Georgia, serif;
-            font-size: 11pt;
-            color: #333;
-            margin: 2mm 0 1mm 0;
-          }
-          .cert-course-name {
-            font-family: Georgia, serif;
-            font-size: 16pt;
-            font-weight: bold;
-            color: #c0392b;
-            margin: 1mm 0;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-          }
-          .cert-duration {
-            font-size: 9pt;
-            color: #777;
-            font-style: italic;
-            margin: 1mm 0;
-            font-family: Arial, sans-serif;
-          }
-
-          /* Grade */
-          .cert-grade-section {
-            margin: 4mm 0;
-          }
-          .cert-grade-circle {
-            width: 20mm;
-            height: 20mm;
-            border-radius: 50%;
-            border: 2.5px solid #d4a017;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            background: #fffef5;
-          }
-          .cert-grade-label {
-            font-size: 7pt;
-            color: #888;
-            font-family: Arial, sans-serif;
-            text-transform: uppercase;
-          }
-          .cert-grade-value {
-            font-size: 18pt;
-            font-weight: bold;
-            color: #c0392b;
-            font-family: Georgia, serif;
-          }
-
-          /* Footer */
-          .cert-footer {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            width: 100%;
-            padding: 0 5mm;
-            margin-top: auto;
-            margin-bottom: 4mm;
-          }
-          .cert-signature-block {
-            text-align: center;
-            width: 45mm;
-          }
-          .cert-sig-line {
-            border-top: 1.5px solid #333;
-            margin-bottom: 1.5mm;
-          }
-          .cert-sig-label {
-            font-size: 8pt;
-            color: #555;
-            font-family: Arial, sans-serif;
-          }
-          .cert-stamp-box {
-            width: 35mm;
-            height: 35mm;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-          }
-          .cert-stamp {
-            width: 32mm;
-            height: 32mm;
-            object-fit: contain;
-            opacity: 0.9;
-            transform: rotate(-8deg);
-          }
-
-          /* Bottom bar */
-          .cert-bottom-bar {
-            display: flex;
-            justify-content: space-around;
-            width: 100%;
-            padding: 3mm 5mm;
-            background: #1a1a1a;
-            border-radius: 3px;
-            margin-top: 2mm;
-          }
-          .cert-bottom-item {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-          }
-          .cert-bottom-label {
-            font-size: 6.5pt;
-            color: #e8c44a;
-            font-family: Arial, sans-serif;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-          }
-          .cert-bottom-value {
-            font-size: 9pt;
-            color: #fff;
-            font-weight: bold;
-            font-family: 'Courier New', monospace;
-            margin-top: 0.5mm;
-          }
-
-          /* Print styles */
-          @media print {
-            @page {
-              size: A4 portrait;
-              margin: 0;
-            }
-            .cert-page {
-              width: 210mm;
-              min-height: 297mm;
-              box-shadow: none !important;
-            }
-          }
-        `}</style>
       </div>
     )
   }

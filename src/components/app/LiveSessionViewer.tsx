@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { io, Socket } from 'socket.io-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,7 +12,6 @@ import {
   PhoneOff,
   Send,
   Users as UsersIcon,
-  X,
   Loader2,
   AlertCircle,
   Crown,
@@ -60,14 +59,21 @@ type RemotePeer = {
   stream: MediaStream | null
   audioEnabled: boolean
   videoEnabled: boolean
+  connected: boolean
 }
 
-const ICE_SERVERS = {
+const ICE_SERVERS: RTCConfiguration = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun3.l.google.com:19302' },
   ],
 }
+
+const log = (...args: any[]) => console.log('[WebRTC]', ...args)
+const warn = (...args: any[]) => console.warn('[WebRTC]', ...args)
+const err = (...args: any[]) => console.error('[WebRTC]', ...args)
 
 export default function LiveSessionViewer({
   session,
@@ -89,17 +95,22 @@ export default function LiveSessionViewer({
     'video',
   )
 
+  // Refs (avoid re-renders for WebRTC internals)
   const socketRef = useRef<Socket | null>(null)
   const localVideoRef = useRef<HTMLVideoElement | null>(null)
   const localStreamRef = useRef<MediaStream | null>(null)
   const peerConnectionsRef = useRef<Map<string, RTCPeerConnection>>(new Map())
   const chatEndRef = useRef<HTMLDivElement>(null)
-  // Track whether we have a pending "renegotiation-needed" offer so the
-  // polite-vs-impolite collision rule can be applied.
-  const makingOfferRef = useRef<Map<string, boolean>>(new Map())
-  const ignoreOfferRef = useRef<Map<string, boolean>>(new Map())
   const peersMetaRef = useRef<Map<string, RemotePeer>>(new Map())
+  const remoteVideoRefs = useRef<Map<string, HTMLVideoElement>>(new Map())
+  // Buffered ICE candidates that arrive before remote description is set
+  const pendingCandidatesRef = useRef<
+    Map<string, RTCIceCandidateInit[]>
+  >(new Map())
   const isMountedRef = useRef(true)
+  // Tracks whether we've already announced our presence so we don't
+  // double-process existing-users / user-joined-signaling after a reconnect
+  const joinedRef = useRef(false)
 
   useEffect(() => {
     isMountedRef.current = true
@@ -108,369 +119,425 @@ export default function LiveSessionViewer({
     }
   }, [])
 
-  // Update remote peer meta helper
-  const updateRemotePeer = useCallback(
-    (socketId: string, partial: Partial<RemotePeer>) => {
-      const prev = peersMetaRef.current.get(socketId)
-      const next: RemotePeer = {
-        socketId,
-        username: prev?.username ?? 'Participant',
-        role: prev?.role ?? 'student',
-        stream: prev?.stream ?? null,
-        audioEnabled: prev?.audioEnabled ?? true,
-        videoEnabled: prev?.videoEnabled ?? true,
-        ...partial,
-      }
-      peersMetaRef.current.set(socketId, next)
-      if (isMountedRef.current) {
-        setRemotePeers((prev) => ({ ...prev, [socketId]: next }))
-      }
-    },
-    [],
-  )
+  // ---- Helper: update remote peer state (meta + UI) ----
+  const updateRemotePeer = (socketId: string, partial: Partial<RemotePeer>) => {
+    const prev = peersMetaRef.current.get(socketId)
+    const next: RemotePeer = {
+      socketId,
+      username: prev?.username ?? 'Participant',
+      role: prev?.role ?? 'student',
+      stream: prev?.stream ?? null,
+      audioEnabled: prev?.audioEnabled ?? true,
+      videoEnabled: prev?.videoEnabled ?? true,
+      connected: prev?.connected ?? false,
+      ...partial,
+    }
+    peersMetaRef.current.set(socketId, next)
+    if (isMountedRef.current) {
+      setRemotePeers((prevMap) => ({ ...prevMap, [socketId]: next }))
+    }
+    return next
+  }
 
-  // Attach a remote stream to a peer's video element
-  const attachRemoteStream = useCallback(
-    (socketId: string, stream: MediaStream) => {
-      updateRemotePeer(socketId, { stream })
-      // Find the video element rendered for this peer and assign the stream
-      setTimeout(() => {
-        const el = document.getElementById(
-          `remote-video-${socketId}`,
-        ) as HTMLVideoElement | null
-        if (el && el.srcObject !== stream) {
-          el.srcObject = stream
-        }
-      }, 0)
-    },
-    [updateRemotePeer],
-  )
-
-  // Create a new RTCPeerConnection for a target socket
-  const createPeerConnection = useCallback(
-    (targetSocketId: string): RTCPeerConnection => {
-      const pc = new RTCPeerConnection(ICE_SERVERS)
-
-      // Add local tracks
-      const localStream = localStreamRef.current
-      if (localStream) {
-        localStream.getTracks().forEach((track) => {
-          pc.addTrack(track, localStream)
-        })
-      }
-
-      pc.ontrack = (event) => {
-        const stream = event.streams[0]
-        if (stream) {
-          attachRemoteStream(targetSocketId, stream)
-        }
-      }
-
-      pc.onicecandidate = (event) => {
-        if (event.candidate && socketRef.current) {
-          socketRef.current.emit('ice-candidate', {
-            roomId: session.roomId,
-            targetSocketId,
-            candidate: event.candidate,
-          })
-        }
-      }
-
-      pc.onconnectionstatechange = () => {
-        if (
-          pc.connectionState === 'failed' ||
-          pc.connectionState === 'disconnected'
-        ) {
-          // Try restart; will be cleaned up on user-left-signaling if needed
-          try {
-            pc.restartIce()
-          } catch {
-            // no-op
-          }
-        }
-      }
-
-      peerConnectionsRef.current.set(targetSocketId, pc)
-      makingOfferRef.current.set(targetSocketId, false)
-      return pc
-    },
-    [attachRemoteStream, session.roomId],
-  )
-
-  // Initiate an offer to a newly joined peer (we are the existing user)
-  const makeOffer = useCallback(
-    async (targetSocketId: string) => {
-      const socket = socketRef.current
-      if (!socket) return
-      let pc = peerConnectionsRef.current.get(targetSocketId)
-      if (!pc) {
-        pc = createPeerConnection(targetSocketId)
-      }
+  // ---- Helper: attach a remote stream to the peer's video element ----
+  const attachRemoteStream = (socketId: string, stream: MediaStream) => {
+    updateRemotePeer(socketId, { stream })
+    const el = remoteVideoRefs.current.get(socketId)
+    if (el && el.srcObject !== stream) {
+      log(`Attaching remote stream to ${socketId}`, stream.getTracks())
       try {
-        makingOfferRef.current.set(targetSocketId, true)
-        const offer = await pc.createOffer()
-        await pc.setLocalDescription(offer)
-        socket.emit('offer', {
-          roomId: session.roomId,
-          targetSocketId,
-          sdp: offer,
-        })
-      } catch (err) {
-        console.error('[WebRTC] makeOffer error', err)
-      } finally {
-        makingOfferRef.current.set(targetSocketId, false)
-      }
-    },
-    [createPeerConnection, session.roomId],
-  )
-
-  // Get local media (camera + mic)
-  useEffect(() => {
-    let cancelled = false
-    setMediaLoading(true)
-    setMediaError(null)
-
-    const getMedia = async () => {
-      if (
-        typeof navigator === 'undefined' ||
-        !navigator.mediaDevices ||
-        !navigator.mediaDevices.getUserMedia
-      ) {
-        if (!cancelled) {
-          setMediaError(
-            'Camera/microphone not supported in this browser. You can still use chat.',
-          )
-          setMediaLoading(false)
-        }
-        return
-      }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: true,
-          audio: true,
-        })
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop())
-          return
-        }
-        localStreamRef.current = stream
-        if (localVideoRef.current) {
-          localVideoRef.current.srcObject = stream
-        }
-        setMicOn(true)
-        setCamOn(true)
-        setMediaLoading(false)
-      } catch (err: any) {
-        if (cancelled) return
-        console.error('[Media] getUserMedia error', err)
-        let msg = 'Could not access camera/microphone.'
-        if (
-          err?.name === 'NotAllowedError' ||
-          err?.name === 'PermissionDeniedError'
-        ) {
-          msg =
-            'Camera/microphone permission denied. Please allow access in your browser settings. You can still use the chat.'
-        } else if (err?.name === 'NotFoundError') {
-          msg =
-            'No camera or microphone found on this device. You can still use the chat.'
-        } else if (err?.name === 'NotReadableError') {
-          msg =
-            'Camera/microphone is being used by another app. You can still use the chat.'
-        }
-        setMediaError(msg)
-        setMediaLoading(false)
+        el.srcObject = stream
+      } catch (e) {
+        warn('Failed to set srcObject', e)
       }
     }
-    getMedia()
+  }
+
+  // ---- Helper: flush buffered ICE candidates for a peer ----
+  const flushPendingCandidates = async (socketId: string) => {
+    const pc = peerConnectionsRef.current.get(socketId)
+    if (!pc) return
+    const buffered = pendingCandidatesRef.current.get(socketId)
+    if (!buffered || buffered.length === 0) return
+    pendingCandidatesRef.current.delete(socketId)
+    log(`Flushing ${buffered.length} buffered ICE candidates for ${socketId}`)
+    for (const candidate of buffered) {
+      try {
+        await pc.addIceCandidate(candidate)
+      } catch (e) {
+        warn('addIceCandidate (flush) error', e)
+      }
+    }
+  }
+
+  // ---- Helper: create a peer connection for a target socket ----
+  const createPeerConnection = (targetSocketId: string): RTCPeerConnection => {
+    log(`Creating RTCPeerConnection for ${targetSocketId}`)
+    const pc = new RTCPeerConnection(ICE_SERVERS)
+
+    // Add local tracks BEFORE creating any offer/answer
+    const localStream = localStreamRef.current
+    if (localStream) {
+      localStream.getTracks().forEach((track) => {
+        log(`Adding local ${track.kind} track to PC for ${targetSocketId}`)
+        pc.addTrack(track, localStream)
+      })
+    } else {
+      warn('No local stream when creating PC — remote will not see/hear us')
+    }
+
+    // Remote track arrives
+    pc.ontrack = (event) => {
+      const stream = event.streams[0]
+      if (stream) {
+        log(`ontrack fired for ${targetSocketId} (${event.track.kind})`)
+        attachRemoteStream(targetSocketId, stream)
+      }
+    }
+
+    // Local ICE candidate -> relay via server
+    pc.onicecandidate = (event) => {
+      if (event.candidate && socketRef.current) {
+        socketRef.current.emit('ice-candidate', {
+          roomId: session.roomId,
+          targetSocketId,
+          candidate: event.candidate,
+        })
+      }
+    }
+
+    pc.oniceconnectionstatechange = () => {
+      log(`ICE state for ${targetSocketId}: ${pc.iceConnectionState}`)
+      if (
+        pc.iceConnectionState === 'failed' ||
+        pc.iceConnectionState === 'disconnected'
+      ) {
+        warn(`ICE ${pc.iceConnectionState} for ${targetSocketId} — restarting`)
+        try {
+          pc.restartIce()
+        } catch {
+          // no-op
+        }
+      }
+    }
+
+    pc.onconnectionstatechange = () => {
+      log(`Conn state for ${targetSocketId}: ${pc.connectionState}`)
+      if (pc.connectionState === 'connected') {
+        updateRemotePeer(targetSocketId, { connected: true })
+      } else if (
+        pc.connectionState === 'failed' ||
+        pc.connectionState === 'closed'
+      ) {
+        updateRemotePeer(targetSocketId, { connected: false })
+      }
+    }
+
+    peerConnectionsRef.current.set(targetSocketId, pc)
+    return pc
+  }
+
+  // ---- Helper: new user initiates offer to an existing user ----
+  const makeOffer = async (targetSocketId: string) => {
+    const socket = socketRef.current
+    if (!socket) return
+    let pc = peerConnectionsRef.current.get(targetSocketId)
+    if (!pc) {
+      pc = createPeerConnection(targetSocketId)
+    }
+    try {
+      log(`Creating offer for ${targetSocketId}`)
+      const offer = await pc.createOffer({
+        offerToReceiveAudio: true,
+        offerToReceiveVideo: true,
+      })
+      await pc.setLocalDescription(offer)
+      socket.emit('offer', {
+        roomId: session.roomId,
+        targetSocketId,
+        sdp: offer,
+      })
+      log(`Offer sent to ${targetSocketId}`)
+    } catch (e) {
+      err('makeOffer error', e)
+    }
+  }
+
+  // ---- Main setup effect: get media -> connect socket -> wire signaling ----
+  useEffect(() => {
+    let cancelled = false
+    let socket: Socket | null = null
+
+    const setup = async () => {
+      setMediaLoading(true)
+      setMediaError(null)
+
+      // 1. Get local media (camera + mic). Continue even on failure so chat works.
+      if (
+        typeof navigator !== 'undefined' &&
+        navigator.mediaDevices &&
+        navigator.mediaDevices.getUserMedia
+      ) {
+        try {
+          log('Requesting camera + microphone')
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: { echoCancellation: true, noiseSuppression: true },
+          })
+          if (cancelled) {
+            stream.getTracks().forEach((t) => t.stop())
+            return
+          }
+          localStreamRef.current = stream
+          if (localVideoRef.current) {
+            localVideoRef.current.srcObject = stream
+          }
+          setMicOn(true)
+          setCamOn(true)
+          log('Local media acquired', stream.getTracks())
+        } catch (e: any) {
+          warn('getUserMedia error', e)
+          let msg = 'Could not access camera/microphone.'
+          if (
+            e?.name === 'NotAllowedError' ||
+            e?.name === 'PermissionDeniedError'
+          ) {
+            msg =
+              'Camera/microphone permission denied. Please allow access in your browser settings. You can still use the chat.'
+          } else if (e?.name === 'NotFoundError') {
+            msg =
+              'No camera or microphone found on this device. You can still use the chat.'
+          } else if (e?.name === 'NotReadableError') {
+            msg =
+              'Camera/microphone is being used by another app. You can still use the chat.'
+          }
+          setMediaError(msg)
+        }
+      } else {
+        setMediaError(
+          'Camera/microphone not supported in this browser. You can still use chat.',
+        )
+      }
+      if (cancelled) return
+      setMediaLoading(false)
+
+      // 2. Connect socket
+      socket = io('/?XTransformPort=3003', {
+        transports: ['websocket', 'polling'],
+        reconnection: true,
+        reconnectionAttempts: 5,
+      })
+      socketRef.current = socket
+
+      socket.on('connect', () => {
+        log('Socket connected', socket?.id)
+        setConnected(true)
+        socket!.emit('join-room', {
+          roomId: session.roomId,
+          username,
+          role,
+        })
+        toast.success('Connected to live session')
+      })
+
+      socket.on('connect_error', (e) => {
+        warn('Socket connect_error', e)
+        setConnected(false)
+      })
+
+      socket.on('disconnect', () => {
+        warn('Socket disconnected')
+        setConnected(false)
+      })
+
+      // ---- Chat events ----
+      socket.on('message-history', (data: { messages: ChatMessage[] }) => {
+        setMessages(data.messages)
+      })
+      socket.on('chat-message', (msg: ChatMessage) => {
+        setMessages((m) => [...m, msg])
+      })
+
+      // ---- Room state ----
+      socket.on(
+        'room-users',
+        (data: { roomId: string; users: RoomUser[] }) => {
+          setOnlineUsers(data.users)
+        },
+      )
+
+      // ---- WebRTC: existing users list (we are the NEW user) ----
+      // Per mesh flow: the new user initiates offers to ALL existing users.
+      socket.on(
+        'existing-users',
+        (data: {
+          roomId: string
+          socketIds: string[]
+          usernames?: Record<string, { username: string; role: 'host' | 'student' }>
+        }) => {
+          log('existing-users received', data.socketIds)
+          for (const sid of data.socketIds) {
+            updateRemotePeer(sid, { connected: false })
+            // New user initiates the offer
+            makeOffer(sid)
+          }
+        },
+      )
+
+      // ---- WebRTC: a new user joined (we are an EXISTING user) ----
+      // We do NOT create an offer — we WAIT for the new user's offer.
+      socket.on(
+        'user-joined-signaling',
+        (data: {
+          roomId: string
+          socketId: string
+          username: string
+          role: 'host' | 'student'
+        }) => {
+          log('user-joined-signaling', data.socketId, data.username)
+          updateRemotePeer(data.socketId, {
+            username: data.username,
+            role: data.role,
+            connected: false,
+          })
+          // Pre-create the peer connection + add local tracks so when the
+          // offer arrives, we can answer immediately. Do NOT make an offer.
+          if (!peerConnectionsRef.current.get(data.socketId)) {
+            createPeerConnection(data.socketId)
+          }
+        },
+      )
+
+      // ---- WebRTC: a peer left ----
+      socket.on(
+        'user-left-signaling',
+        (data: { roomId: string; socketId: string }) => {
+          log('user-left-signaling', data.socketId)
+          const pc = peerConnectionsRef.current.get(data.socketId)
+          if (pc) {
+            try {
+              pc.close()
+            } catch {
+              // no-op
+            }
+            peerConnectionsRef.current.delete(data.socketId)
+          }
+          pendingCandidatesRef.current.delete(data.socketId)
+          peersMetaRef.current.delete(data.socketId)
+          remoteVideoRefs.current.delete(data.socketId)
+          setRemotePeers((prev) => {
+            const next = { ...prev }
+            delete next[data.socketId]
+            return next
+          })
+        },
+      )
+
+      // ---- WebRTC: receive an OFFER (we are an existing user) ----
+      socket.on(
+        'offer',
+        async (data: { roomId: string; from: string; sdp: RTCSessionDescriptionInit }) => {
+          const fromId = data.from
+          log(`Offer received from ${fromId}`)
+          let pc = peerConnectionsRef.current.get(fromId)
+          if (!pc) {
+            pc = createPeerConnection(fromId)
+          }
+          try {
+            // Be polite: if we have a local offer pending, roll back.
+            if (pc.signalingState !== 'stable') {
+              log(`Rolling back local offer for ${fromId}`)
+              await pc.setLocalDescription({ type: 'rollback' })
+            }
+            await pc.setRemoteDescription(data.sdp)
+            log(`Remote description set (offer) for ${fromId}`)
+
+            const answer = await pc.createAnswer()
+            await pc.setLocalDescription(answer)
+            socket!.emit('answer', {
+              roomId: session.roomId,
+              targetSocketId: fromId,
+              sdp: answer,
+            })
+            log(`Answer sent to ${fromId}`)
+
+            // Flush any buffered ICE candidates
+            await flushPendingCandidates(fromId)
+          } catch (e) {
+            err('offer handler error', e)
+          }
+        },
+      )
+
+      // ---- WebRTC: receive an ANSWER (we are the new user who sent offer) ----
+      socket.on(
+        'answer',
+        async (data: { roomId: string; from: string; sdp: RTCSessionDescriptionInit }) => {
+          const fromId = data.from
+          log(`Answer received from ${fromId}`)
+          const pc = peerConnectionsRef.current.get(fromId)
+          if (!pc) {
+            warn(`No PC for answer from ${fromId}`)
+            return
+          }
+          try {
+            await pc.setRemoteDescription(data.sdp)
+            log(`Remote description set (answer) for ${fromId}`)
+            await flushPendingCandidates(fromId)
+          } catch (e) {
+            err('answer handler error', e)
+          }
+        },
+      )
+
+      // ---- WebRTC: receive an ICE candidate ----
+      socket.on(
+        'ice-candidate',
+        async (data: {
+          roomId: string
+          from: string
+          candidate: RTCIceCandidateInit
+        }) => {
+          const fromId = data.from
+          const pc = peerConnectionsRef.current.get(fromId)
+          if (!pc) {
+            warn(`No PC for ICE candidate from ${fromId}`)
+            return
+          }
+          // If remote description isn't set yet, buffer the candidate
+          if (!pc.remoteDescription || !pc.currentRemoteDescription) {
+            log(`Buffering ICE candidate from ${fromId}`)
+            const buf = pendingCandidatesRef.current.get(fromId) || []
+            buf.push(data.candidate)
+            pendingCandidatesRef.current.set(fromId, buf)
+            return
+          }
+          try {
+            await pc.addIceCandidate(data.candidate)
+          } catch (e) {
+            warn('addIceCandidate error', e)
+          }
+        },
+      )
+
+      // ---- Typing / raise hand ----
+      socket.on(
+        'user-typing',
+        (data: { username: string; isTyping: boolean }) => {
+          void data
+        },
+      )
+      socket.on('hand-raised', (data: { userId: string; username: string }) => {
+        toast(`${data.username} raised their hand 🖐️`)
+      })
+    }
+
+    setup()
 
     return () => {
       cancelled = true
-      const stream = localStreamRef.current
-      if (stream) {
-        stream.getTracks().forEach((t) => t.stop())
-      }
-      localStreamRef.current = null
-    }
-  }, [])
-
-  // Setup socket connection and signaling
-  useEffect(() => {
-    const socket = io('/?XTransformPort=3003', {
-      transports: ['websocket', 'polling'],
-      reconnection: true,
-      reconnectionAttempts: 5,
-    })
-    socketRef.current = socket
-
-    socket.on('connect', () => {
-      setConnected(true)
-      socket.emit('join-room', {
-        roomId: session.roomId,
-        username,
-        role,
-      })
-      toast.success('Connected to live session')
-    })
-
-    socket.on('connect_error', () => {
-      setConnected(false)
-    })
-
-    socket.on('disconnect', () => {
-      setConnected(false)
-    })
-
-    // Chat events
-    socket.on('message-history', (data: { messages: ChatMessage[] }) => {
-      setMessages(data.messages)
-    })
-    socket.on('chat-message', (msg: ChatMessage) => {
-      setMessages((m) => [...m, msg])
-    })
-
-    // Room state
-    socket.on('room-users', (data: { roomId: string; users: RoomUser[] }) => {
-      setOnlineUsers(data.users)
-    })
-
-    // WebRTC: server tells us who is already in the room. We do NOT initiate
-    // offers here — the existing peers are the ones who initiate offers via
-    // `user-joined-signaling`. This avoids duplicate offers.
-    socket.on(
-      'existing-users',
-      (data: { roomId: string; socketIds: string[] }) => {
-        for (const sid of data.socketIds) {
-          // Create a placeholder peer entry so the UI shows them as connecting
-          updateRemotePeer(sid, {})
-        }
-      },
-    )
-
-    // WebRTC: a new user joined the room. We (as an existing user) initiate.
-    socket.on(
-      'user-joined-signaling',
-      (data: {
-        roomId: string
-        socketId: string
-        username: string
-        role: 'host' | 'student'
-      }) => {
-        updateRemotePeer(data.socketId, {
-          username: data.username,
-          role: data.role,
-        })
-        makeOffer(data.socketId)
-      },
-    )
-
-    // WebRTC: a peer left
-    socket.on(
-      'user-left-signaling',
-      (data: { roomId: string; socketId: string }) => {
-        const pc = peerConnectionsRef.current.get(data.socketId)
-        if (pc) {
-          try {
-            pc.close()
-          } catch {
-            // no-op
-          }
-          peerConnectionsRef.current.delete(data.socketId)
-        }
-        makingOfferRef.current.delete(data.socketId)
-        ignoreOfferRef.current.delete(data.socketId)
-        peersMetaRef.current.delete(data.socketId)
-        setRemotePeers((prev) => {
-          const next = { ...prev }
-          delete next[data.socketId]
-          return next
-        })
-      },
-    )
-
-    // WebRTC: receive an offer
-    socket.on(
-      'offer',
-      async (data: { roomId: string; from: string; sdp: any }) => {
-        const fromId = data.from
-        let pc = peerConnectionsRef.current.get(fromId)
-        if (!pc) {
-          pc = createPeerConnection(fromId)
-        }
-        const readyForOffer =
-          !makingOfferRef.current.get(fromId) &&
-          (pc.signalingState === 'stable' ||
-            pc.signalingState === 'have-remote-offer')
-        const offerCollision = !readyForOffer
-        ignoreOfferRef.current.set(fromId, !readyForOffer)
-
-        try {
-          if (offerCollision) {
-            await Promise.all([
-              pc.setLocalDescription({ type: 'rollback' }),
-              pc.setRemoteDescription(data.sdp),
-            ])
-          } else {
-            await pc.setRemoteDescription(data.sdp)
-          }
-          const answer = await pc.createAnswer()
-          await pc.setLocalDescription(answer)
-          socket.emit('answer', {
-            roomId: session.roomId,
-            targetSocketId: fromId,
-            sdp: answer,
-          })
-        } catch (err) {
-          console.error('[WebRTC] offer handler error', err)
-        }
-      },
-    )
-
-    // WebRTC: receive an answer
-    socket.on(
-      'answer',
-      async (data: { roomId: string; from: string; sdp: any }) => {
-        const pc = peerConnectionsRef.current.get(data.from)
-        if (!pc) return
-        const ignore = ignoreOfferRef.current.get(data.from)
-        if (ignore) return
-        try {
-          await pc.setRemoteDescription(data.sdp)
-        } catch (err) {
-          console.error('[WebRTC] answer handler error', err)
-        }
-      },
-    )
-
-    // WebRTC: receive an ICE candidate
-    socket.on(
-      'ice-candidate',
-      async (data: {
-        roomId: string
-        from: string
-        candidate: any
-      }) => {
-        const pc = peerConnectionsRef.current.get(data.from)
-        if (!pc) return
-        try {
-          await pc.addIceCandidate(data.candidate)
-        } catch (err) {
-          // Sometimes candidate arrives before remote description; ignore.
-          console.warn('[WebRTC] addIceCandidate error', err)
-        }
-      },
-    )
-
-    // Typing / raise hand (kept from original)
-    socket.on('user-typing', (data: { username: string; isTyping: boolean }) => {
-      // Optionally display typing indicator; minimal handling here.
-      void data
-    })
-    socket.on('hand-raised', (data: { userId: string; username: string }) => {
-      toast(`${data.username} raised their hand 🖐️`)
-    })
-
-    return () => {
-      // Cleanup peer connections
+      log('Cleaning up LiveSessionViewer')
+      // Close all peer connections
       peerConnectionsRef.current.forEach((pc) => {
         try {
           pc.close()
@@ -479,13 +546,23 @@ export default function LiveSessionViewer({
         }
       })
       peerConnectionsRef.current.clear()
-      makingOfferRef.current.clear()
-      ignoreOfferRef.current.clear()
+      pendingCandidatesRef.current.clear()
       peersMetaRef.current.clear()
-      socket.disconnect()
+      remoteVideoRefs.current.clear()
+      // Stop local tracks
+      const stream = localStreamRef.current
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop())
+      }
+      localStreamRef.current = null
+      // Disconnect socket
+      if (socket) {
+        socket.disconnect()
+      }
       socketRef.current = null
+      joinedRef.current = false
     }
-  }, [session.roomId, username, role, createPeerConnection, makeOffer, updateRemotePeer])
+  }, [session.roomId, username, role])
 
   // Auto-scroll chat
   useEffect(() => {
@@ -509,10 +586,15 @@ export default function LiveSessionViewer({
       toast.error('Microphone is not available')
       return
     }
-    stream.getAudioTracks().forEach((track) => {
-      track.enabled = !track.enabled
-    })
+    const audioTracks = stream.getAudioTracks()
+    if (audioTracks.length === 0) {
+      toast.error('No microphone track available')
+      return
+    }
     const next = !micOn
+    audioTracks.forEach((track) => {
+      track.enabled = next
+    })
     setMicOn(next)
   }
 
@@ -523,10 +605,15 @@ export default function LiveSessionViewer({
       toast.error('Camera is not available')
       return
     }
-    stream.getVideoTracks().forEach((track) => {
-      track.enabled = !track.enabled
-    })
+    const videoTracks = stream.getVideoTracks()
+    if (videoTracks.length === 0) {
+      toast.error('No camera track available')
+      return
+    }
     const next = !camOn
+    videoTracks.forEach((track) => {
+      track.enabled = next
+    })
     setCamOn(next)
   }
 
@@ -594,6 +681,25 @@ export default function LiveSessionViewer({
 
   const totalParticipants = onlineUsers.length
   const peerList = Object.values(remotePeers)
+
+  // Callback ref for remote video elements — attaches stream if already known
+  const remoteVideoCallback =
+    (socketId: string) => (el: HTMLVideoElement | null) => {
+      if (el) {
+        remoteVideoRefs.current.set(socketId, el)
+        const peer = peersMetaRef.current.get(socketId)
+        if (peer?.stream && el.srcObject !== peer.stream) {
+          log(`Late-attaching stream for ${socketId}`)
+          try {
+            el.srcObject = peer.stream
+          } catch (e) {
+            warn('Late attach failed', e)
+          }
+        }
+      } else {
+        remoteVideoRefs.current.delete(socketId)
+      }
+    }
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-1 sm:p-4 animate-in fade-in duration-200">
@@ -721,7 +827,7 @@ export default function LiveSessionViewer({
                       camOn={peer.videoEnabled}
                     >
                       <video
-                        id={`remote-video-${peer.socketId}`}
+                        ref={remoteVideoCallback(peer.socketId)}
                         autoPlay
                         playsInline
                         className="w-full h-full object-cover"

@@ -1,0 +1,1123 @@
+     1→'use client'
+     2→
+     3→import { useEffect, useState, useCallback, useRef } from 'react'
+     4→import { io, Socket } from 'socket.io-client'
+     5→import { Button } from '@/components/ui/button'
+     6→import { Input } from '@/components/ui/input'
+     7→import {
+     8→  Video,
+     9→  VideoOff,
+    10→  Mic,
+    11→  MicOff,
+    12→  PhoneOff,
+    13→  Send,
+    14→  Users as UsersIcon,
+    15→  X,
+    16→  Loader2,
+    17→  AlertCircle,
+    18→  Crown,
+    19→  Radio,
+    20→  Hand,
+    21→} from 'lucide-react'
+    22→import { toast } from 'sonner'
+    23→
+    24→type LiveSession = {
+    25→  id: string
+    26→  title: string
+    27→  description?: string | null
+    28→  hostName: string
+    29→  roomId: string
+    30→  status: string
+    31→}
+    32→
+    33→type ChatMessage = {
+    34→  id: string
+    35→  username: string
+    36→  role: 'host' | 'student'
+    37→  content: string
+    38→  timestamp: number
+    39→  type: 'user' | 'system'
+    40→}
+    41→
+    42→type RoomUser = {
+    43→  id: string
+    44→  username: string
+    45→  role: 'host' | 'student'
+    46→  joinedAt: number
+    47→}
+    48→
+    49→type Props = {
+    50→  session: LiveSession
+    51→  username: string
+    52→  role: 'host' | 'student'
+    53→  onClose: () => void
+    54→}
+    55→
+    56→type RemotePeer = {
+    57→  socketId: string
+    58→  username: string
+    59→  role: 'host' | 'student'
+    60→  stream: MediaStream | null
+    61→  audioEnabled: boolean
+    62→  videoEnabled: boolean
+    63→}
+    64→
+    65→const ICE_SERVERS = {
+    66→  iceServers: [
+    67→    { urls: 'stun:stun.l.google.com:19302' },
+    68→    { urls: 'stun:stun1.l.google.com:19302' },
+    69→  ],
+    70→}
+    71→
+    72→export default function LiveSessionViewer({
+    73→  session,
+    74→  username,
+    75→  role,
+    76→  onClose,
+    77→}: Props) {
+    78→  const [messages, setMessages] = useState<ChatMessage[]>([])
+    79→  const [input, setInput] = useState('')
+    80→  const [connected, setConnected] = useState(false)
+    81→  const [onlineUsers, setOnlineUsers] = useState<RoomUser[]>([])
+    82→  const [remotePeers, setRemotePeers] = useState<Record<string, RemotePeer>>({})
+    83→  const [mediaError, setMediaError] = useState<string | null>(null)
+    84→  const [mediaLoading, setMediaLoading] = useState(true)
+    85→  const [micOn, setMicOn] = useState(true)
+    86→  const [camOn, setCamOn] = useState(true)
+    87→  const [handRaised, setHandRaised] = useState(false)
+    88→  const [mobileTab, setMobileTab] = useState<'video' | 'chat' | 'users'>(
+    89→    'video',
+    90→  )
+    91→
+    92→  const socketRef = useRef<Socket | null>(null)
+    93→  const localVideoRef = useRef<HTMLVideoElement | null>(null)
+    94→  const localStreamRef = useRef<MediaStream | null>(null)
+    95→  const peerConnectionsRef = useRef<Map<string, RTCPeerConnection>>(new Map())
+    96→  const chatEndRef = useRef<HTMLDivElement>(null)
+    97→  // Track whether we have a pending "renegotiation-needed" offer so the
+    98→  // polite-vs-impolite collision rule can be applied.
+    99→  const makingOfferRef = useRef<Map<string, boolean>>(new Map())
+   100→  const ignoreOfferRef = useRef<Map<string, boolean>>(new Map())
+   101→  const peersMetaRef = useRef<Map<string, RemotePeer>>(new Map())
+   102→  const isMountedRef = useRef(true)
+   103→
+   104→  useEffect(() => {
+   105→    isMountedRef.current = true
+   106→    return () => {
+   107→      isMountedRef.current = false
+   108→    }
+   109→  }, [])
+   110→
+   111→  // Update remote peer meta helper
+   112→  const updateRemotePeer = useCallback(
+   113→    (socketId: string, partial: Partial<RemotePeer>) => {
+   114→      const prev = peersMetaRef.current.get(socketId)
+   115→      const next: RemotePeer = {
+   116→        socketId,
+   117→        username: prev?.username ?? 'Participant',
+   118→        role: prev?.role ?? 'student',
+   119→        stream: prev?.stream ?? null,
+   120→        audioEnabled: prev?.audioEnabled ?? true,
+   121→        videoEnabled: prev?.videoEnabled ?? true,
+   122→        ...partial,
+   123→      }
+   124→      peersMetaRef.current.set(socketId, next)
+   125→      if (isMountedRef.current) {
+   126→        setRemotePeers((prev) => ({ ...prev, [socketId]: next }))
+   127→      }
+   128→    },
+   129→    [],
+   130→  )
+   131→
+   132→  // Attach a remote stream to a peer's video element
+   133→  const attachRemoteStream = useCallback(
+   134→    (socketId: string, stream: MediaStream) => {
+   135→      updateRemotePeer(socketId, { stream })
+   136→      // Find the video element rendered for this peer and assign the stream
+   137→      setTimeout(() => {
+   138→        const el = document.getElementById(
+   139→          `remote-video-${socketId}`,
+   140→        ) as HTMLVideoElement | null
+   141→        if (el && el.srcObject !== stream) {
+   142→          el.srcObject = stream
+   143→        }
+   144→      }, 0)
+   145→    },
+   146→    [updateRemotePeer],
+   147→  )
+   148→
+   149→  // Create a new RTCPeerConnection for a target socket
+   150→  const createPeerConnection = useCallback(
+   151→    (targetSocketId: string): RTCPeerConnection => {
+   152→      const pc = new RTCPeerConnection(ICE_SERVERS)
+   153→
+   154→      // Add local tracks
+   155→      const localStream = localStreamRef.current
+   156→      if (localStream) {
+   157→        localStream.getTracks().forEach((track) => {
+   158→          pc.addTrack(track, localStream)
+   159→        })
+   160→      }
+   161→
+   162→      pc.ontrack = (event) => {
+   163→        const stream = event.streams[0]
+   164→        if (stream) {
+   165→          attachRemoteStream(targetSocketId, stream)
+   166→        }
+   167→      }
+   168→
+   169→      pc.onicecandidate = (event) => {
+   170→        if (event.candidate && socketRef.current) {
+   171→          socketRef.current.emit('ice-candidate', {
+   172→            roomId: session.roomId,
+   173→            targetSocketId,
+   174→            candidate: event.candidate,
+   175→          })
+   176→        }
+   177→      }
+   178→
+   179→      pc.onconnectionstatechange = () => {
+   180→        if (
+   181→          pc.connectionState === 'failed' ||
+   182→          pc.connectionState === 'disconnected'
+   183→        ) {
+   184→          // Try restart; will be cleaned up on user-left-signaling if needed
+   185→          try {
+   186→            pc.restartIce()
+   187→          } catch {
+   188→            // no-op
+   189→          }
+   190→        }
+   191→      }
+   192→
+   193→      peerConnectionsRef.current.set(targetSocketId, pc)
+   194→      makingOfferRef.current.set(targetSocketId, false)
+   195→      return pc
+   196→    },
+   197→    [attachRemoteStream, session.roomId],
+   198→  )
+   199→
+   200→  // Initiate an offer to a newly joined peer (we are the existing user)
+   201→  const makeOffer = useCallback(
+   202→    async (targetSocketId: string) => {
+   203→      const socket = socketRef.current
+   204→      if (!socket) return
+   205→      let pc = peerConnectionsRef.current.get(targetSocketId)
+   206→      if (!pc) {
+   207→        pc = createPeerConnection(targetSocketId)
+   208→      }
+   209→      try {
+   210→        makingOfferRef.current.set(targetSocketId, true)
+   211→        const offer = await pc.createOffer()
+   212→        await pc.setLocalDescription(offer)
+   213→        socket.emit('offer', {
+   214→          roomId: session.roomId,
+   215→          targetSocketId,
+   216→          sdp: offer,
+   217→        })
+   218→      } catch (err) {
+   219→        console.error('[WebRTC] makeOffer error', err)
+   220→      } finally {
+   221→        makingOfferRef.current.set(targetSocketId, false)
+   222→      }
+   223→    },
+   224→    [createPeerConnection, session.roomId],
+   225→  )
+   226→
+   227→  // Get local media (camera + mic)
+   228→  useEffect(() => {
+   229→    let cancelled = false
+   230→    setMediaLoading(true)
+   231→    setMediaError(null)
+   232→
+   233→    const getMedia = async () => {
+   234→      if (
+   235→        typeof navigator === 'undefined' ||
+   236→        !navigator.mediaDevices ||
+   237→        !navigator.mediaDevices.getUserMedia
+   238→      ) {
+   239→        if (!cancelled) {
+   240→          setMediaError(
+   241→            'Camera/microphone not supported in this browser. You can still use chat.',
+   242→          )
+   243→          setMediaLoading(false)
+   244→        }
+   245→        return
+   246→      }
+   247→      try {
+   248→        const stream = await navigator.mediaDevices.getUserMedia({
+   249→          video: true,
+   250→          audio: true,
+   251→        })
+   252→        if (cancelled) {
+   253→          stream.getTracks().forEach((t) => t.stop())
+   254→          return
+   255→        }
+   256→        localStreamRef.current = stream
+   257→        if (localVideoRef.current) {
+   258→          localVideoRef.current.srcObject = stream
+   259→        }
+   260→        setMicOn(true)
+   261→        setCamOn(true)
+   262→        setMediaLoading(false)
+   263→      } catch (err: any) {
+   264→        if (cancelled) return
+   265→        console.error('[Media] getUserMedia error', err)
+   266→        let msg = 'Could not access camera/microphone.'
+   267→        if (
+   268→          err?.name === 'NotAllowedError' ||
+   269→          err?.name === 'PermissionDeniedError'
+   270→        ) {
+   271→          msg =
+   272→            'Camera/microphone permission denied. Please allow access in your browser settings. You can still use the chat.'
+   273→        } else if (err?.name === 'NotFoundError') {
+   274→          msg =
+   275→            'No camera or microphone found on this device. You can still use the chat.'
+   276→        } else if (err?.name === 'NotReadableError') {
+   277→          msg =
+   278→            'Camera/microphone is being used by another app. You can still use the chat.'
+   279→        }
+   280→        setMediaError(msg)
+   281→        setMediaLoading(false)
+   282→      }
+   283→    }
+   284→    getMedia()
+   285→
+   286→    return () => {
+   287→      cancelled = true
+   288→      const stream = localStreamRef.current
+   289→      if (stream) {
+   290→        stream.getTracks().forEach((t) => t.stop())
+   291→      }
+   292→      localStreamRef.current = null
+   293→    }
+   294→  }, [])
+   295→
+   296→  // Setup socket connection and signaling
+   297→  useEffect(() => {
+   298→    const socket = io('/?XTransformPort=3003', {
+   299→      transports: ['websocket', 'polling'],
+   300→      reconnection: true,
+   301→      reconnectionAttempts: 5,
+   302→    })
+   303→    socketRef.current = socket
+   304→
+   305→    socket.on('connect', () => {
+   306→      setConnected(true)
+   307→      socket.emit('join-room', {
+   308→        roomId: session.roomId,
+   309→        username,
+   310→        role,
+   311→      })
+   312→      toast.success('Connected to live session')
+   313→    })
+   314→
+   315→    socket.on('connect_error', () => {
+   316→      setConnected(false)
+   317→    })
+   318→
+   319→    socket.on('disconnect', () => {
+   320→      setConnected(false)
+   321→    })
+   322→
+   323→    // Chat events
+   324→    socket.on('message-history', (data: { messages: ChatMessage[] }) => {
+   325→      setMessages(data.messages)
+   326→    })
+   327→    socket.on('chat-message', (msg: ChatMessage) => {
+   328→      setMessages((m) => [...m, msg])
+   329→    })
+   330→
+   331→    // Room state
+   332→    socket.on('room-users', (data: { roomId: string; users: RoomUser[] }) => {
+   333→      setOnlineUsers(data.users)
+   334→    })
+   335→
+   336→    // WebRTC: server tells us who is already in the room. We do NOT initiate
+   337→    // offers here — the existing peers are the ones who initiate offers via
+   338→    // `user-joined-signaling`. This avoids duplicate offers.
+   339→    socket.on(
+   340→      'existing-users',
+   341→      (data: { roomId: string; socketIds: string[] }) => {
+   342→        for (const sid of data.socketIds) {
+   343→          // Create a placeholder peer entry so the UI shows them as connecting
+   344→          updateRemotePeer(sid, {})
+   345→        }
+   346→      },
+   347→    )
+   348→
+   349→    // WebRTC: a new user joined the room. We (as an existing user) initiate.
+   350→    socket.on(
+   351→      'user-joined-signaling',
+   352→      (data: {
+   353→        roomId: string
+   354→        socketId: string
+   355→        username: string
+   356→        role: 'host' | 'student'
+   357→      }) => {
+   358→        updateRemotePeer(data.socketId, {
+   359→          username: data.username,
+   360→          role: data.role,
+   361→        })
+   362→        makeOffer(data.socketId)
+   363→      },
+   364→    )
+   365→
+   366→    // WebRTC: a peer left
+   367→    socket.on(
+   368→      'user-left-signaling',
+   369→      (data: { roomId: string; socketId: string }) => {
+   370→        const pc = peerConnectionsRef.current.get(data.socketId)
+   371→        if (pc) {
+   372→          try {
+   373→            pc.close()
+   374→          } catch {
+   375→            // no-op
+   376→          }
+   377→          peerConnectionsRef.current.delete(data.socketId)
+   378→        }
+   379→        makingOfferRef.current.delete(data.socketId)
+   380→        ignoreOfferRef.current.delete(data.socketId)
+   381→        peersMetaRef.current.delete(data.socketId)
+   382→        setRemotePeers((prev) => {
+   383→          const next = { ...prev }
+   384→          delete next[data.socketId]
+   385→          return next
+   386→        })
+   387→      },
+   388→    )
+   389→
+   390→    // WebRTC: receive an offer
+   391→    socket.on(
+   392→      'offer',
+   393→      async (data: { roomId: string; from: string; sdp: any }) => {
+   394→        const fromId = data.from
+   395→        let pc = peerConnectionsRef.current.get(fromId)
+   396→        if (!pc) {
+   397→          pc = createPeerConnection(fromId)
+   398→        }
+   399→        const readyForOffer =
+   400→          !makingOfferRef.current.get(fromId) &&
+   401→          (pc.signalingState === 'stable' ||
+   402→            pc.signalingState === 'have-remote-offer')
+   403→        const offerCollision = !readyForOffer
+   404→        ignoreOfferRef.current.set(fromId, !readyForOffer)
+   405→
+   406→        try {
+   407→          if (offerCollision) {
+   408→            await Promise.all([
+   409→              pc.setLocalDescription({ type: 'rollback' }),
+   410→              pc.setRemoteDescription(data.sdp),
+   411→            ])
+   412→          } else {
+   413→            await pc.setRemoteDescription(data.sdp)
+   414→          }
+   415→          const answer = await pc.createAnswer()
+   416→          await pc.setLocalDescription(answer)
+   417→          socket.emit('answer', {
+   418→            roomId: session.roomId,
+   419→            targetSocketId: fromId,
+   420→            sdp: answer,
+   421→          })
+   422→        } catch (err) {
+   423→          console.error('[WebRTC] offer handler error', err)
+   424→        }
+   425→      },
+   426→    )
+   427→
+   428→    // WebRTC: receive an answer
+   429→    socket.on(
+   430→      'answer',
+   431→      async (data: { roomId: string; from: string; sdp: any }) => {
+   432→        const pc = peerConnectionsRef.current.get(data.from)
+   433→        if (!pc) return
+   434→        const ignore = ignoreOfferRef.current.get(data.from)
+   435→        if (ignore) return
+   436→        try {
+   437→          await pc.setRemoteDescription(data.sdp)
+   438→        } catch (err) {
+   439→          console.error('[WebRTC] answer handler error', err)
+   440→        }
+   441→      },
+   442→    )
+   443→
+   444→    // WebRTC: receive an ICE candidate
+   445→    socket.on(
+   446→      'ice-candidate',
+   447→      async (data: {
+   448→        roomId: string
+   449→        from: string
+   450→        candidate: any
+   451→      }) => {
+   452→        const pc = peerConnectionsRef.current.get(data.from)
+   453→        if (!pc) return
+   454→        try {
+   455→          await pc.addIceCandidate(data.candidate)
+   456→        } catch (err) {
+   457→          // Sometimes candidate arrives before remote description; ignore.
+   458→          console.warn('[WebRTC] addIceCandidate error', err)
+   459→        }
+   460→      },
+   461→    )
+   462→
+   463→    // Typing / raise hand (kept from original)
+   464→    socket.on('user-typing', (data: { username: string; isTyping: boolean }) => {
+   465→      // Optionally display typing indicator; minimal handling here.
+   466→      void data
+   467→    })
+   468→    socket.on('hand-raised', (data: { userId: string; username: string }) => {
+   469→      toast(`${data.username} raised their hand 🖐️`)
+   470→    })
+   471→
+   472→    return () => {
+   473→      // Cleanup peer connections
+   474→      peerConnectionsRef.current.forEach((pc) => {
+   475→        try {
+   476→          pc.close()
+   477→        } catch {
+   478→          // no-op
+   479→        }
+   480→      })
+   481→      peerConnectionsRef.current.clear()
+   482→      makingOfferRef.current.clear()
+   483→      ignoreOfferRef.current.clear()
+   484→      peersMetaRef.current.clear()
+   485→      socket.disconnect()
+   486→      socketRef.current = null
+   487→    }
+   488→  }, [session.roomId, username, role, createPeerConnection, makeOffer, updateRemotePeer])
+   489→
+   490→  // Auto-scroll chat
+   491→  useEffect(() => {
+   492→    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+   493→  }, [messages])
+   494→
+   495→  // Send chat message
+   496→  const sendMessage = () => {
+   497→    if (!input.trim() || !socketRef.current) return
+   498→    socketRef.current.emit('send-message', {
+   499→      roomId: session.roomId,
+   500→      content: input.trim(),
+   501→    })
+   502→    setInput('')
+   503→  }
+   504→
+   505→  // Toggle microphone
+   506→  const toggleMic = () => {
+   507→    const stream = localStreamRef.current
+   508→    if (!stream) {
+   509→      toast.error('Microphone is not available')
+   510→      return
+   511→    }
+   512→    stream.getAudioTracks().forEach((track) => {
+   513→      track.enabled = !track.enabled
+   514→    })
+   515→    const next = !micOn
+   516→    setMicOn(next)
+   517→  }
+   518→
+   519→  // Toggle camera
+   520→  const toggleCam = () => {
+   521→    const stream = localStreamRef.current
+   522→    if (!stream) {
+   523→      toast.error('Camera is not available')
+   524→      return
+   525→    }
+   526→    stream.getVideoTracks().forEach((track) => {
+   527→      track.enabled = !track.enabled
+   528→    })
+   529→    const next = !camOn
+   530→    setCamOn(next)
+   531→  }
+   532→
+   533→  // Raise hand
+   534→  const raiseHand = () => {
+   535→    if (!socketRef.current) return
+   536→    socketRef.current.emit('raise-hand', { roomId: session.roomId })
+   537→    setHandRaised(true)
+   538→    setTimeout(() => setHandRaised(false), 3000)
+   539→  }
+   540→
+   541→  // Leave session - clean up everything
+   542→  const leaveSession = () => {
+   543→    const stream = localStreamRef.current
+   544→    if (stream) {
+   545→      stream.getTracks().forEach((t) => t.stop())
+   546→      localStreamRef.current = null
+   547→    }
+   548→    peerConnectionsRef.current.forEach((pc) => {
+   549→      try {
+   550→        pc.close()
+   551→      } catch {
+   552→        // no-op
+   553→      }
+   554→    })
+   555→    peerConnectionsRef.current.clear()
+   556→    if (socketRef.current) {
+   557→      socketRef.current.disconnect()
+   558→      socketRef.current = null
+   559→    }
+   560→    onClose()
+   561→  }
+   562→
+   563→  // Copy shareable link
+   564→  const copyLink = () => {
+   565→    const url = `${window.location.origin}/?join=${session.roomId}`
+   566→    if (navigator.clipboard && navigator.clipboard.writeText) {
+   567→      navigator.clipboard
+   568→        .writeText(url)
+   569→        .then(() => toast.success('Link copied to clipboard!'))
+   570→        .catch(() => {
+   571→          fallbackCopy(url)
+   572→        })
+   573→    } else {
+   574→      fallbackCopy(url)
+   575→    }
+   576→  }
+   577→
+   578→  const fallbackCopy = (text: string) => {
+   579→    try {
+   580→      const ta = document.createElement('textarea')
+   581→      ta.value = text
+   582→      ta.style.position = 'fixed'
+   583→      ta.style.opacity = '0'
+   584→      document.body.appendChild(ta)
+   585→      ta.focus()
+   586→      ta.select()
+   587→      document.execCommand('copy')
+   588→      document.body.removeChild(ta)
+   589→      toast.success('Link copied to clipboard!')
+   590→    } catch {
+   591→      toast.error('Could not copy link. Please copy manually: ' + text)
+   592→    }
+   593→  }
+   594→
+   595→  const totalParticipants = onlineUsers.length
+   596→  const peerList = Object.values(remotePeers)
+   597→
+   598→  return (
+   599→    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-1 sm:p-4 animate-in fade-in duration-200">
+   600→      <div className="bg-white rounded-lg w-full max-w-6xl h-[95vh] sm:h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+   601→        {/* Header */}
+   602→        <div className="bg-gradient-to-r from-red-500 to-rose-600 text-white px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+   603→          <div className="flex items-center gap-3 min-w-0 flex-1">
+   604→            <div className="w-2.5 h-2.5 rounded-full bg-white animate-pulse flex-shrink-0" />
+   605→            <div className="min-w-0">
+   606→              <h3 className="font-bold text-sm sm:text-base truncate">
+   607→                {session.title}
+   608→              </h3>
+   609→              <p className="text-[11px] sm:text-xs text-white/80 truncate flex items-center gap-1.5">
+   610→                <Crown className="w-3 h-3" />
+   611→                {session.hostName}
+   612→                <span className="text-white/50">•</span>
+   613→                <UsersIcon className="w-3 h-3" />
+   614→                {totalParticipants} online
+   615→              </p>
+   616→            </div>
+   617→          </div>
+   618→          <div className="flex items-center gap-2 flex-shrink-0">
+   619→            <Button
+   620→              size="sm"
+   621→              onClick={copyLink}
+   622→              className="bg-white/20 hover:bg-white/30 text-white border-0"
+   623→              title="Copy shareable link"
+   624→            >
+   625→              <span className="hidden sm:inline">Copy Link</span>
+   626→              <span className="sm:hidden">Link</span>
+   627→            </Button>
+   628→            <Button
+   629→              size="sm"
+   630→              onClick={leaveSession}
+   631→              className="bg-red-700 hover:bg-red-800 text-white border-0"
+   632→            >
+   633→              <PhoneOff className="w-4 h-4 sm:mr-1" />
+   634→              <span className="hidden sm:inline">LEAVE</span>
+   635→            </Button>
+   636→          </div>
+   637→        </div>
+   638→
+   639→        {/* Mobile tab switcher */}
+   640→        <div className="lg:hidden flex border-b border-gray-200 bg-gray-50">
+   641→          {[
+   642→            { id: 'video' as const, label: 'Video', icon: Video },
+   643→            { id: 'users' as const, label: `Users (${totalParticipants})`, icon: UsersIcon },
+   644→            { id: 'chat' as const, label: 'Chat', icon: Send },
+   645→          ].map((t) => (
+   646→            <button
+   647→              key={t.id}
+   648→              onClick={() => setMobileTab(t.id)}
+   649→              className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-medium transition-colors ${
+   650→                mobileTab === t.id
+   651→                  ? 'text-orange-600 border-b-2 border-orange-500 bg-white'
+   652→                  : 'text-gray-500 hover:text-gray-700'
+   653→              }`}
+   654→            >
+   655→              <t.icon className="w-3.5 h-3.5" />
+   656→              {t.label}
+   657→            </button>
+   658→          ))}
+   659→        </div>
+   660→
+   661→        {/* Body */}
+   662→        <div className="flex-1 flex min-h-0">
+   663→          {/* Video Area */}
+   664→          <div
+   665→            className={`flex-1 bg-gray-900 flex flex-col min-h-0 ${
+   666→              mobileTab !== 'video' ? 'hidden lg:flex' : 'flex'
+   667→            }`}
+   668→          >
+   669→            {/* Video grid */}
+   670→            <div className="flex-1 overflow-y-auto p-2 sm:p-4 custom-scroll">
+   671→              {mediaLoading ? (
+   672→                <div className="h-full flex items-center justify-center">
+   673→                  <div className="text-center text-white">
+   674→                    <Loader2 className="w-10 h-10 animate-spin mx-auto mb-3 text-orange-400" />
+   675→                    <p className="text-sm font-medium">
+   676→                      Connecting camera & microphone...
+   677→                    </p>
+   678→                    <p className="text-xs text-gray-400 mt-1">
+   679→                      Please allow camera/mic access when prompted
+   680→                    </p>
+   681→                  </div>
+   682→                </div>
+   683→              ) : (
+   684→                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 h-full auto-rows-fr">
+   685→                  {/* Local video (always first) */}
+   686→                  <VideoTile
+   687→                    label={`${username} (You)`}
+   688→                    subLabel={role === 'host' ? 'Host' : 'Student'}
+   689→                    isHost={role === 'host'}
+   690→                    isLocal
+   691→                    micOn={micOn}
+   692→                    camOn={camOn}
+   693→                  >
+   694→                    <video
+   695→                      ref={localVideoRef}
+   696→                      autoPlay
+   697→                      muted
+   698→                      playsInline
+   699→                      className={`w-full h-full object-cover ${
+   700→                        camOn ? '-scale-x-100' : ''
+   701→                      }`}
+   702→                    />
+   703→                    {!camOn && (
+   704→                      <div className="absolute inset-0 flex items-center justify-center bg-gray-800">
+   705→                        <div className="w-20 h-20 rounded-full bg-gradient-to-br from-orange-400 to-amber-600 flex items-center justify-center text-white text-2xl font-bold">
+   706→                          {username.charAt(0).toUpperCase()}
+   707→                        </div>
+   708→                      </div>
+   709→                    )}
+   710→                  </VideoTile>
+   711→
+   712→                  {/* Remote peers */}
+   713→                  {peerList.map((peer) => (
+   714→                    <VideoTile
+   715→                      key={peer.socketId}
+   716→                      label={peer.username}
+   717→                      subLabel={peer.role === 'host' ? 'Host' : 'Student'}
+   718→                      isHost={peer.role === 'host'}
+   719→                      isLocal={false}
+   720→                      micOn={peer.audioEnabled}
+   721→                      camOn={peer.videoEnabled}
+   722→                    >
+   723→                      <video
+   724→                        id={`remote-video-${peer.socketId}`}
+   725→                        autoPlay
+   726→                        playsInline
+   727→                        className="w-full h-full object-cover"
+   728→                      />
+   729→                      {!peer.stream && (
+   730→                        <div className="absolute inset-0 flex items-center justify-center bg-gray-800">
+   731→                          <Loader2 className="w-8 h-8 animate-spin text-orange-400" />
+   732→                        </div>
+   733→                      )}
+   734→                    </VideoTile>
+   735→                  ))}
+   736→
+   737→                  {/* Empty state for solo */}
+   738→                  {peerList.length === 0 && !mediaLoading && (
+   739→                    <div className="sm:col-span-2 flex items-center justify-center text-center text-gray-400 py-8 px-4 border border-dashed border-gray-700 rounded-lg">
+   740→                      <div>
+   741→                        <UsersIcon className="w-8 h-8 mx-auto mb-2 text-gray-600" />
+   742→                        <p className="text-sm font-medium">
+   743→                          You are the only one here
+   744→                        </p>
+   745→                        <p className="text-xs text-gray-500 mt-1">
+   746→                          Share the link with others to start a video call
+   747→                        </p>
+   748→                      </div>
+   749→                    </div>
+   750→                  )}
+   751→                </div>
+   752→              )}
+   753→            </div>
+   754→
+   755→            {/* Media error banner */}
+   756→            {mediaError && !mediaLoading && (
+   757→              <div className="bg-amber-50 border-t border-amber-200 px-4 py-2 flex items-start gap-2 text-amber-800 text-xs">
+   758→                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+   759→                <p className="flex-1">{mediaError}</p>
+   760→              </div>
+   761→            )}
+   762→
+   763→            {/* Video controls bar */}
+   764→            <div className="bg-gray-950 border-t border-gray-800 px-3 sm:px-4 py-2.5 flex items-center justify-center gap-2 sm:gap-3">
+   765→              <ControlButton
+   766→                active={micOn}
+   767→                onClick={toggleMic}
+   768→                activeIcon={<Mic className="w-4 h-4" />}
+   769→                inactiveIcon={<MicOff className="w-4 h-4" />}
+   770→                activeLabel="Mute"
+   771→                inactiveLabel="Unmute"
+   772→                activeClass="bg-gray-700 hover:bg-gray-600 text-white"
+   773→                inactiveClass="bg-red-600 hover:bg-red-700 text-white"
+   774→              />
+   775→              <ControlButton
+   776→                active={camOn}
+   777→                onClick={toggleCam}
+   778→                activeIcon={<Video className="w-4 h-4" />}
+   779→                inactiveIcon={<VideoOff className="w-4 h-4" />}
+   780→                activeLabel="Stop Video"
+   781→                inactiveLabel="Start Video"
+   782→                activeClass="bg-gray-700 hover:bg-gray-600 text-white"
+   783→                inactiveClass="bg-red-600 hover:bg-red-700 text-white"
+   784→              />
+   785→              <ControlButton
+   786→                active={!handRaised}
+   787→                onClick={raiseHand}
+   788→                activeIcon={<Hand className="w-4 h-4" />}
+   789→                inactiveIcon={<Hand className="w-4 h-4" />}
+   790→                activeLabel="Raise Hand"
+   791→                inactiveLabel="Raised!"
+   792→                activeClass="bg-gray-700 hover:bg-gray-600 text-white"
+   793→                inactiveClass="bg-amber-500 hover:bg-amber-600 text-white"
+   794→              />
+   795→              <button
+   796→                onClick={leaveSession}
+   797→                className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-medium transition-colors"
+   798→              >
+   799→                <PhoneOff className="w-4 h-4" />
+   800→                <span className="hidden sm:inline">Leave</span>
+   801→              </button>
+   802→            </div>
+   803→          </div>
+   804→
+   805→          {/* Right sidebar: Online users + Chat (desktop) */}
+   806→          <div className="hidden lg:flex w-80 border-l border-gray-200 bg-white flex-col min-h-0">
+   807→            {/* Online users */}
+   808→            <div className="border-b border-gray-200">
+   809→              <div className="px-4 py-2.5 flex items-center justify-between">
+   810→                <span className="flex items-center gap-2 text-sm font-semibold text-gray-700">
+   811→                  <UsersIcon className="w-4 h-4 text-orange-500" />
+   812→                  Participants
+   813→                </span>
+   814→                <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+   815→                  {totalParticipants}
+   816→                </span>
+   817→              </div>
+   818→              <div className="max-h-32 overflow-y-auto px-2 pb-2 custom-scroll">
+   819→                {onlineUsers.length === 0 ? (
+   820→                  <p className="text-xs text-gray-400 text-center py-2">
+   821→                    Loading participants...
+   822→                  </p>
+   823→                ) : (
+   824→                  onlineUsers.map((u) => (
+   825→                    <div
+   826→                      key={u.id}
+   827→                      className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-gray-50"
+   828→                    >
+   829→                      <div className="w-7 h-7 rounded-full bg-gradient-to-br from-orange-400 to-amber-500 flex items-center justify-center text-white text-xs font-bold">
+   830→                        {u.username.charAt(0).toUpperCase()}
+   831→                      </div>
+   832→                      <div className="flex-1 min-w-0">
+   833→                        <p className="text-xs font-medium text-gray-800 truncate">
+   834→                          {u.username}
+   835→                          {u.username === username && (
+   836→                            <span className="text-gray-400 font-normal"> (You)</span>
+   837→                          )}
+   838→                        </p>
+   839→                      </div>
+   840→                      {u.role === 'host' && (
+   841→                        <span className="flex items-center gap-1 text-[10px] bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded-full font-semibold">
+   842→                          <Crown className="w-2.5 h-2.5" />
+   843→                          Host
+   844→                        </span>
+   845→                      )}
+   846→                    </div>
+   847→                  ))
+   848→                )}
+   849→              </div>
+   850→            </div>
+   851→
+   852→            {/* Chat */}
+   853→            <ChatPanel
+   854→              messages={messages}
+   855→              input={input}
+   856→              setInput={setInput}
+   857→              onSend={sendMessage}
+   858→              connected={connected}
+   859→              chatEndRef={chatEndRef}
+   860→              currentUsername={username}
+   861→            />
+   862→          </div>
+   863→
+   864→          {/* Mobile: users panel */}
+   865→          {mobileTab === 'users' && (
+   866→            <div className="lg:hidden flex-1 bg-white flex flex-col min-h-0">
+   867→              <div className="px-4 py-2.5 flex items-center justify-between border-b border-gray-200">
+   868→                <span className="flex items-center gap-2 text-sm font-semibold text-gray-700">
+   869→                  <UsersIcon className="w-4 h-4 text-orange-500" />
+   870→                  Participants
+   871→                </span>
+   872→                <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+   873→                  {totalParticipants}
+   874→                </span>
+   875→              </div>
+   876→              <div className="flex-1 overflow-y-auto p-2 custom-scroll">
+   877→                {onlineUsers.length === 0 ? (
+   878→                  <p className="text-xs text-gray-400 text-center py-4">
+   879→                    Loading participants...
+   880→                  </p>
+   881→                ) : (
+   882→                  onlineUsers.map((u) => (
+   883→                    <div
+   884→                      key={u.id}
+   885→                      className="flex items-center gap-2 px-2 py-2 rounded-md hover:bg-gray-50"
+   886→                    >
+   887→                      <div className="w-8 h-8 rounded-full bg-gradient-to-br from-orange-400 to-amber-500 flex items-center justify-center text-white text-xs font-bold">
+   888→                        {u.username.charAt(0).toUpperCase()}
+   889→                      </div>
+   890→                      <div className="flex-1 min-w-0">
+   891→                        <p className="text-xs font-medium text-gray-800 truncate">
+   892→                          {u.username}
+   893→                          {u.username === username && (
+   894→                            <span className="text-gray-400 font-normal"> (You)</span>
+   895→                          )}
+   896→                        </p>
+   897→                      </div>
+   898→                      {u.role === 'host' && (
+   899→                        <span className="flex items-center gap-1 text-[10px] bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded-full font-semibold">
+   900→                          <Crown className="w-2.5 h-2.5" />
+   901→                          Host
+   902→                        </span>
+   903→                      )}
+   904→                    </div>
+   905→                  ))
+   906→                )}
+   907→              </div>
+   908→            </div>
+   909→          )}
+   910→
+   911→          {/* Mobile: chat panel */}
+   912→          {mobileTab === 'chat' && (
+   913→            <div className="lg:hidden flex-1 bg-white flex flex-col min-h-0">
+   914→              <ChatPanel
+   915→                messages={messages}
+   916→                input={input}
+   917→                setInput={setInput}
+   918→                onSend={sendMessage}
+   919→                connected={connected}
+   920→                chatEndRef={chatEndRef}
+   921→                currentUsername={username}
+   922→              />
+   923→            </div>
+   924→          )}
+   925→        </div>
+   926→      </div>
+   927→    </div>
+   928→  )
+   929→}
+   930→
+   931→/* -------------------------------------------------------------------------- */
+   932→/* Sub-components                                                              */
+   933→/* -------------------------------------------------------------------------- */
+   934→
+   935→function VideoTile({
+   936→  label,
+   937→  subLabel,
+   938→  isHost,
+   939→  isLocal,
+   940→  micOn,
+   941→  camOn,
+   942→  children,
+   943→}: {
+   944→  label: string
+   945→  subLabel: string
+   946→  isHost: boolean
+   947→  isLocal: boolean
+   948→  micOn: boolean
+   949→  camOn: boolean
+   950→  children: React.ReactNode
+   951→}) {
+   952→  return (
+   953→    <div className="relative aspect-video bg-gray-800 rounded-lg overflow-hidden group min-h-[140px]">
+   954→      {children}
+   955→      {/* Info overlay */}
+   956→      <div className="absolute top-2 left-2 flex items-center gap-1.5">
+   957→        {isHost && (
+   958→          <span className="flex items-center gap-1 text-[10px] bg-violet-600 text-white px-1.5 py-0.5 rounded-full font-semibold shadow-md">
+   959→            <Crown className="w-2.5 h-2.5" />
+   960→            Host
+   961→          </span>
+   962→        )}
+   963→        {isLocal && (
+   964→          <span className="text-[10px] bg-orange-500 text-white px-1.5 py-0.5 rounded-full font-semibold shadow-md">
+   965→            YOU
+   966→          </span>
+   967→        )}
+   968→        {!micOn && (
+   969→          <span className="bg-red-600 text-white p-1 rounded-full shadow-md">
+   970→            <MicOff className="w-2.5 h-2.5" />
+   971→          </span>
+   972→        )}
+   973→        {!camOn && (
+   974→          <span className="bg-red-600 text-white p-1 rounded-full shadow-md">
+   975→            <VideoOff className="w-2.5 h-2.5" />
+   976→          </span>
+   977→        )}
+   978→      </div>
+   979→      {/* Name bar */}
+   980→      <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent px-3 py-2 flex items-center gap-1.5">
+   981→        <Radio className="w-3 h-3 text-emerald-400" />
+   982→        <span className="text-xs font-medium text-white truncate">{label}</span>
+   983→        <span className="text-[10px] text-gray-300 ml-1">{subLabel}</span>
+   984→      </div>
+   985→    </div>
+   986→  )
+   987→}
+   988→
+   989→function ControlButton({
+   990→  active,
+   991→  onClick,
+   992→  activeIcon,
+   993→  inactiveIcon,
+   994→  activeLabel,
+   995→  inactiveLabel,
+   996→  activeClass,
+   997→  inactiveClass,
+   998→}: {
+   999→  active: boolean
+  1000→  onClick: () => void
+  1001→  activeIcon: React.ReactNode
+  1002→  inactiveIcon: React.ReactNode
+  1003→  activeLabel: string
+  1004→  inactiveLabel: string
+  1005→  activeClass: string
+  1006→  inactiveClass: string
+  1007→}) {
+  1008→  return (
+  1009→    <button
+  1010→      onClick={onClick}
+  1011→      title={active ? activeLabel : inactiveLabel}
+  1012→      className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium transition-colors ${
+  1013→        active ? activeClass : inactiveClass
+  1014→      }`}
+  1015→    >
+  1016→      {active ? activeIcon : inactiveIcon}
+  1017→      <span className="hidden sm:inline">{active ? activeLabel : inactiveLabel}</span>
+  1018→    </button>
+  1019→  )
+  1020→}
+  1021→
+  1022→function ChatPanel({
+  1023→  messages,
+  1024→  input,
+  1025→  setInput,
+  1026→  onSend,
+  1027→  connected,
+  1028→  chatEndRef,
+  1029→  currentUsername,
+  1030→}: {
+  1031→  messages: ChatMessage[]
+  1032→  input: string
+  1033→  setInput: (v: string) => void
+  1034→  onSend: () => void
+  1035→  connected: boolean
+  1036→  chatEndRef: React.RefObject<HTMLDivElement | null>
+  1037→  currentUsername: string
+  1038→}) {
+  1039→  return (
+  1040→    <>
+  1041→      <div className="px-4 py-2.5 border-b border-gray-200 font-semibold text-sm text-gray-700 flex items-center justify-between">
+  1042→        <span className="flex items-center gap-2">
+  1043→          <Send className="w-4 h-4 text-orange-500" />
+  1044→          Live Chat
+  1045→        </span>
+  1046→        <span
+  1047→          className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+  1048→            connected
+  1049→              ? 'bg-emerald-100 text-emerald-700'
+  1050→              : 'bg-gray-100 text-gray-500'
+  1051→          }`}
+  1052→        >
+  1053→          {connected ? 'CONNECTED' : 'CONNECTING...'}
+  1054→        </span>
+  1055→      </div>
+  1056→      <div className="flex-1 overflow-y-auto p-3 space-y-2 custom-scroll">
+  1057→        {messages.length === 0 && (
+  1058→          <p className="text-center text-xs text-gray-400 py-4">
+  1059→            No messages yet. Start the conversation!
+  1060→          </p>
+  1061→        )}
+  1062→        {messages.map((m) => {
+  1063→          const isSelf = m.username === currentUsername
+  1064→          if (m.type === 'system') {
+  1065→            return (
+  1066→              <div key={m.id} className="text-center">
+  1067→                <span className="inline-block text-[10px] text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
+  1068→                  {m.content}
+  1069→                </span>
+  1070→              </div>
+  1071→            )
+  1072→          }
+  1073→          return (
+  1074→            <div key={m.id} className={`text-sm ${isSelf ? 'text-right' : ''}`}>
+  1075→              <div
+  1076→                className={`inline-block px-3 py-1.5 rounded-lg max-w-[85%] ${
+  1077→                  isSelf
+  1078→                    ? 'bg-orange-500 text-white'
+  1079→                    : m.role === 'host'
+  1080→                    ? 'bg-violet-100 text-violet-900'
+  1081→                    : 'bg-gray-100 text-gray-800'
+  1082→                }`}
+  1083→              >
+  1084→                {!isSelf && (
+  1085→                  <div
+  1086→                    className={`text-[10px] font-bold mb-0.5 ${
+  1087→                      m.role === 'host' ? 'text-violet-600' : 'text-orange-600'
+  1088→                    }`}
+  1089→                  >
+  1090→                    {m.username} {m.role === 'host' && '• Host'}
+  1091→                  </div>
+  1092→                )}
+  1093→                <div className="text-xs break-words">{m.content}</div>
+  1094→              </div>
+  1095→            </div>
+  1096→          )
+  1097→        })}
+  1098→        <div ref={chatEndRef} />
+  1099→      </div>
+  1100→      <div className="p-2 border-t border-gray-200 flex gap-2">
+  1101→        <Input
+  1102→          value={input}
+  1103→          onChange={(e) => setInput(e.target.value)}
+  1104→          onKeyDown={(e) => {
+  1105→            if (e.key === 'Enter') onSend()
+  1106→          }}
+  1107→          placeholder="Type a message..."
+  1108→          className="h-9 text-sm"
+  1109→          disabled={!connected}
+  1110→        />
+  1111→        <Button
+  1112→          size="icon"
+  1113→          onClick={onSend}
+  1114→          disabled={!connected || !input.trim()}
+  1115→          className="bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white h-9 w-9 flex-shrink-0"
+  1116→        >
+  1117→          <Send className="w-4 h-4" />
+  1118→        </Button>
+  1119→      </div>
+  1120→    </>
+  1121→  )
+  1122→}
+  1123→
