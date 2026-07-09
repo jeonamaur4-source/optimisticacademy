@@ -380,7 +380,19 @@ export default function AdminLiveSessions() {
                       </>
                     )}
                     {s.status === 'ENDED' && (
-                      <span className="text-xs text-gray-400 px-3 py-1">Session ended</span>
+                      <Button
+                        size="sm"
+                        onClick={() => changeStatus(s, 'LIVE')}
+                        disabled={updatingId === s.id}
+                        className="bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-600 hover:to-rose-700 text-white"
+                      >
+                        {updatingId === s.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Play className="w-3.5 h-3.5" />
+                        )}
+                        GO LIVE
+                      </Button>
                     )}
                     <Button
                       size="sm"

@@ -160,10 +160,19 @@ export default function Home() {
   useEffect(() => {
     if (!token) return
     let cancelled = false
+    // Fallback timeout - if API doesn't respond in 6s, show landing page
+    const fallback = setTimeout(() => {
+      if (!cancelled) {
+        setUser(null, null)
+        setView('landing')
+        setChecking(false)
+      }
+    }, 6000)
     api
       .me()
       .then((res) => {
         if (cancelled) return
+        clearTimeout(fallback)
         setUser(res.user, token)
         if (res.user.role === 'ADMIN' && view === 'landing') {
           setView('admin-dashboard')
@@ -173,14 +182,19 @@ export default function Home() {
       })
       .catch(() => {
         if (cancelled) return
+        clearTimeout(fallback)
         setUser(null, null)
         setView('landing')
       })
       .finally(() => {
-        if (!cancelled) setChecking(false)
+        if (!cancelled) {
+          clearTimeout(fallback)
+          setChecking(false)
+        }
       })
     return () => {
       cancelled = true
+      clearTimeout(fallback)
     }
   }, [])
 

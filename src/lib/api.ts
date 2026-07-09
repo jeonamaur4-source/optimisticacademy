@@ -14,21 +14,30 @@ export async function apiFetch<T = any>(
   url: string,
   options?: RequestInit
 ): Promise<T> {
-  const res = await fetch(url, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options?.headers || {}),
-    },
-  })
+  // Add timeout so page doesn't hang forever if server is slow/down
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), 5000)
 
-  const data = await res.json().catch(() => ({}))
+  try {
+    const res = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options?.headers || {}),
+      },
+    })
 
-  if (!res.ok) {
-    throw new ApiError(data.error || data.message || 'Request failed', res.status)
+    const data = await res.json().catch(() => ({}))
+
+    if (!res.ok) {
+      throw new ApiError(data.error || data.message || 'Request failed', res.status)
+    }
+
+    return data as T
+  } finally {
+    clearTimeout(timeoutId)
   }
-
-  return data as T
 }
 
 export const api = {

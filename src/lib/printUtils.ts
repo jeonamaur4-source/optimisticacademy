@@ -144,15 +144,27 @@ export function generateCertificateHTML(data: CertificateData): string {
   .cert-course-name { color: #c0392b; font-weight: bold; }
   .cert-grade-text { color: #c0392b; font-weight: bold; }
 
-  /* ===== BADGES ROW ===== */
+  /* ===== BADGES ROW (circular logos like sample) ===== */
   .cert-feature-badges {
-    display: flex; justify-content: center; flex-wrap: wrap; gap: 2mm;
-    padding: 3mm 6mm; border-top: 1px solid #e8c44a; border-bottom: 1px solid #e8c44a;
+    display: flex; justify-content: space-around; align-items: flex-start;
+    padding: 3mm 4mm; border-top: 1px solid #e8c44a; border-bottom: 1px solid #e8c44a;
     background: #fff8e7;
   }
   .cert-feature-badge {
-    font-size: 6.5pt; padding: 1mm 2.5mm; border: 0.5px solid #d4a017;
-    border-radius: 8px; color: #555; background: #fff;
+    display: flex; flex-direction: column; align-items: center; width: 28mm;
+  }
+  .cert-badge-circle {
+    width: 16mm; height: 16mm; border-radius: 50%; display: flex;
+    align-items: center; justify-content: center; margin-bottom: 1.5mm;
+    border: 1.5px solid #fff; box-shadow: 0 0 0 1px #d4a017;
+  }
+  .cert-badge-circle-inner {
+    width: 14mm; height: 14mm; border-radius: 50%; display: flex;
+    flex-direction: column; align-items: center; justify-content: center;
+    color: #fff; font-size: 6pt; font-weight: bold; text-align: center; line-height: 1.1;
+  }
+  .cert-badge-text {
+    font-size: 5.5pt; color: #555; text-align: center; line-height: 1.2;
   }
 
   /* ===== VERIFICATION TEXT ===== */
@@ -249,14 +261,32 @@ export function generateCertificateHTML(data: CertificateData): string {
         </p>
       </div>
 
-      <!-- Feature Badges -->
+      <!-- Feature Badges (circular logos like sample) -->
       <div class="cert-feature-badges">
-        <span class="cert-feature-badge">ISO 9001:2015</span>
-        <span class="cert-feature-badge">Practical Skills</span>
-        <span class="cert-feature-badge">MSME Registered</span>
-        <span class="cert-feature-badge">Digital System First In India</span>
-        <span class="cert-feature-badge">Academy Certified</span>
-        <span class="cert-feature-badge">Online Verified</span>
+        <div class="cert-feature-badge">
+          <div class="cert-badge-circle"><div class="cert-badge-circle-inner" style="background:#1a5276;">ISO<br/>9001:2015</div></div>
+          <div class="cert-badge-text">CERTIFIED QUALITY<br/>MANAGEMENT</div>
+        </div>
+        <div class="cert-feature-badge">
+          <div class="cert-badge-circle"><div class="cert-badge-circle-inner" style="background:#c0392b;">PRACTICAL<br/>SKILLS</div></div>
+          <div class="cert-badge-text">PRACTICAL<br/>SKILLS</div>
+        </div>
+        <div class="cert-feature-badge">
+          <div class="cert-badge-circle"><div class="cert-badge-circle-inner" style="background:#d4a017;">MSME</div></div>
+          <div class="cert-badge-text">MICRO, SMALL &amp;<br/>MEDIUM ENTERPRISES</div>
+        </div>
+        <div class="cert-feature-badge">
+          <div class="cert-badge-circle"><div class="cert-badge-circle-inner" style="background:#1e8449;">DIGITAL<br/>SYSTEM</div></div>
+          <div class="cert-badge-text">FIRST IN<br/>INDIA</div>
+        </div>
+        <div class="cert-feature-badge">
+          <div class="cert-badge-circle"><div class="cert-badge-circle-inner" style="background:#d4a017;">TOA</div></div>
+          <div class="cert-badge-text">THE OPTIMISTIC<br/>ACADEMY</div>
+        </div>
+        <div class="cert-feature-badge">
+          <div class="cert-badge-circle"><div class="cert-badge-circle-inner" style="background:#1e8449;">&#10003; VERIFIED</div></div>
+          <div class="cert-badge-text">ONLINE<br/>VERIFIED</div>
+        </div>
       </div>
 
       <!-- Verification -->

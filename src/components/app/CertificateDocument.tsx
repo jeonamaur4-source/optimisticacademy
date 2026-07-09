@@ -101,10 +101,24 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
             </p>
           </div>
 
-          {/* Feature Badges */}
-          <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '2mm', padding: '3mm 6mm', borderTop: '1px solid #e8c44a', borderBottom: '1px solid #e8c44a', background: '#fff8e7' }}>
-            {['ISO 9001:2015', 'Practical Skills', 'MSME Registered', 'Digital System First In India', 'Academy Certified', 'Online Verified'].map((b) => (
-              <span key={b} style={{ fontSize: '6.5pt', padding: '1mm 2.5mm', border: '0.5px solid #d4a017', borderRadius: '8px', color: '#555', background: '#fff' }}>{b}</span>
+          {/* Feature Badges - circular logos like sample */}
+          <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'flex-start', padding: '3mm 4mm', borderTop: '1px solid #e8c44a', borderBottom: '1px solid #e8c44a', background: '#fff8e7' }}>
+            {[
+              { bg: '#1a5276', text: 'ISO\n9001:2015', label: 'CERTIFIED QUALITY\nMANAGEMENT' },
+              { bg: '#c0392b', text: 'PRACTICAL\nSKILLS', label: 'PRACTICAL\nSKILLS' },
+              { bg: '#d4a017', text: 'MSME', label: 'MICRO, SMALL &\nMEDIUM ENTERPRISES' },
+              { bg: '#1e8449', text: 'DIGITAL\nSYSTEM', label: 'FIRST IN\nINDIA' },
+              { bg: '#d4a017', text: 'TOA', label: 'THE OPTIMISTIC\nACADEMY' },
+              { bg: '#1e8449', text: '✓ VERIFIED', label: 'ONLINE\nVERIFIED' },
+            ].map((b, i) => (
+              <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '28mm' }}>
+                <div style={{ width: '16mm', height: '16mm', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1.5mm', border: '1.5px solid #fff', boxShadow: '0 0 0 1px #d4a017' }}>
+                  <div style={{ width: '14mm', height: '14mm', borderRadius: '50%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '6pt', fontWeight: 'bold', textAlign: 'center', lineHeight: 1.1, background: b.bg, whiteSpace: 'pre-line' }}>
+                    {b.text}
+                  </div>
+                </div>
+                <div style={{ fontSize: '5.5pt', color: '#555', textAlign: 'center', lineHeight: 1.2, whiteSpace: 'pre-line' }}>{b.label}</div>
+              </div>
             ))}
           </div>
 
