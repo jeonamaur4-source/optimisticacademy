@@ -197,15 +197,15 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
           </div>
 
           {/* Stamp LEFT + Signature RIGHT */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', padding: '3mm 10mm 3mm', marginTop: 'auto' }}>
-            <div style={{ textAlign: 'center', width: '60mm' }}>
-              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '1mm', fontWeight: 600 }}>Center Stamp</p>
-              <img src="/assets/stamp.png" alt="Stamp" style={{ width: '28mm', height: '28mm', objectFit: 'contain' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '4mm 15mm 3mm', marginTop: 'auto' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '55mm' }}>
+              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '2mm', fontWeight: 600 }}>Center Stamp</p>
+              <img src="/assets/stamp.png" alt="Stamp" style={{ width: '30mm', height: '30mm', objectFit: 'contain' }} />
             </div>
-            <div style={{ textAlign: 'center', width: '60mm' }}>
-              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '1mm', fontWeight: 600 }}>Center Signature</p>
-              <div style={{ height: '16mm', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Brush Script MT', cursive", fontSize: '16pt', color: '#1a6b1a' }}>Director</div>
-              <div style={{ borderTop: '1px solid #333', marginTop: '2mm', paddingTop: '1mm', fontSize: '8pt', color: '#555' }}>Authorised Signatory</div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '55mm' }}>
+              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '2mm', fontWeight: 600 }}>Center Signature</p>
+              <div style={{ width: '32mm', height: '18mm' }}></div>
+              <div style={{ borderTop: '1px solid #333', marginTop: '8mm', paddingTop: '1mm', fontSize: '8pt', color: '#555', width: '40mm', textAlign: 'center' }}>Authorised Signatory</div>
             </div>
           </div>
 

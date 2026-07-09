@@ -741,3 +741,34 @@ Stage Summary:
 - Enrollment/Certificate numbers: same format as sample (Enrollment XXX, Serial No. XXX) ✓
 - Live session WebRTC: fixed offer glare, stream attachment, ICE buffering ✓
 - Print: new window approach with standalone HTML ✓
+
+---
+Task ID: 13
+Agent: Main Orchestrator
+Task: Fix certificate number format, remove Director text, align stamp properly
+
+Work Log:
+- Fixed certificate number format:
+  - Changed generateCertificateNo() from "TOA-YYYY-XXXXXX" to pure digits "YYYYMMXXXXXXXX" (like sample: 20260547245606)
+  - Updated verify page to detect certificate numbers by length (14+ digits) instead of TOA- prefix
+  - Updated placeholder text and help text in VerifyCertificate.tsx
+  - Verified: new certificate created with number 20260788353945 (pure digits, no TOA-)
+- Removed "Director" text from signature area:
+  - In printUtils.ts (both certificate + marksheet HTML generators)
+  - In CertificateDocument.tsx React component
+  - In MarksheetDocument.tsx React component
+  - Now the signature area is empty (just the "Authorised Signatory" label under a line)
+- Properly aligned stamp under "Center Stamp" label:
+  - Changed stamp block to flex column with centered alignment
+  - Stamp image is 32mm centered under the label
+  - Added proper spacing (margin-bottom: 2mm on label)
+  - Same treatment for signature block (empty space + line + label)
+- Lint: 0 errors, 0 warnings
+- Browser verified: certificate shows Enrollment + Serial No. (digits only), no Director text
+
+Stage Summary:
+- Certificate number: pure digits (e.g. 20260788353945), no TOA- prefix ✓
+- Director text removed from signature area ✓
+- Stamp properly aligned under "Center Stamp" label (centered, flex column) ✓
+- Signature area: empty space + line + "Authorised Signatory" label ✓
+- Same fixes applied to both certificate and marksheet ✓

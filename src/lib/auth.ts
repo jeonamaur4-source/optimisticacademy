@@ -88,11 +88,12 @@ export function generateAccountNo(): string {
   return `${part}${rand}`
 }
 
-// Generate certificate number
+// Generate certificate number - just digits (like sample: 20260547245606)
 export function generateCertificateNo(): string {
   const year = new Date().getFullYear()
-  const rand = Math.floor(100000 + Math.random() * 900000)
-  return `TOA-${year}-${rand}`
+  const month = String(new Date().getMonth() + 1).padStart(2, '0')
+  const rand = Math.floor(10000000 + Math.random() * 89999999)
+  return `${year}${month}${rand}`
 }
 
 // Generate room ID for live sessions

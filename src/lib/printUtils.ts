@@ -164,19 +164,18 @@ export function generateCertificateHTML(data: CertificateData): string {
 
   /* ===== STAMP (LEFT) + SIGNATURE (RIGHT) ===== */
   .cert-stamp-sig {
-    display: flex; justify-content: space-between; align-items: flex-end;
-    padding: 3mm 10mm 4mm; background: #fffef5;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 4mm 15mm 4mm; background: #fffef5;
   }
-  .cert-stamp-block { text-align: center; width: 60mm; }
-  .cert-stamp-label { font-size: 8pt; color: #555; margin-bottom: 1mm; font-weight: 600; }
-  .cert-stamp-img { width: 30mm; height: 30mm; object-fit: contain; }
-  .cert-sig-block { text-align: center; width: 60mm; }
-  .cert-sig-label { font-size: 8pt; color: #555; margin-bottom: 1mm; font-weight: 600; }
+  .cert-stamp-block { display: flex; flex-direction: column; align-items: center; width: 55mm; }
+  .cert-stamp-label { font-size: 8pt; color: #555; margin-bottom: 2mm; font-weight: 600; }
+  .cert-stamp-img { width: 32mm; height: 32mm; object-fit: contain; }
+  .cert-sig-block { display: flex; flex-direction: column; align-items: center; width: 55mm; }
+  .cert-sig-label { font-size: 8pt; color: #555; margin-bottom: 2mm; font-weight: 600; }
   .cert-sig-img {
-    height: 18mm; display: flex; align-items: center; justify-content: center;
-    font-family: 'Brush Script MT', cursive; font-size: 18pt; color: #1a6b1a;
+    width: 32mm; height: 20mm; display: flex; align-items: flex-end; justify-content: center;
   }
-  .cert-sig-line { border-top: 1px solid #333; margin-top: 2mm; padding-top: 1mm; font-size: 8pt; color: #555; }
+  .cert-sig-line { border-top: 1px solid #333; margin-top: 8mm; padding-top: 1mm; font-size: 8pt; color: #555; width: 40mm; text-align: center; }
 
   /* ===== BOTTOM INFO BAR ===== */
   .cert-bottom-bar {
@@ -274,7 +273,7 @@ export function generateCertificateHTML(data: CertificateData): string {
         </div>
         <div class="cert-sig-block">
           <p class="cert-sig-label">Center Signature</p>
-          <div class="cert-sig-img">Director</div>
+          <div class="cert-sig-img"></div>
           <div class="cert-sig-line">Authorised Signatory</div>
         </div>
       </div>
@@ -424,14 +423,14 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   .ms-pass { color: #1a6b1a; font-size: 14pt; } .ms-fail { color: #c0392b; font-size: 14pt; }
 
   /* Stamp (LEFT) + Signature (RIGHT) */
-  .ms-stamp-sig { display: flex; justify-content: space-between; align-items: flex-end; padding: 3mm 10mm 3mm; margin-top: auto; }
-  .ms-stamp-block { text-align: center; width: 60mm; }
-  .ms-stamp-label { font-size: 8pt; color: #555; margin-bottom: 1mm; font-weight: 600; }
-  .ms-stamp-img { width: 28mm; height: 28mm; object-fit: contain; }
-  .ms-sig-block { text-align: center; width: 60mm; }
-  .ms-sig-label { font-size: 8pt; color: #555; margin-bottom: 1mm; font-weight: 600; }
-  .ms-sig-text { height: 16mm; display: flex; align-items: center; justify-content: center; font-family: 'Brush Script MT', cursive; font-size: 16pt; color: #1a6b1a; }
-  .ms-sig-line { border-top: 1px solid #333; margin-top: 2mm; padding-top: 1mm; font-size: 8pt; color: #555; }
+  .ms-stamp-sig { display: flex; justify-content: space-between; align-items: flex-start; padding: 4mm 15mm 3mm; margin-top: auto; }
+  .ms-stamp-block { display: flex; flex-direction: column; align-items: center; width: 55mm; }
+  .ms-stamp-label { font-size: 8pt; color: #555; margin-bottom: 2mm; font-weight: 600; }
+  .ms-stamp-img { width: 30mm; height: 30mm; object-fit: contain; }
+  .ms-sig-block { display: flex; flex-direction: column; align-items: center; width: 55mm; }
+  .ms-sig-label { font-size: 8pt; color: #555; margin-bottom: 2mm; font-weight: 600; }
+  .ms-sig-text { width: 32mm; height: 18mm; }
+  .ms-sig-line { border-top: 1px solid #333; margin-top: 8mm; padding-top: 1mm; font-size: 8pt; color: #555; width: 40mm; text-align: center; }
 
   /* Bottom Bar */
   .ms-bottom-bar { display: flex; justify-content: space-around; background: #1a1a1a; color: #fff; padding: 2.5mm 6mm; font-size: 8pt; }
@@ -547,7 +546,7 @@ export function generateMarksheetHTML(data: MarksheetData): string {
         </div>
         <div class="ms-sig-block">
           <p class="ms-sig-label">Center Signature</p>
-          <div class="ms-sig-text">Director</div>
+          <div class="ms-sig-text"></div>
           <div class="ms-sig-line">Authorised Signatory</div>
         </div>
       </div>

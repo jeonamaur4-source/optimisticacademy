@@ -35,8 +35,9 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
     setSearched(true)
     setResult(null)
     try {
-      // Detect if it's a certificate no (starts with TOA-) or enrollment no
-      const isCert = value.toUpperCase().startsWith('TOA-')
+      // Certificate numbers are long digit strings (14+ digits), enrollment numbers are shorter
+      // Try certificate first if it's a long number, otherwise try enrollment
+      const isCert = /^\d{10,}$/.test(value) && value.length >= 14
       const url = isCert
         ? `/api/verify?cert=${encodeURIComponent(value)}`
         : `/api/verify?enroll=${encodeURIComponent(value)}`
@@ -113,7 +114,7 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleVerify()}
-                  placeholder="e.g. TOA-2026-123456 or 68553127739"
+                  placeholder="e.g. 20260712345678 (Certificate No.) or 68553127739 (Enrollment No.)"
                   className="text-base h-12"
                 />
                 <Button
@@ -126,8 +127,8 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
                 </Button>
               </div>
               <p className="text-xs text-gray-500 mt-2">
-                The Certificate Number starts with <strong>TOA-</strong> (e.g. TOA-2026-123456).
-                The Enrollment Number is a numeric code printed on the certificate/ID card.
+                Enter the <strong>Certificate No.</strong> (14-digit number, e.g. 20260712345678) or
+                the <strong>Enrollment No.</strong> (11-digit number) printed on the certificate.
               </p>
             </CardContent>
           </Card>
@@ -282,7 +283,7 @@ function InvalidResult({ message }: { message?: string }) {
         </p>
         <p className="text-sm text-gray-500 mt-2">
           Please check the number and try again. Make sure you entered the correct
-          Certificate No. (starts with TOA-) or Enrollment No.
+          Certificate No. (14-digit) or Enrollment No. (11-digit)
         </p>
       </CardContent>
     </Card>
