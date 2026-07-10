@@ -82,14 +82,6 @@ export default function StudentDashboard() {
       view: 'student-exams' as View,
     },
     {
-      label: 'My Certificates',
-      value: myCerts,
-      icon: Award,
-      color: 'text-emerald-500',
-      bg: 'bg-emerald-50',
-      view: 'student-certificates' as View,
-    },
-    {
       label: 'Upcoming Live',
       value: upcomingLive,
       icon: Wifi,
@@ -122,12 +114,6 @@ export default function StudentDashboard() {
       icon: FileText,
       color: 'from-rose-400 to-rose-600',
       view: 'student-exams',
-    },
-    {
-      label: 'My Certificates',
-      icon: Award,
-      color: 'from-emerald-400 to-emerald-600',
-      view: 'student-certificates',
     },
     {
       label: 'Watch Videos',
@@ -214,8 +200,8 @@ export default function StudentDashboard() {
         ))}
       </div>
 
-      {/* Upcoming Live & Recent Certificates */}
-      <div className="grid lg:grid-cols-2 gap-6">
+      {/* Upcoming Live Sessions */}
+      <div className="grid gap-6">
         <Card className="border-0 shadow-sm">
           <CardContent className="p-5">
             <div className="flex items-center justify-between mb-4">
@@ -270,58 +256,6 @@ export default function StudentDashboard() {
               ) : (
                 <p className="text-sm text-gray-400 text-center py-6">
                   No upcoming sessions
-                </p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-0 shadow-sm">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-gray-800 flex items-center gap-2">
-                <Award className="w-5 h-5 text-emerald-500" />
-                Recent Certificates
-              </h3>
-              <button
-                onClick={() => setView('student-certificates')}
-                className="text-xs text-orange-600 hover:underline font-medium"
-              >
-                View All
-              </button>
-            </div>
-            <div className="space-y-2 max-h-72 overflow-y-auto custom-scroll">
-              {loading ? (
-                <div className="text-sm text-gray-400 text-center py-6 flex items-center justify-center">
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                  Loading...
-                </div>
-              ) : certificates.length ? (
-                certificates.map((c) => (
-                  <div
-                    key={c.id}
-                    className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50 cursor-pointer"
-                    onClick={() => setView('student-certificates')}
-                  >
-                    <div className="w-9 h-9 rounded-lg bg-emerald-50 flex items-center justify-center flex-shrink-0">
-                      <Award className="w-4 h-4 text-emerald-500" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium text-gray-800 truncate">
-                        {c.course?.courseName || 'Certificate'}
-                      </div>
-                      <div className="text-xs text-gray-500">
-                        {c.certificateNo}
-                      </div>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 flex-shrink-0">
-                      Grade {c.grade}
-                    </span>
-                  </div>
-                ))
-              ) : (
-                <p className="text-sm text-gray-400 text-center py-6">
-                  No certificates yet
                 </p>
               )}
             </div>
