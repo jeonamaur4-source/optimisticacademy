@@ -2,7 +2,7 @@
 
 import type { CertificateData, MarksheetData } from './printTypes'
 
-const LOGO_URL = '/assets/logo.png'
+const LOGO_URL = '/assets/logo-transparent.png'
 const STAMP_URL = '/assets/stamp.png'
 
 export type IDCardData = {
@@ -36,7 +36,7 @@ export function generateCertificateHTML(data: CertificateData): string {
   const logoSrc = `${base}${LOGO_URL}`
   const stampSrc = `${base}${STAMP_URL}`
   const bgSrc = `${base}/assets/cert-background.png`
-  const logosBannerSrc = `${base}/assets/cert-logos-banner-white-v3.png`
+  const logosBannerSrc = `${base}/assets/cert-logos-transparent.png`
   const verifyUrl = `${base}/?verify=${data.certificateNo}`
   const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
@@ -316,6 +316,7 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   const base = getBaseUrl()
   const logoSrc = `${base}${LOGO_URL}`
   const stampSrc = `${base}${STAMP_URL}`
+  const bgSrc = `${base}/assets/cert-background.png`
   const qrSrc = qrUrl(data.accountNo)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
@@ -358,11 +359,21 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   body { font-family: Arial, sans-serif; background: #fffef5; }
   .ms-page {
-    width: 210mm; min-height: 297mm; padding: 5mm;
-    background: #fffef5;
-    background-image: repeating-linear-gradient(45deg, transparent, transparent 8px, rgba(212,160,23,0.04) 8px, rgba(212,160,23,0.04) 9px);
+    width: 210mm; height: 297mm; padding: 4mm;
+    background-image: url('${bgSrc}');
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    background-position: center;
+    position: relative;
+    overflow: hidden;
   }
-  .ms-border { border: 2px solid #1a1a1a; min-height: 287mm; display: flex; flex-direction: column; }
+  .ms-border {
+    border: 2px solid #1a1a1a;
+    height: 289mm;
+    display: flex; flex-direction: column;
+    position: relative; z-index: 1;
+    background: transparent;
+  }
 
   /* Orange Header */
   .ms-header {
