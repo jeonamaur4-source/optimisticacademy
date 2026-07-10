@@ -2,7 +2,7 @@
 
 import type { CertificateData, MarksheetData } from './printTypes'
 
-const LOGO_URL = '/assets/logo-transparent.png'
+const LOGO_URL = '/assets/logo.png'
 const STAMP_URL = '/assets/stamp.png'
 
 export type IDCardData = {
@@ -36,7 +36,7 @@ export function generateCertificateHTML(data: CertificateData): string {
   const logoSrc = `${base}${LOGO_URL}`
   const stampSrc = `${base}${STAMP_URL}`
   const bgSrc = `${base}/assets/cert-background.png`
-  const logosBannerSrc = `${base}/assets/cert-logos-transparent.png`
+  const logosBannerSrc = `${base}/assets/cert-logos-banner-white-v3.png`
   const verifyUrl = `${base}/?verify=${data.certificateNo}`
   const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
