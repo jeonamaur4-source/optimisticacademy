@@ -59,12 +59,12 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
           </div>
 
           {/* Marksheet Title */}
-          <div style={{ background: '#fce4ec', textAlign: 'center', padding: '2mm', borderBottom: '1px solid #e8c44a' }}>
+          <div style={{ background: 'transparent', textAlign: 'center', padding: '2mm', borderBottom: '1px solid #e8c44a' }}>
             <span style={{ fontSize: '16pt', fontWeight: 'bold', color: '#c0392b', letterSpacing: '4px', padding: '0 8mm' }}>MARKSHEET</span>
           </div>
 
           {/* QR / Logo / Photo */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '3mm 6mm', background: '#fffef5' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '3mm 6mm', background: 'transparent' }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '28mm' }}>
               <img src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(accountNo)}`} alt="QR" style={{ width: '22mm', height: '22mm' }} />
               <p style={{ fontSize: '6.5pt', color: '#555', marginTop: '1mm' }}>Scan to Verify</p>
@@ -73,13 +73,13 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
               <img src="/assets/logo.png" alt="Logo" style={{ width: '24mm', height: '24mm', objectFit: 'contain' }} />
               <p style={{ fontSize: '6pt', color: '#888', marginTop: '1mm' }}>The Optimistic Academy</p>
             </div>
-            <div style={{ width: '28mm', height: '35mm', border: '1.5px solid #c0392b', borderRadius: '2px', overflow: 'hidden', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: '28mm', height: '35mm', border: '1.5px solid #c0392b', borderRadius: '2px', overflow: 'hidden', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {image ? <img src={image} alt="Student" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span style={{ fontSize: '14pt', fontWeight: 'bold', color: '#ccc' }}>{initials}</span>}
             </div>
           </div>
 
           {/* Student Details */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '3mm', padding: '3mm 6mm', background: '#fff8e7', borderTop: '1px solid #e8c44a', borderBottom: '1px solid #e8c44a' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '3mm', padding: '3mm 6mm', background: 'transparent', borderTop: '1px solid #e8c44a', borderBottom: '1px solid #e8c44a' }}>
             <div>
               <div style={{ marginBottom: '1.5mm' }}>
                 <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Name of Student:</span>
@@ -137,19 +137,19 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '9pt' }}>
               <thead>
                 <tr>
-                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: '#fff3d0' }}>S.No</th>
-                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: '#fff3d0' }}>Subject</th>
-                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: '#fff3d0', fontSize: '7pt' }} colSpan={2}>Theory</th>
-                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: '#fff3d0', fontSize: '7pt' }} colSpan={2}>Practical</th>
-                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: '#fff3d0' }}>Total</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent' }}>S.No</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent' }}>Subject</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent', fontSize: '7pt' }} colSpan={2}>Theory</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent', fontSize: '7pt' }} colSpan={2}>Practical</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent' }}>Total</th>
                 </tr>
                 <tr>
                   <th style={{ border: '1px solid #1a1a1a', padding: '1mm' }}></th>
                   <th style={{ border: '1px solid #1a1a1a', padding: '1mm' }}></th>
-                  <th style={{ border: '1px solid #1a1a1a', padding: '1mm', fontSize: '7pt', background: '#fff8e7' }}>Total</th>
-                  <th style={{ border: '1px solid #1a1a1a', padding: '1mm', fontSize: '7pt', background: '#fff8e7' }}>Obt.</th>
-                  <th style={{ border: '1px solid #1a1a1a', padding: '1mm', fontSize: '7pt', background: '#fff8e7' }}>Total</th>
-                  <th style={{ border: '1px solid #1a1a1a', padding: '1mm', fontSize: '7pt', background: '#fff8e7' }}>Obt.</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1mm', fontSize: '7pt', background: 'transparent' }}>Total</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1mm', fontSize: '7pt', background: 'transparent' }}>Obt.</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1mm', fontSize: '7pt', background: 'transparent' }}>Total</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1mm', fontSize: '7pt', background: 'transparent' }}>Obt.</th>
                   <th style={{ border: '1px solid #1a1a1a', padding: '1mm' }}></th>
                 </tr>
               </thead>
@@ -162,7 +162,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
                     <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 600, color: '#1a6b1a' }}>{r.theoryObt}</td>
                     <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center' }}>40</td>
                     <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 600, color: '#1a6b1a' }}>{r.practicalObt}</td>
-                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold', background: '#fff8e7' }}>{r.total}</td>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold', background: 'transparent' }}>{r.total}</td>
                   </tr>
                 )) : (
                   <tr><td colSpan={7} style={{ border: '1px solid #1a1a1a', padding: '4mm', textAlign: 'center', color: '#999' }}>No subjects defined</td></tr>
@@ -180,7 +180,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
 
           {/* Result */}
           <div style={{ padding: '0 6mm 2mm' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-around', padding: '3mm', background: '#fff8e7', border: '1.5px solid #d4a017', borderRadius: '2px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-around', padding: '3mm', background: 'transparent', border: '1.5px solid #d4a017', borderRadius: '2px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '2mm' }}>
                 <span style={{ fontSize: '10pt', fontWeight: 600, color: '#555' }}>Percentage:</span>
                 <span style={{ fontSize: '12pt', fontWeight: 'bold', color: '#1a1a1a' }}>{percentage}%</span>

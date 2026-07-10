@@ -117,7 +117,7 @@ export function generateCertificateHTML(data: CertificateData): string {
   .cert-photo-box {
     width: 28mm; height: 35mm; border: 1.5px solid #c0392b; border-radius: 2px;
     overflow: hidden; display: flex; align-items: center; justify-content: center;
-    background: #f5f5f5;
+    background: transparent;
   }
   .cert-photo-img { width: 100%; height: 100%; object-fit: cover; }
   .cert-photo-placeholder {
@@ -167,19 +167,6 @@ export function generateCertificateHTML(data: CertificateData): string {
   }
 
   /* ===== VERIFICATION TEXT ===== */
-  .cert-verification {
-    padding: 1.5mm 6mm; font-size: 7pt; color: #444; text-align: center;
-    line-height: 1.4; background: transparent;
-  }
-  .cert-verification strong { color: #1a1a1a; }
-
-  /* ===== STAMP (LEFT) + SIGNATURE (RIGHT) ===== */
-  .cert-stamp-sig {
-    display: flex; justify-content: space-between; align-items: flex-start;
-    padding: 3mm 15mm 3mm;
-    position: relative; z-index: 2;
-    background: transparent;
-  }
   .cert-stamp-block { display: flex; flex-direction: column; align-items: center; width: 55mm; }
   .cert-stamp-label { font-size: 7.5pt; color: #444; margin-bottom: 1.5mm; font-weight: 600; }
   .cert-stamp-img { width: 28mm; height: 28mm; object-fit: contain; position: relative; z-index: 3; }
@@ -265,7 +252,7 @@ export function generateCertificateHTML(data: CertificateData): string {
 
       <!-- Feature Badges - actual logos from sample -->
       <div class="cert-feature-badges">
-        <img src="${logosBannerSrc}" alt="Certification Badges" style="width: 100%; max-width: 170mm; max-height: 30mm; height: auto; object-fit: contain;" />
+        <img src="${logosBannerSrc}" alt="Certification Badges" style="width: 100%; max-width: 170mm; max-height: 42mm; height: auto; object-fit: contain;" />
       </div>
 
       <!-- Stamp (LEFT) + Signature (RIGHT) -->
@@ -351,7 +338,7 @@ export function generateMarksheetHTML(data: MarksheetData): string {
 <style>
   @page { size: A4 portrait; margin: 0; }
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-  body { font-family: Arial, sans-serif; background: #fffef5; }
+  body { font-family: Arial, sans-serif; background: transparent; }
   .ms-page {
     width: 210mm; height: 297mm; padding: 4mm;
     background-image: url('${bgSrc}');
@@ -382,13 +369,13 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   .ms-badge-msme { background: #6c1d2f; }
 
   /* Marksheet Title */
-  .ms-title-bar { background: #fce4ec; text-align: center; padding: 2mm; border-bottom: 1px solid #e8c44a; }
-  .ms-title { display: inline-block; font-size: 16pt; font-weight: bold; color: #c0392b; letter-spacing: 4px; background: #fce4ec; padding: 0 8mm; }
+  .ms-title-bar { background: transparent; text-align: center; padding: 2mm; border-bottom: 1px solid #e8c44a; }
+  .ms-title { display: inline-block; font-size: 16pt; font-weight: bold; color: #c0392b; letter-spacing: 4px; background: transparent; padding: 0 8mm; }
 
   /* QR / Logo / Photo Row */
   .ms-qr-logo-photo {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 3mm 6mm; background: #fffef5;
+    padding: 3mm 6mm; background: transparent;
   }
   .ms-qr-box { display: flex; flex-direction: column; align-items: center; width: 28mm; }
   .ms-qr-img { width: 22mm; height: 22mm; }
@@ -398,7 +385,7 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   .ms-logo-text { font-size: 6pt; color: #888; margin-top: 1mm; }
   .ms-photo-box {
     width: 28mm; height: 35mm; border: 1.5px solid #c0392b; border-radius: 2px;
-    overflow: hidden; display: flex; align-items: center; justify-content: center; background: #f5f5f5;
+    overflow: hidden; display: flex; align-items: center; justify-content: center; background: transparent;
   }
   .ms-photo-img { width: 100%; height: 100%; object-fit: cover; }
   .ms-photo-placeholder { font-size: 14pt; font-weight: bold; color: #ccc; }
@@ -406,7 +393,7 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   /* Student Details Grid */
   .ms-student-grid {
     display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3mm;
-    padding: 3mm 6mm; background: #fff8e7; border-top: 1px solid #e8c44a; border-bottom: 1px solid #e8c44a;
+    padding: 3mm 6mm; background: transparent; border-top: 1px solid #e8c44a; border-bottom: 1px solid #e8c44a;
   }
   .ms-field { display: flex; flex-direction: column; margin-bottom: 1.5mm; }
   .ms-field-label { font-size: 7.5pt; color: #555; font-weight: bold; }
@@ -420,16 +407,16 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   .ms-table-section { padding: 0 6mm 3mm; }
   .ms-table-title { font-size: 11pt; font-weight: bold; color: #1a1a1a; text-align: center; margin: 1mm 0 2mm; text-decoration: underline; }
   table { width: 100%; border-collapse: collapse; font-size: 9pt; }
-  th { border: 1px solid #1a1a1a; padding: 1.5mm 2mm; text-align: center; font-weight: bold; color: #1a1a1a; background: #fff3d0; }
+  th { border: 1px solid #1a1a1a; padding: 1.5mm 2mm; text-align: center; font-weight: bold; color: #1a1a1a; background: transparent; }
   td { border: 1px solid #1a1a1a; padding: 1.5mm 2mm; text-align: center; color: #333; }
   .td-sno { font-weight: bold; } .td-subject { text-align: left; }
-  .td-obt { font-weight: 600; color: #1a6b1a; } .td-total { font-weight: bold; background: #fff8e7; }
+  .td-obt { font-weight: 600; color: #1a6b1a; } .td-total { font-weight: bold; background: transparent; }
   .ms-total-row td { background: #d4a017 !important; color: #fff !important; font-weight: bold; font-size: 10pt; }
   .ms-grand-label { text-align: right !important; padding-right: 4mm !important; }
 
   /* Result */
   .ms-result-section { padding: 0 6mm 2mm; }
-  .ms-result-box { display: flex; justify-content: space-around; padding: 3mm; background: #fff8e7; border: 1.5px solid #d4a017; border-radius: 2px; }
+  .ms-result-box { display: flex; justify-content: space-around; padding: 3mm; background: transparent; border: 1.5px solid #d4a017; border-radius: 2px; }
   .ms-result-item { display: flex; align-items: center; gap: 2mm; }
   .ms-result-label { font-size: 10pt; font-weight: 600; color: #555; }
   .ms-result-value { font-size: 12pt; font-weight: bold; color: #1a1a1a; }
