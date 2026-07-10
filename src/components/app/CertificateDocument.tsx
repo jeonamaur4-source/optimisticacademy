@@ -30,8 +30,8 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
     const initials = studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
     return (
-      <div ref={ref} className="print-area" style={{ background: '#fffef5', padding: '5mm', fontFamily: 'Arial, sans-serif', backgroundImage: 'url(/assets/cert-background.png)', backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
-        <div style={{ border: '2px solid #1a1a1a', minHeight: '287mm', display: 'flex', flexDirection: 'column', background: 'rgba(255, 254, 245, 0.75)' }}>
+      <div ref={ref} className="print-area" style={{ background: '#fffef5', padding: '5mm', fontFamily: 'Arial, sans-serif', backgroundImage: 'url(/assets/cert-background.png)', backgroundSize: '100% auto', backgroundRepeat: 'repeat', backgroundPosition: 'top left' }}>
+        <div style={{ border: '2px solid #1a1a1a', minHeight: '287mm', display: 'flex', flexDirection: 'column', background: 'rgba(255, 254, 245, 0.55)', position: 'relative', zIndex: 1 }}>
 
           {/* Orange Header */}
           <div style={{ background: 'linear-gradient(180deg, #e8650f, #d54a08)', padding: '4mm 6mm 3mm', textAlign: 'center', color: '#fff' }}>
@@ -57,13 +57,13 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
           </div>
 
           {/* QR / Logo / Photo Row */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '3mm 6mm', background: '#fffef5', borderBottom: '1px solid #e8c44a' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '3mm 6mm', background: 'rgba(255, 254, 245, 0.9)', borderBottom: '1px solid #e8c44a', position: 'relative', zIndex: 2 }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '28mm' }}>
               <img src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(verifyUrl)}`} alt="QR" style={{ width: '22mm', height: '22mm' }} />
               <p style={{ fontSize: '6.5pt', color: '#555', marginTop: '1mm' }}>Scan to Verify</p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <img src="/assets/logo.png" alt="Logo" style={{ width: '26mm', height: '26mm', objectFit: 'contain' }} />
+              <img src="/assets/logo.png" alt="Logo" style={{ width: '26mm', height: '26mm', objectFit: 'contain', position: 'relative', zIndex: 3 }} />
               <p style={{ fontSize: '6pt', color: '#888', marginTop: '1mm' }}>The Optimistic Academy</p>
             </div>
             <div style={{ width: '28mm', height: '35mm', border: '1.5px solid #c0392b', borderRadius: '2px', overflow: 'hidden', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -113,10 +113,10 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
           </div>
 
           {/* Stamp LEFT + Signature RIGHT */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '4mm 15mm 4mm', background: '#fffef5' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '4mm 15mm 4mm', background: 'rgba(255, 254, 245, 0.9)', position: 'relative', zIndex: 2 }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '55mm' }}>
               <p style={{ fontSize: '8pt', color: '#555', marginBottom: '2mm', fontWeight: 600 }}>Center Stamp</p>
-              <img src="/assets/stamp.png" alt="Stamp" style={{ width: '32mm', height: '32mm', objectFit: 'contain' }} />
+              <img src="/assets/stamp.png" alt="Stamp" style={{ width: '32mm', height: '32mm', objectFit: 'contain', position: 'relative', zIndex: 3 }} />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '55mm' }}>
               <p style={{ fontSize: '8pt', color: '#555', marginBottom: '2mm', fontWeight: 600 }}>Center Signature</p>

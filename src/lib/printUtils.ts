@@ -54,9 +54,9 @@ export function generateCertificateHTML(data: CertificateData): string {
     width: 210mm; min-height: 297mm; padding: 5mm;
     background-color: #fffef5;
     background-image: url('${bgSrc}');
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
+    background-size: 100% auto;
+    background-repeat: repeat;
+    background-position: top left;
     position: relative;
   }
   .cert-border {
@@ -65,7 +65,7 @@ export function generateCertificateHTML(data: CertificateData): string {
     display: flex; flex-direction: column;
     position: relative;
     z-index: 1;
-    background: rgba(255, 254, 245, 0.75);
+    background: rgba(255, 254, 245, 0.55);
   }
 
   /* ===== ORANGE HEADER ===== */
@@ -102,14 +102,15 @@ export function generateCertificateHTML(data: CertificateData): string {
   /* ===== QR / LOGO / PHOTO ROW ===== */
   .cert-qr-logo-photo {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 3mm 6mm; background: #fffef5;
+    padding: 3mm 6mm; background: rgba(255, 254, 245, 0.9);
     border-bottom: 1px solid #e8c44a;
+    position: relative; z-index: 2;
   }
   .cert-qr-box { display: flex; flex-direction: column; align-items: center; width: 28mm; }
   .cert-qr-img { width: 22mm; height: 22mm; }
   .cert-qr-label { font-size: 6.5pt; color: #555; margin-top: 1mm; text-align: center; }
   .cert-logo-center { display: flex; flex-direction: column; align-items: center; }
-  .cert-logo-img { width: 26mm; height: 26mm; object-fit: contain; }
+  .cert-logo-img { width: 26mm; height: 26mm; object-fit: contain; position: relative; z-index: 3; }
   .cert-logo-text { font-size: 6pt; color: #888; margin-top: 1mm; }
   .cert-photo-box {
     width: 28mm; height: 35mm; border: 1.5px solid #c0392b; border-radius: 2px;
@@ -134,6 +135,8 @@ export function generateCertificateHTML(data: CertificateData): string {
   .cert-body {
     flex: 1; padding: 5mm 10mm; text-align: center;
     display: flex; flex-direction: column; justify-content: center;
+    position: relative; z-index: 2;
+    background: rgba(255, 254, 245, 0.9);
   }
   .cert-subtitle {
     font-size: 13pt; font-weight: bold; color: #1a1a1a;
@@ -170,11 +173,12 @@ export function generateCertificateHTML(data: CertificateData): string {
   /* ===== STAMP (LEFT) + SIGNATURE (RIGHT) ===== */
   .cert-stamp-sig {
     display: flex; justify-content: space-between; align-items: flex-start;
-    padding: 4mm 15mm 4mm; background: #fffef5;
+    padding: 4mm 15mm 4mm; background: rgba(255, 254, 245, 0.9);
+    position: relative; z-index: 2;
   }
   .cert-stamp-block { display: flex; flex-direction: column; align-items: center; width: 55mm; }
   .cert-stamp-label { font-size: 8pt; color: #555; margin-bottom: 2mm; font-weight: 600; }
-  .cert-stamp-img { width: 32mm; height: 32mm; object-fit: contain; }
+  .cert-stamp-img { width: 32mm; height: 32mm; object-fit: contain; position: relative; z-index: 3; }
   .cert-sig-block { display: flex; flex-direction: column; align-items: center; width: 55mm; }
   .cert-sig-label { font-size: 8pt; color: #555; margin-bottom: 2mm; font-weight: 600; }
   .cert-sig-img {
