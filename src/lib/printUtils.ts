@@ -162,8 +162,9 @@ export function generateCertificateHTML(data: CertificateData): string {
   /* ===== BADGES ROW (actual logos image) ===== */
   .cert-feature-badges {
     display: flex; justify-content: center; align-items: center;
-    padding: 1mm 4mm;
+    padding: 2mm 4mm 3mm;
     background: transparent;
+    flex-shrink: 0;
   }
 
   /* ===== VERIFICATION TEXT ===== */
@@ -252,7 +253,7 @@ export function generateCertificateHTML(data: CertificateData): string {
 
       <!-- Feature Badges - actual logos from sample -->
       <div class="cert-feature-badges">
-        <img src="${logosBannerSrc}" alt="Certification Badges" style="width: 100%; max-width: 170mm; max-height: 42mm; height: auto; object-fit: contain;" />
+        <img src="${logosBannerSrc}" alt="Certification Badges" style="width: 100%; max-width: 175mm; max-height: 35mm; height: auto; object-fit: contain;" />
       </div>
 
       <!-- Stamp (LEFT) + Signature (RIGHT) -->
