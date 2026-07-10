@@ -52,8 +52,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     { label: 'Dashboard', icon: LayoutDashboard, view: 'student-dashboard', color: 'text-orange-500' },
     { label: 'My Profile', icon: UserIcon, view: 'student-profile', color: 'text-amber-500' },
     { label: 'My Courses', icon: BookOpen, view: 'student-courses', color: 'text-sky-500' },
-    { label: 'Exams', icon: FileText, view: 'student-exams', color: 'text-rose-500' },
-    { label: 'Certificates', icon: Award, view: 'student-certificates', color: 'text-emerald-500' },
+    { label: 'Exam Results', icon: FileText, view: 'student-exams', color: 'text-rose-500' },
     { label: 'Videos', icon: Video, view: 'student-videos', color: 'text-sky-500' },
     { label: 'Live Sessions', icon: Wifi, view: 'student-live', color: 'text-violet-500' },
   ]

@@ -296,19 +296,14 @@ export default function StudentExams() {
   return (
     <div>
       <PageHeader
-        title="My Exams"
-        subtitle="Take available exams and view your results"
+        title="Exam Results"
+        subtitle="View your exam results"
       />
 
-      {/* Available Exams */}
-      <div className="mb-8">
+      {/* Completed Exams */}
+      <div>
         <h2 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
-          <FileText className="w-5 h-5 text-rose-500" />
-          Available Exams
-          {availableExams.length > 0 && (
-            <Badge className="bg-rose-100 text-rose-700">{availableExams.length}</Badge>
-          )}
-        </h2>
+          <Award className="w-5 h-5 text-emerald-500" />
         {availableExams.length === 0 ? (
           <Card className="border-0 shadow-sm">
             <CardContent className="p-8 text-center">
