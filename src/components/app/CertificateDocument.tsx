@@ -103,13 +103,7 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
 
           {/* Feature Badges - actual logos from sample */}
           <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1mm 4mm', background: 'transparent' }}>
-            <img src="/assets/cert-logos-banner-white-v3.png" alt="Certification Badges" style={{ width: '100%', maxWidth: '170mm', maxHeight: '30mm', height: 'auto', objectFit: 'contain' }} />
-          </div>
-
-          {/* Verification */}
-          <div style={{ padding: '1.5mm 6mm', fontSize: '7pt', color: '#444', textAlign: 'center', lineHeight: 1.4, background: 'transparent' }}>
-            <strong>To verify this certificate:</strong> Scan the QR code or visit our website and enter the Serial Number.<br />
-            Website: www.theoptimisticacademy.com &nbsp;|&nbsp; Email: theoptimisticacademy@gmail.com &nbsp;|&nbsp; Phone: 9217521029
+            <img src="/assets/cert-logos-final.png" alt="Certification Badges" style={{ width: '100%', maxWidth: '170mm', maxHeight: '30mm', height: 'auto', objectFit: 'contain' }} />
           </div>
 
           {/* Stamp LEFT + Signature RIGHT */}

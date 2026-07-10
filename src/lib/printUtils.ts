@@ -2,7 +2,7 @@
 
 import type { CertificateData, MarksheetData } from './printTypes'
 
-const LOGO_URL = '/assets/logo.png'
+const LOGO_URL = '/assets/logo-final.png'
 const STAMP_URL = '/assets/stamp.png'
 
 export type IDCardData = {
@@ -36,7 +36,7 @@ export function generateCertificateHTML(data: CertificateData): string {
   const logoSrc = `${base}${LOGO_URL}`
   const stampSrc = `${base}${STAMP_URL}`
   const bgSrc = `${base}/assets/cert-background.png`
-  const logosBannerSrc = `${base}/assets/cert-logos-banner-white-v3.png`
+  const logosBannerSrc = `${base}/assets/cert-logos-final.png`
   const verifyUrl = `${base}/?verify=${data.certificateNo}`
   const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
@@ -266,12 +266,6 @@ export function generateCertificateHTML(data: CertificateData): string {
       <!-- Feature Badges - actual logos from sample -->
       <div class="cert-feature-badges">
         <img src="${logosBannerSrc}" alt="Certification Badges" style="width: 100%; max-width: 170mm; max-height: 30mm; height: auto; object-fit: contain;" />
-      </div>
-
-      <!-- Verification -->
-      <div class="cert-verification">
-        <strong>To verify this certificate:</strong> Scan the QR code or visit our website and enter the Serial Number.<br/>
-        Website: www.theoptimisticacademy.com &nbsp;|&nbsp; Email: theoptimisticacademy@gmail.com &nbsp;|&nbsp; Phone: 9217521029
       </div>
 
       <!-- Stamp (LEFT) + Signature (RIGHT) -->
