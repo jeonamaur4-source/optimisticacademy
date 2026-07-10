@@ -30,8 +30,8 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
     const initials = studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
     return (
-      <div ref={ref} className="print-area" style={{ background: '#fffef5', padding: '5mm', fontFamily: 'Arial, sans-serif', backgroundImage: 'url(/assets/cert-background.png)', backgroundSize: '100% auto', backgroundRepeat: 'repeat', backgroundPosition: 'top left' }}>
-        <div style={{ border: '2px solid #1a1a1a', minHeight: '287mm', display: 'flex', flexDirection: 'column', background: 'rgba(255, 254, 245, 0.55)', position: 'relative', zIndex: 1 }}>
+      <div ref={ref} className="print-area" style={{ padding: '4mm', fontFamily: 'Arial, sans-serif', backgroundImage: 'url(/assets/cert-background.png)', backgroundSize: '100% 100%', backgroundRepeat: 'no-repeat', backgroundPosition: 'center', width: '210mm', height: '297mm', overflow: 'hidden' }}>
+        <div style={{ border: '2px solid #1a1a1a', height: '289mm', display: 'flex', flexDirection: 'column', background: 'transparent', position: 'relative', zIndex: 1 }}>
 
           {/* Orange Header */}
           <div style={{ background: 'linear-gradient(180deg, #e8650f, #d54a08)', padding: '4mm 6mm 3mm', textAlign: 'center', color: '#fff' }}>
@@ -57,7 +57,7 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
           </div>
 
           {/* QR / Logo / Photo Row */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '3mm 6mm', background: 'rgba(255, 254, 245, 0.9)', borderBottom: '1px solid #e8c44a', position: 'relative', zIndex: 2 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2mm 6mm', borderBottom: '1px solid #e8c44a', position: 'relative', zIndex: 2, background: 'transparent' }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '28mm' }}>
               <img src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(verifyUrl)}`} alt="QR" style={{ width: '22mm', height: '22mm' }} />
               <p style={{ fontSize: '6.5pt', color: '#555', marginTop: '1mm' }}>Scan to Verify</p>
@@ -76,68 +76,68 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
           </div>
 
           {/* Enrollment / Serial Numbers */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2mm 6mm', fontSize: '9pt', fontWeight: 'bold', background: '#fff8e7', borderBottom: '1px solid #e8c44a' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '1.5mm 6mm', fontSize: '8.5pt', fontWeight: 'bold', borderBottom: '1px solid #e8c44a', background: 'transparent' }}>
             <span>Enrollment {accountNo}</span>
             <span>Serial No. {certificateNo}</span>
           </div>
 
           {/* Body */}
-          <div style={{ flex: 1, padding: '5mm 10mm', textAlign: 'center', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-            <p style={{ fontSize: '13pt', fontWeight: 'bold', marginBottom: '4mm', letterSpacing: '2px' }}>Certificate Of Completion</p>
-            <p style={{ fontSize: '11pt', color: '#333', margin: '1mm 0' }}>This is to certify that</p>
-            <div style={{ marginBottom: '3mm' }}>
-              <span style={{ fontSize: '22pt', fontWeight: 'bold', borderBottom: '1.5px solid #d4a017', paddingBottom: '2mm', display: 'inline-block' }}>
+          <div style={{ flex: 1, padding: '3mm 10mm', textAlign: 'center', display: 'flex', flexDirection: 'column', justifyContent: 'center', position: 'relative', zIndex: 2, background: 'transparent' }}>
+            <p style={{ fontSize: '12pt', fontWeight: 'bold', marginBottom: '2mm', letterSpacing: '2px' }}>Certificate Of Completion</p>
+            <p style={{ fontSize: '10pt', color: '#333', margin: '0.5mm 0' }}>This is to certify that</p>
+            <div style={{ marginBottom: '2mm' }}>
+              <span style={{ fontSize: '20pt', fontWeight: 'bold', borderBottom: '1.5px solid #d4a017', paddingBottom: '1.5mm', display: 'inline-block' }}>
                 {studentName}
               </span>
             </div>
-            <p style={{ fontSize: '11pt', color: '#333', lineHeight: 1.7, textAlign: 'justify', margin: '2mm 0' }}>
+            <p style={{ fontSize: '10pt', color: '#333', lineHeight: 1.5, textAlign: 'justify', margin: '1mm 0' }}>
               S/o, D/o <strong>{fatherName}</strong> has successfully completed the <strong>{courseGroup}</strong> course in{' '}
               <span style={{ color: '#c0392b', fontWeight: 'bold' }}>{courseName}</span>{' '}
               (Duration: {duration} Days / {Math.round(duration / 30)} Months) and has been awarded Grade{' '}
               <span style={{ color: '#c0392b', fontWeight: 'bold' }}>{grade}</span>.
             </p>
-            <p style={{ fontSize: '11pt', color: '#333', lineHeight: 1.7, textAlign: 'justify', margin: '2mm 0' }}>
+            <p style={{ fontSize: '10pt', color: '#333', lineHeight: 1.5, textAlign: 'justify', margin: '1mm 0' }}>
               This certificate is awarded in recognition of successful completion of the course requirements as set forth by <strong>The Optimistic Academy</strong>.
             </p>
           </div>
 
           {/* Feature Badges - actual logos from sample */}
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '2mm 4mm', borderTop: '1px solid #e8c44a', borderBottom: '1px solid #e8c44a', background: '#fff8e7' }}>
-            <img src="/assets/cert-logos-banner-white-v2.png" alt="Certification Badges" style={{ width: '100%', maxWidth: '180mm', height: 'auto', objectFit: 'contain' }} />
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1mm 4mm', background: 'transparent' }}>
+            <img src="/assets/cert-logos-banner-white-v3.png" alt="Certification Badges" style={{ width: '100%', maxWidth: '180mm', height: 'auto', objectFit: 'contain' }} />
           </div>
 
           {/* Verification */}
-          <div style={{ padding: '2mm 6mm', fontSize: '7.5pt', color: '#555', textAlign: 'center', lineHeight: 1.5, background: '#fffef5' }}>
+          <div style={{ padding: '1.5mm 6mm', fontSize: '7pt', color: '#444', textAlign: 'center', lineHeight: 1.4, background: 'transparent' }}>
             <strong>To verify this certificate:</strong> Scan the QR code or visit our website and enter the Serial Number.<br />
             Website: www.theoptimisticacademy.com &nbsp;|&nbsp; Email: theoptimisticacademy@gmail.com &nbsp;|&nbsp; Phone: 9217521029
           </div>
 
           {/* Stamp LEFT + Signature RIGHT */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '4mm 15mm 4mm', background: 'rgba(255, 254, 245, 0.9)', position: 'relative', zIndex: 2 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '3mm 15mm 3mm', background: 'transparent', position: 'relative', zIndex: 2 }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '55mm' }}>
-              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '2mm', fontWeight: 600 }}>Center Stamp</p>
-              <img src="/assets/stamp.png" alt="Stamp" style={{ width: '32mm', height: '32mm', objectFit: 'contain', position: 'relative', zIndex: 3 }} />
+              <p style={{ fontSize: '7.5pt', color: '#444', marginBottom: '1.5mm', fontWeight: 600 }}>Center Stamp</p>
+              <img src="/assets/stamp.png" alt="Stamp" style={{ width: '28mm', height: '28mm', objectFit: 'contain', position: 'relative', zIndex: 3 }} />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '55mm' }}>
-              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '2mm', fontWeight: 600 }}>Center Signature</p>
-              <div style={{ width: '32mm', height: '20mm' }}></div>
-              <div style={{ borderTop: '1px solid #333', marginTop: '8mm', paddingTop: '1mm', fontSize: '8pt', color: '#555', width: '40mm', textAlign: 'center' }}>Authorised Signatory</div>
+              <p style={{ fontSize: '7.5pt', color: '#444', marginBottom: '1.5mm', fontWeight: 600 }}>Center Signature</p>
+              <div style={{ width: '28mm', height: '18mm' }}></div>
+              <div style={{ borderTop: '1px solid #333', marginTop: '6mm', paddingTop: '1mm', fontSize: '7.5pt', color: '#444', width: '40mm', textAlign: 'center' }}>Authorised Signatory</div>
             </div>
           </div>
 
           {/* Bottom Bar */}
-          <div style={{ display: 'flex', justifyContent: 'space-around', background: '#1a1a1a', color: '#fff', padding: '2.5mm 6mm' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-around', background: '#1a1a1a', color: '#fff', padding: '2mm 6mm', marginTop: 'auto' }}>
             <div style={{ textAlign: 'center' }}>
-              <div style={{ color: '#ffd700', fontSize: '6.5pt', textTransform: 'uppercase' }}>Enrollment No.</div>
-              <div style={{ color: '#fff', fontWeight: 'bold', fontFamily: "'Courier New', monospace", fontSize: '9pt' }}>{accountNo}</div>
+              <div style={{ color: '#ffd700', fontSize: '6pt', textTransform: 'uppercase' }}>Enrollment No.</div>
+              <div style={{ color: '#fff', fontWeight: 'bold', fontFamily: "'Courier New', monospace", fontSize: '8.5pt' }}>{accountNo}</div>
             </div>
             <div style={{ textAlign: 'center' }}>
-              <div style={{ color: '#ffd700', fontSize: '6.5pt', textTransform: 'uppercase' }}>Certificate No.</div>
-              <div style={{ color: '#fff', fontWeight: 'bold', fontFamily: "'Courier New', monospace", fontSize: '9pt' }}>{certificateNo}</div>
+              <div style={{ color: '#ffd700', fontSize: '6pt', textTransform: 'uppercase' }}>Certificate No.</div>
+              <div style={{ color: '#fff', fontWeight: 'bold', fontFamily: "'Courier New', monospace", fontSize: '8.5pt' }}>{certificateNo}</div>
             </div>
             <div style={{ textAlign: 'center' }}>
-              <div style={{ color: '#ffd700', fontSize: '6.5pt', textTransform: 'uppercase' }}>Issue Date</div>
-              <div style={{ color: '#fff', fontWeight: 'bold', fontFamily: "'Courier New', monospace", fontSize: '9pt' }}>{issueDate}</div>
+              <div style={{ color: '#ffd700', fontSize: '6pt', textTransform: 'uppercase' }}>Issue Date</div>
+              <div style={{ color: '#fff', fontWeight: 'bold', fontFamily: "'Courier New', monospace", fontSize: '8.5pt' }}>{issueDate}</div>
             </div>
           </div>
 
