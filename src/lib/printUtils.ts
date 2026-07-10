@@ -265,7 +265,7 @@ export function generateCertificateHTML(data: CertificateData): string {
 
       <!-- Feature Badges - actual logos from sample -->
       <div class="cert-feature-badges">
-        <img src="${logosBannerSrc}" alt="Certification Badges" style="width: 100%; max-width: 180mm; height: auto; object-fit: contain;" />
+        <img src="${logosBannerSrc}" alt="Certification Badges" style="width: 100%; max-width: 170mm; max-height: 30mm; height: auto; object-fit: contain;" />
       </div>
 
       <!-- Verification -->
