@@ -35,6 +35,8 @@ export function generateCertificateHTML(data: CertificateData): string {
   const base = getBaseUrl()
   const logoSrc = `${base}${LOGO_URL}`
   const stampSrc = `${base}${STAMP_URL}`
+  const bgSrc = `${base}/assets/cert-background.png`
+  const logosBannerSrc = `${base}/assets/cert-logos-banner-white-v2.png`
   const verifyUrl = `${base}/?verify=${data.certificateNo}`
   const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
@@ -50,13 +52,20 @@ export function generateCertificateHTML(data: CertificateData): string {
   body { font-family: Arial, 'Helvetica', sans-serif; background: #fffef5; }
   .cert-page {
     width: 210mm; min-height: 297mm; padding: 5mm;
-    background: #fffef5;
-    background-image: repeating-linear-gradient(45deg, transparent, transparent 8px, rgba(212,160,23,0.04) 8px, rgba(212,160,23,0.04) 9px);
+    background-color: #fffef5;
+    background-image: url('${bgSrc}');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    position: relative;
   }
   .cert-border {
     border: 2px solid #1a1a1a;
     min-height: 287mm;
     display: flex; flex-direction: column;
+    position: relative;
+    z-index: 1;
+    background: rgba(255, 254, 245, 0.75);
   }
 
   /* ===== ORANGE HEADER ===== */
@@ -247,7 +256,7 @@ export function generateCertificateHTML(data: CertificateData): string {
 
       <!-- Feature Badges - actual logos from sample -->
       <div class="cert-feature-badges">
-        <img src="${base}/assets/cert-logos-banner-white.png" alt="Certification Badges" style="width: 100%; max-width: 180mm; height: auto; object-fit: contain;" />
+        <img src="${logosBannerSrc}" alt="Certification Badges" style="width: 100%; max-width: 180mm; height: auto; object-fit: contain;" />
       </div>
 
       <!-- Verification -->

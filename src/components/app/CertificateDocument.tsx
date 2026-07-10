@@ -30,8 +30,8 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
     const initials = studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
     return (
-      <div ref={ref} className="print-area" style={{ background: '#fffef5', padding: '5mm', fontFamily: 'Arial, sans-serif' }}>
-        <div style={{ border: '2px solid #1a1a1a', minHeight: '287mm', display: 'flex', flexDirection: 'column' }}>
+      <div ref={ref} className="print-area" style={{ background: '#fffef5', padding: '5mm', fontFamily: 'Arial, sans-serif', backgroundImage: 'url(/assets/cert-background.png)', backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
+        <div style={{ border: '2px solid #1a1a1a', minHeight: '287mm', display: 'flex', flexDirection: 'column', background: 'rgba(255, 254, 245, 0.75)' }}>
 
           {/* Orange Header */}
           <div style={{ background: 'linear-gradient(180deg, #e8650f, #d54a08)', padding: '4mm 6mm 3mm', textAlign: 'center', color: '#fff' }}>
@@ -103,7 +103,7 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
 
           {/* Feature Badges - actual logos from sample */}
           <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '2mm 4mm', borderTop: '1px solid #e8c44a', borderBottom: '1px solid #e8c44a', background: '#fff8e7' }}>
-            <img src="/assets/cert-logos-banner-white.png" alt="Certification Badges" style={{ width: '100%', maxWidth: '180mm', height: 'auto', objectFit: 'contain' }} />
+            <img src="/assets/cert-logos-banner-white-v2.png" alt="Certification Badges" style={{ width: '100%', maxWidth: '180mm', height: 'auto', objectFit: 'contain' }} />
           </div>
 
           {/* Verification */}
