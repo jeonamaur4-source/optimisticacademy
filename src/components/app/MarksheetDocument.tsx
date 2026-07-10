@@ -83,43 +83,43 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             <div>
               <div style={{ marginBottom: '1.5mm' }}>
                 <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Name of Student:</span>
-                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>{studentName}</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, paddingBottom: '0.5mm', display: 'block' }}>{studentName}</span>
               </div>
               <div style={{ marginBottom: '1.5mm' }}>
                 <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Enrollment No.:</span>
-                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>{accountNo}</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, paddingBottom: '0.5mm', display: 'block' }}>{accountNo}</span>
               </div>
               <div>
                 <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Duration Of Course:</span>
-                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>Months: {Math.round(duration / 30)}</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, paddingBottom: '0.5mm', display: 'block' }}>Months: {Math.round(duration / 30)}</span>
               </div>
             </div>
             <div>
               <div style={{ marginBottom: '1.5mm' }}>
                 <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Father&apos;s Name:</span>
-                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>{fatherName}</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, paddingBottom: '0.5mm', display: 'block' }}>{fatherName}</span>
               </div>
               <div style={{ marginBottom: '1.5mm' }}>
                 <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Certificate No.:</span>
-                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>{certificateNo}</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, paddingBottom: '0.5mm', display: 'block' }}>{certificateNo}</span>
               </div>
               <div>
                 <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Issue Date:</span>
-                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>{issueDate}</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, paddingBottom: '0.5mm', display: 'block' }}>{issueDate}</span>
               </div>
             </div>
             <div>
               <div style={{ marginBottom: '1.5mm' }}>
                 <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Date Of Birth:</span>
-                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>{dob || '-'}</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, paddingBottom: '0.5mm', display: 'block' }}>{dob || '-'}</span>
               </div>
               <div style={{ marginBottom: '1.5mm' }}>
                 <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Admission Date:</span>
-                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>{admissionDate}</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, paddingBottom: '0.5mm', display: 'block' }}>{admissionDate}</span>
               </div>
               <div>
                 <span style={{ fontSize: '7.5pt', color: '#555', fontWeight: 'bold', display: 'block' }}>Session:</span>
-                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, borderBottom: '0.5px dotted #999', paddingBottom: '0.5mm', display: 'block' }}>{session}</span>
+                <span style={{ fontSize: '9.5pt', color: '#1a1a1a', fontWeight: 600, paddingBottom: '0.5mm', display: 'block' }}>{session}</span>
               </div>
             </div>
           </div>

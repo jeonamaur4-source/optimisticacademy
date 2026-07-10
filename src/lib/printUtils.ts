@@ -162,7 +162,7 @@ export function generateCertificateHTML(data: CertificateData): string {
   /* ===== BADGES ROW (actual logos image) ===== */
   .cert-feature-badges {
     display: flex; justify-content: center; align-items: center;
-    padding: 2mm 4mm 3mm;
+    padding: 1mm 4mm 4mm;
     background: transparent;
     flex-shrink: 0;
   }
@@ -398,7 +398,7 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   }
   .ms-field { display: flex; flex-direction: column; margin-bottom: 1.5mm; }
   .ms-field-label { font-size: 7.5pt; color: #555; font-weight: bold; }
-  .ms-field-value { font-size: 9.5pt; color: #1a1a1a; font-weight: 600; border-bottom: 0.5px dotted #999; padding-bottom: 0.5mm; }
+  .ms-field-value { font-size: 9.5pt; color: #1a1a1a; font-weight: 600; padding-bottom: 0.5mm; }
 
   /* Center Details */
   .ms-center-details { padding: 2mm 6mm; text-align: center; font-size: 9pt; color: #1a1a1a; }

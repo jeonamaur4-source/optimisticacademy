@@ -102,7 +102,7 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
           </div>
 
           {/* Feature Badges - actual logos from sample */}
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '2mm 4mm 3mm', background: 'transparent', flexShrink: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1mm 4mm 4mm', background: 'transparent', flexShrink: 0 }}>
             <img src="/assets/cert-logos-final.png" alt="Certification Badges" style={{ width: '100%', maxWidth: '175mm', maxHeight: '35mm', height: 'auto', objectFit: 'contain' }} />
           </div>
 
