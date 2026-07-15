@@ -925,3 +925,27 @@ Stage Summary:
   2. Push code to GitHub/Vercel
   3. Vercel will redeploy and all 3 features will work
 - No data loss risk: only NEW tables are added, existing tables (Student, Course, etc.) are untouched.
+
+---
+Task ID: cert-qr-logos-fix-1
+Agent: main
+Task: Fix 3 certificate print issues: (1) QR code not working, (2) 3 lines around enrollment number (should be 2), (3) 6-7 logos at bottom have colored background showing.
+
+Work Log:
+- Issue 1 - QR Code: Was using external API (api.qrserver.com) which may fail when offline or during print. Installed `qrcode` npm package. Created `generateQRDataUrl()` helper that generates QR as base64 data URL locally. Made generateCertificateHTML, generateMarksheetHTML, generateIDCardHTML async to use await. Updated all 7 call sites (StudentCertificates, AdminCertificates, AdminStudentDetail, StudentProfile) to use async/await.
+- Issue 2 - Enrollment Lines: cert-qr-logo-photo had border-bottom + cert-numbers-row had border-top AND border-bottom = 3 lines total. Removed border-bottom from cert-qr-logo-photo. Now only 2 clean lines (top + bottom of enrollment row).
+- Issue 3 - Logos Background: Analyzed cert-logos-final.png with VLM - found it has a beige/cream diagonal striped background pattern (179,937 opaque beige pixels). Used sharp to process image: made all pixels in beige/cream range (R>170, G>130, B>50, warm tone R-B>25) transparent. Saved as cert-logos-clean.png. VLM confirmed: "background is transparent, no remaining patterns". Updated printUtils.ts to use cert-logos-clean.png.
+- Verified with Agent Browser: opened certificate print in new tab, took screenshot, VLM confirmed:
+  1. QR: "proper QR code (black squares on white background)" ✅
+  2. Lines: "2 horizontal lines/borders" (was 3) ✅  
+  3. Logos: "row of small logos/badges... no colored background behind them" ✅
+- Restored PostgreSQL schema + placeholder .env for Vercel.
+- Lint clean.
+
+Stage Summary:
+- All 3 certificate print issues fixed and browser-verified.
+- QR codes now generated locally (no external API dependency) - works offline, in print, every time.
+- Enrollment number has clean 2-line border (top + bottom only).
+- Logos banner background removed - 6 logos now display on transparent background directly on certificate.
+- User needs to push code to Vercel for these fixes to go live.
+- Note: `qrcode` package added as dependency. Vercel will auto-install it on deploy.

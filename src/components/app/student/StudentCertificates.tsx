@@ -251,10 +251,10 @@ export default function StudentCertificates() {
                   CLOSE
                 </Button>
                 <Button
-                  onClick={() => {
+                  onClick={async () => {
                     if (!viewCert) return
                     if (viewMode === 'certificate') {
-                      printHTML(generateCertificateHTML({
+                      printHTML(await generateCertificateHTML({
                         studentName: viewCert.student?.studentName || user?.name || '',
                         fatherName: studentData?.fatherName || '',
                         courseName: viewCert.course?.courseName || '',
@@ -269,7 +269,7 @@ export default function StudentCertificates() {
                         image: studentData?.image,
                       }))
                     } else {
-                      printHTML(generateMarksheetHTML({
+                      printHTML(await generateMarksheetHTML({
                         studentName: viewCert.student?.studentName || user?.name || '',
                         fatherName: studentData?.fatherName || '',
                         courseName: viewCert.course?.courseName || '',

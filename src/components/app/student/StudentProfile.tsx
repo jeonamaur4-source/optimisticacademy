@@ -400,9 +400,9 @@ export default function StudentProfile() {
 
           <DialogFooter className="p-3 bg-gray-50 no-print">
             <Button
-              onClick={() => {
+              onClick={async () => {
                 if (!student) return
-                printHTML(generateIDCardHTML({
+                printHTML(await generateIDCardHTML({
                   studentName: student.studentName,
                   fatherName: student.fatherName,
                   accountNo: student.accountNo,
