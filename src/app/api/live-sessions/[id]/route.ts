@@ -45,7 +45,7 @@ export async function PUT(
       return Response.json({ error: 'Live session not found' }, { status: 404 })
     }
 
-    const { title, description, hostName, scheduledAt, status } = body
+    const { title, description, hostName, scheduledAt, status, meetingLink } = body
 
     // Validate status if provided
     if (status && !['SCHEDULED', 'LIVE', 'ENDED'].includes(status)) {
@@ -63,6 +63,7 @@ export async function PUT(
         ...(hostName !== undefined && { hostName }),
         ...(scheduledAt !== undefined && { scheduledAt }),
         ...(status !== undefined && { status }),
+        ...(meetingLink !== undefined && { meetingLink: meetingLink || null }),
       },
     })
 

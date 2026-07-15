@@ -141,27 +141,29 @@ model ImportantDate {
 }
 
 model Video {
-  id          String   @id @default(cuid())
-  title       String
-  description String?
-  url         String
-  thumbnail   String?
-  duration    String?
-  courseId    String?
-  course      Course?  @relation(fields: [courseId], references: [id], onDelete: SetNull)
-  category    String   @default("GENERAL")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  title               String
+  description         String?
+  url                 String
+  thumbnail           String?
+  duration            String?
+  courseId            String?
+  course              Course?  @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  additionalCourseIds String?  // JSON string array of extra course IDs (multi-course assignment)
+  category            String   @default("GENERAL")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 }
 
 model LiveSession {
-  id          String   @id @default(cuid())
-  title       String
-  description String?
-  hostName    String
-  scheduledAt String
-  status      String   @default("SCHEDULED") // SCHEDULED | LIVE | ENDED
-  roomId      String   @unique
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String   @id @default(cuid())
+  title        String
+  description  String?
+  hostName     String
+  scheduledAt  String
+  status       String   @default("SCHEDULED") // SCHEDULED | LIVE | ENDED
+  roomId       String   @unique
+  meetingLink  String?  // External meeting URL (Google Meet / Zoom / YouTube Live etc.)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }

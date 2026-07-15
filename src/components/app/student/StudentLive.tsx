@@ -1,10 +1,8 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import { useAppStore } from '@/lib/store'
 import { api } from '@/lib/api'
 import { PageHeader } from '@/components/app/AppShell'
-import LiveSessionViewer from '@/components/app/LiveSessionViewer'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -33,6 +31,7 @@ type LiveSession = {
   scheduledAt: string
   status: string
   roomId: string
+  meetingLink?: string | null
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -91,10 +90,8 @@ function Countdown({ scheduledAt }: { scheduledAt: string }) {
 }
 
 export default function StudentLive() {
-  const user = useAppStore((s) => s.user)
   const [sessions, setSessions] = useState<LiveSession[]>([])
   const [loading, setLoading] = useState(true)
-  const [viewerSession, setViewerSession] = useState<LiveSession | null>(null)
 
   const loadSessions = useCallback(() => {
     setLoading(true)
@@ -181,7 +178,16 @@ export default function StudentLive() {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {live.map((s) => (
-                  <SessionCard key={s.id} session={s} onJoin={() => setViewerSession(s)} />
+                  <SessionCard
+                    key={s.id}
+                    session={s}
+                    onJoin={
+                      s.meetingLink
+                        ? () =>
+                            window.open(s.meetingLink!, '_blank', 'noopener,noreferrer')
+                        : null
+                    }
+                  />
                 ))}
               </div>
             )}
@@ -201,14 +207,7 @@ export default function StudentLive() {
         </Tabs>
       )}
 
-      {viewerSession && (
-        <LiveSessionViewer
-          session={viewerSession}
-          username={user?.name || 'Student'}
-          role="student"
-          onClose={() => setViewerSession(null)}
-        />
-      )}
+      {/* Player removed: meeting links open in new tab */}
     </div>
   )
 }
@@ -273,6 +272,10 @@ function SessionCard({
             <Radio className="w-4 h-4" />
             JOIN SESSION
           </Button>
+        ) : session.status === 'LIVE' ? (
+          <div className="w-full text-center text-xs text-red-600 py-2 border border-red-200 rounded-md bg-red-50">
+            No meeting link set. Please contact your teacher.
+          </div>
         ) : session.status === 'ENDED' ? (
           <div className="w-full text-center text-xs text-gray-400 py-2 border border-gray-200 rounded-md">
             Session has ended

@@ -7,7 +7,6 @@ import type { SessionUser } from '@/lib/types'
 import Landing from '@/components/app/Landing'
 import Login from '@/components/app/Login'
 import AppShell from '@/components/app/AppShell'
-import LiveSessionViewer from '@/components/app/LiveSessionViewer'
 import AdminDashboard from '@/components/app/admin/AdminDashboard'
 import AdminStudents from '@/components/app/admin/AdminStudents'
 import AdminStudentDetail from '@/components/app/admin/AdminStudentDetail'
@@ -36,11 +35,12 @@ type LiveSession = {
   roomId: string
   status: string
   scheduledAt?: string
+  meetingLink?: string | null
 }
 
 function AutoJoinHandler({
   roomId,
-  user,
+  user: _user,
   onClose,
 }: {
   roomId: string
@@ -132,13 +132,50 @@ function AutoJoinHandler({
     )
   }
 
+  // Session is LIVE - open meeting link in new tab (Vercel-compatible)
+  if (session.meetingLink) {
+    // Open meeting link and close handler
+    if (typeof window !== 'undefined') {
+      window.open(session.meetingLink, '_blank', 'noopener,noreferrer')
+    }
+    // Auto-close after opening
+    setTimeout(onClose, 100)
+    return (
+      <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div className="bg-white rounded-lg p-8 max-w-sm w-full text-center">
+          <Loader2 className="w-10 h-10 animate-spin mx-auto mb-3 text-emerald-500" />
+          <p className="text-gray-700 font-medium">Opening live session...</p>
+          <p className="text-xs text-gray-400 mt-1">
+            The meeting link has been opened in a new tab.
+          </p>
+          <Button
+            onClick={onClose}
+            className="mt-4 bg-orange-500 hover:bg-orange-600 text-white"
+          >
+            Close
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  // LIVE but no meeting link set
   return (
-    <LiveSessionViewer
-      session={session}
-      username={user.name}
-      role={user.role === 'ADMIN' ? 'host' : 'student'}
-      onClose={onClose}
-    />
+    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+      <div className="bg-white rounded-lg p-8 max-w-sm w-full text-center">
+        <AlertCircle className="w-10 h-10 mx-auto mb-3 text-red-500" />
+        <p className="text-gray-700 font-medium mb-1">
+          No meeting link set
+        </p>
+        <p className="text-xs text-gray-500 mb-4">
+          This live session does not have a meeting link (Google Meet / Zoom / YouTube).
+          Please contact your teacher.
+        </p>
+        <Button onClick={onClose} className="bg-orange-500 hover:bg-orange-600 text-white">
+          Close
+        </Button>
+      </div>
+    </div>
   )
 }
 

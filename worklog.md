@@ -772,3 +772,31 @@ Stage Summary:
 - Stamp properly aligned under "Center Stamp" label (centered, flex column) ✓
 - Signature area: empty space + line + "Authorised Signatory" label ✓
 - Same fixes applied to both certificate and marksheet ✓
+
+---
+Task ID: vercel-fix-1
+Agent: main
+Task: Fix two Vercel deployment issues - (1) Go Live not working because socket.io mini-service can't run on serverless, (2) Video multi-course checkboxes missing.
+
+Work Log:
+- Investigated: Go Live used LiveSessionViewer (socket.io WebRTC) connecting to mini-service on port 3003. Vercel is serverless so socket.io can't run → Go Live failed.
+- Investigated: AdminVideos only had single Course Select dropdown, no multi-course checkboxes (additionalCourseIds feature was requested but not implemented).
+- Updated prisma/schema.prisma: added `meetingLink String?` to LiveSession model, added `additionalCourseIds String?` (JSON array) to Video model.
+- Ran `bun run db:push` to sync schema.
+- Updated API routes:
+  - /api/live-sessions POST + PUT: accept and persist `meetingLink` field.
+  - /api/videos POST + PUT: accept and persist `additionalCourseIds` array (validated against real course IDs, deduped, primary courseId excluded).
+  - /api/videos GET: when filtering by courseId, use OR to also match videos whose additionalCourseIds JSON contains that courseId.
+- Updated AdminLiveSessions.tsx: added meeting link input field to schedule/edit dialog; "Join Session" button now opens meetingLink in new tab via window.open() instead of rendering LiveSessionViewer; removed LiveSessionViewer import + viewerSession state.
+- Updated StudentLive.tsx: "JOIN SESSION" button opens meetingLink in new tab; shows "No meeting link set" message if missing; removed LiveSessionViewer import + viewerSession state.
+- Updated page.tsx AutoJoinHandler: when ?join=ROOM_ID is visited and session is LIVE with a meetingLink, opens it in new tab instead of rendering LiveSessionViewer; removed LiveSessionViewer import.
+- Updated AdminVideos.tsx: replaced single Course Select with "Primary Course" Select + new "Also assign to these courses" checkbox section (uses shadcn Checkbox component). Primary course auto-excluded from checkboxes. Video card now shows "+N more courses" indicator for multi-assigned videos.
+- Ran `bun run lint` - clean, no errors.
+- Verified with Agent Browser: admin login → Live Sessions → edited session with meeting link → GO LIVE → Join Session opened Google Meet in new tab (confirmed via console logs). Videos → ADD VIDEO → multi-course checkboxes visible and toggleable → submitted → video card shows "+2 more courses".
+
+Stage Summary:
+- Both Vercel issues resolved.
+- Go Live now Vercel-compatible: uses external meeting links (Google Meet/Zoom/YouTube) instead of socket.io WebRTC. No mini-service needed.
+- Video multi-course assignment fully implemented with checkboxes UI + API support + student-side query (OR filter on courseId/additionalCourseIds).
+- LiveSessionViewer.tsx file still exists but is no longer imported anywhere (kept for reference; can be deleted later).
+- Lint clean, dev server running, all interactions browser-verified.

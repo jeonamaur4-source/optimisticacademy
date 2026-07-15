@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json()
-    const { title, description, hostName, scheduledAt } = body
+    const { title, description, hostName, scheduledAt, meetingLink } = body
 
     if (!title || !hostName || !scheduledAt) {
       return Response.json(
@@ -54,6 +54,7 @@ export async function POST(req: NextRequest) {
         scheduledAt,
         status: 'SCHEDULED',
         roomId,
+        meetingLink: meetingLink || null,
       },
     })
 

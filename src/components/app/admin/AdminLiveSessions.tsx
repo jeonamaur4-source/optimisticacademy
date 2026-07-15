@@ -1,10 +1,8 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import { useAppStore } from '@/lib/store'
 import { api, ApiError } from '@/lib/api'
 import { PageHeader } from '@/components/app/AppShell'
-import LiveSessionViewer from '@/components/app/LiveSessionViewer'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -90,6 +88,7 @@ type LiveSession = {
   scheduledAt: string
   status: string
   roomId: string
+  meetingLink?: string | null
 }
 
 type FormState = {
@@ -97,6 +96,7 @@ type FormState = {
   description: string
   hostName: string
   scheduledAt: string
+  meetingLink: string
 }
 
 const EMPTY_FORM: FormState = {
@@ -104,10 +104,10 @@ const EMPTY_FORM: FormState = {
   description: '',
   hostName: '',
   scheduledAt: '',
+  meetingLink: '',
 }
 
 export default function AdminLiveSessions() {
-  const user = useAppStore((s) => s.user)
   const [sessions, setSessions] = useState<LiveSession[]>([])
   const [loading, setLoading] = useState(true)
   const [activeStatus, setActiveStatus] = useState('ALL')
@@ -117,7 +117,6 @@ export default function AdminLiveSessions() {
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [submitting, setSubmitting] = useState(false)
 
-  const [viewerSession, setViewerSession] = useState<LiveSession | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
@@ -181,6 +180,7 @@ export default function AdminLiveSessions() {
       description: s.description || '',
       hostName: s.hostName,
       scheduledAt: local,
+      meetingLink: s.meetingLink || '',
     })
     setDialogOpen(true)
   }
@@ -197,6 +197,7 @@ export default function AdminLiveSessions() {
         description: form.description.trim() || undefined,
         hostName: form.hostName.trim(),
         scheduledAt: new Date(form.scheduledAt).toISOString(),
+        meetingLink: form.meetingLink.trim() || undefined,
       }
       if (editingId) {
         await api.updateLiveSession(editingId, payload)
@@ -347,7 +348,13 @@ export default function AdminLiveSessions() {
                       <>
                         <Button
                           size="sm"
-                          onClick={() => setViewerSession(s)}
+                          onClick={() => {
+                            if (s.meetingLink) {
+                              window.open(s.meetingLink, '_blank', 'noopener,noreferrer')
+                            } else {
+                              toast.error('No meeting link set. Edit the session to add a Google Meet / Zoom / YouTube link.')
+                            }
+                          }}
                           className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white"
                         >
                           <Video className="w-3.5 h-3.5" />
@@ -469,6 +476,19 @@ export default function AdminLiveSessions() {
                 onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })}
               />
             </div>
+            <div>
+              <Label htmlFor="ls-link">Meeting Link (Google Meet / Zoom / YouTube)</Label>
+              <Input
+                id="ls-link"
+                value={form.meetingLink}
+                onChange={(e) => setForm({ ...form, meetingLink: e.target.value })}
+                placeholder="https://meet.google.com/xxx-xxxx-xxx"
+              />
+              <p className="text-xs text-gray-400 mt-1">
+                Paste your Google Meet / Zoom / YouTube Live link here. Students will click
+                &quot;Join Session&quot; to open it in a new tab when you go LIVE.
+              </p>
+            </div>
           </div>
           <DialogFooter>
             <Button
@@ -490,16 +510,6 @@ export default function AdminLiveSessions() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Live Session Viewer */}
-      {viewerSession && (
-        <LiveSessionViewer
-          session={viewerSession}
-          username={user?.name || 'Admin'}
-          role="host"
-          onClose={() => setViewerSession(null)}
-        />
-      )}
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)}>

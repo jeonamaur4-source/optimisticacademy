@@ -34,8 +34,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Plus, Pencil, Trash2, PlayCircle, Video as VideoIcon, Loader2, X } from 'lucide-react'
+import { Plus, Pencil, Trash2, PlayCircle, Video as VideoIcon, Loader2, X, BookOpen, Check } from 'lucide-react'
 import { toast } from 'sonner'
+import { Checkbox } from '@/components/ui/checkbox'
 
 const CATEGORIES = [
   { value: 'ALL', label: 'All' },
@@ -62,6 +63,7 @@ type VideoItem = {
   thumbnail?: string | null
   duration?: string | null
   courseId?: string | null
+  additionalCourseIds?: string | null // JSON string array
   category: string
   course?: { id: string; courseName: string } | null
 }
@@ -75,6 +77,7 @@ type FormState = {
   thumbnail: string
   duration: string
   courseId: string
+  additionalCourseIds: string[]
   category: string
 }
 
@@ -85,6 +88,7 @@ const EMPTY_FORM: FormState = {
   thumbnail: '',
   duration: '',
   courseId: '',
+  additionalCourseIds: [],
   category: 'GENERAL',
 }
 
@@ -128,6 +132,15 @@ export default function AdminVideos() {
 
   const openEdit = (v: VideoItem) => {
     setEditingId(v.id)
+    let extraIds: string[] = []
+    try {
+      if (v.additionalCourseIds) {
+        const parsed = JSON.parse(v.additionalCourseIds)
+        if (Array.isArray(parsed)) extraIds = parsed.filter((x) => typeof x === 'string')
+      }
+    } catch {
+      extraIds = []
+    }
     setForm({
       title: v.title,
       description: v.description || '',
@@ -135,6 +148,7 @@ export default function AdminVideos() {
       thumbnail: v.thumbnail || '',
       duration: v.duration || '',
       courseId: v.courseId || '',
+      additionalCourseIds: extraIds,
       category: v.category || 'GENERAL',
     })
     setDialogOpen(true)
@@ -154,6 +168,7 @@ export default function AdminVideos() {
         thumbnail: form.thumbnail.trim() || undefined,
         duration: form.duration.trim() || undefined,
         courseId: form.courseId || undefined,
+        additionalCourseIds: form.additionalCourseIds,
         category: form.category,
       }
       if (editingId) {
@@ -287,12 +302,34 @@ export default function AdminVideos() {
                 {v.description && (
                   <p className="text-xs text-gray-500 line-clamp-2 mb-2">{v.description}</p>
                 )}
-                {v.course?.courseName && (
-                  <p className="text-xs text-gray-400 mb-3 flex items-center gap-1">
-                    <VideoIcon className="w-3 h-3" />
-                    {v.course.courseName}
-                  </p>
-                )}
+                <div className="mb-3">
+                  {v.course?.courseName && (
+                    <p className="text-xs text-gray-400 flex items-center gap-1">
+                      <VideoIcon className="w-3 h-3" />
+                      {v.course.courseName}
+                    </p>
+                  )}
+                  {(() => {
+                    let extraCount = 0
+                    try {
+                      if (v.additionalCourseIds) {
+                        const parsed = JSON.parse(v.additionalCourseIds)
+                        if (Array.isArray(parsed)) extraCount = parsed.length
+                      }
+                    } catch {
+                      extraCount = 0
+                    }
+                    if (extraCount > 0) {
+                      return (
+                        <p className="text-xs text-emerald-600 flex items-center gap-1 mt-0.5">
+                          <BookOpen className="w-3 h-3" />
+                          +{extraCount} more course{extraCount > 1 ? 's' : ''}
+                        </p>
+                      )
+                    }
+                    return null
+                  })()}
+                </div>
                 <div className="flex gap-2 pt-2 border-t border-gray-100">
                   <Button
                     size="sm"
@@ -381,7 +418,7 @@ export default function AdminVideos() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>Course</Label>
+                <Label>Primary Course</Label>
                 <Select
                   value={form.courseId || 'none'}
                   onValueChange={(v) =>
@@ -420,6 +457,68 @@ export default function AdminVideos() {
                 </Select>
               </div>
             </div>
+
+            {/* Multi-course assignment checkboxes */}
+            {courses.length > 0 && (
+              <div>
+                <Label className="flex items-center gap-1.5 mb-2">
+                  <BookOpen className="w-3.5 h-3.5 text-orange-500" />
+                  Also assign to these courses
+                </Label>
+                <p className="text-xs text-gray-400 mb-2">
+                  Select multiple courses to show this video in. The primary course above is
+                  excluded automatically.
+                </p>
+                <div className="border border-gray-200 rounded-md p-3 max-h-44 overflow-y-auto bg-gray-50/50 space-y-2">
+                  {courses
+                    .filter((c) => c.id !== form.courseId)
+                    .map((c) => {
+                      const checked = form.additionalCourseIds.includes(c.id)
+                      return (
+                        <label
+                          key={c.id}
+                          className="flex items-center gap-2.5 cursor-pointer hover:bg-white rounded px-1.5 py-1 transition-colors"
+                        >
+                          <Checkbox
+                            checked={checked}
+                            onCheckedChange={(val) => {
+                              if (val) {
+                                setForm({
+                                  ...form,
+                                  additionalCourseIds: [...form.additionalCourseIds, c.id],
+                                })
+                              } else {
+                                setForm({
+                                  ...form,
+                                  additionalCourseIds: form.additionalCourseIds.filter(
+                                    (id) => id !== c.id,
+                                  ),
+                                })
+                              }
+                            }}
+                          />
+                          <span className="text-sm text-gray-700 select-none">
+                            {c.courseName}
+                          </span>
+                          {checked && (
+                            <Check className="w-3 h-3 text-emerald-500 ml-auto" />
+                          )}
+                        </label>
+                      )
+                    })}
+                  {courses.length === 1 && (
+                    <p className="text-xs text-gray-400 italic">
+                      Only one course available. Add more courses to enable multi-assignment.
+                    </p>
+                  )}
+                </div>
+                {form.additionalCourseIds.length > 0 && (
+                  <p className="text-xs text-emerald-600 mt-1.5">
+                    {form.additionalCourseIds.length} additional course(s) selected
+                  </p>
+                )}
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button

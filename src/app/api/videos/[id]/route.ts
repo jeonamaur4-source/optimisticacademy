@@ -48,12 +48,30 @@ export async function PUT(
       return Response.json({ error: 'Video not found' }, { status: 404 })
     }
 
-    const { title, description, url, thumbnail, duration, courseId, category } = body
+    const { title, description, url, thumbnail, duration, courseId, category, additionalCourseIds } = body
 
     if (courseId && courseId !== existing.courseId) {
       const course = await db.course.findUnique({ where: { id: courseId } })
       if (!course) {
         return Response.json({ error: 'Course not found' }, { status: 404 })
+      }
+    }
+
+    // Process additional course IDs if provided
+    let additionalIdsValue: string | null | undefined = undefined
+    if (Array.isArray(additionalCourseIds)) {
+      const cleanIds = Array.from(
+        new Set(additionalCourseIds.filter((id: string) => id && id !== courseId)),
+      )
+      if (cleanIds.length > 0) {
+        const validCourses = await db.course.findMany({
+          where: { id: { in: cleanIds } },
+          select: { id: true },
+        })
+        const validIds = validCourses.map((c) => c.id)
+        additionalIdsValue = validIds.length > 0 ? JSON.stringify(validIds) : null
+      } else {
+        additionalIdsValue = null
       }
     }
 
@@ -66,6 +84,7 @@ export async function PUT(
         ...(thumbnail !== undefined && { thumbnail }),
         ...(duration !== undefined && { duration }),
         ...(courseId !== undefined && { courseId: courseId || null }),
+        ...(additionalIdsValue !== undefined && { additionalCourseIds: additionalIdsValue }),
         ...(category !== undefined && { category }),
       },
       include: { course: true },

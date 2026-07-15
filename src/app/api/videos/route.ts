@@ -12,8 +12,14 @@ export async function GET(req: NextRequest) {
     const courseId = searchParams.get('courseId')
     const category = searchParams.get('category')
 
-    const where: { courseId?: string; category?: string } = {}
-    if (courseId) where.courseId = courseId
+    const where: { OR?: any[]; category?: string } = {}
+    if (courseId) {
+      // Include videos where courseId matches OR additionalCourseIds contains courseId
+      where.OR = [
+        { courseId },
+        { additionalCourseIds: { contains: `"${courseId}"` } },
+      ]
+    }
     if (category) where.category = category
 
     const videos = await db.video.findMany({
@@ -39,7 +45,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json()
-    const { title, description, url, thumbnail, duration, courseId, category } = body
+    const { title, description, url, thumbnail, duration, courseId, category, additionalCourseIds } = body
 
     if (!title || !url) {
       return Response.json({ error: 'title and url are required' }, { status: 400 })
@@ -52,6 +58,25 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Validate additional course IDs if provided
+    let additionalIdsJson: string | null = null
+    if (Array.isArray(additionalCourseIds) && additionalCourseIds.length > 0) {
+      // Filter out the primary courseId and dedupe
+      const cleanIds = Array.from(
+        new Set(additionalCourseIds.filter((id: string) => id && id !== courseId)),
+      )
+      if (cleanIds.length > 0) {
+        const validCourses = await db.course.findMany({
+          where: { id: { in: cleanIds } },
+          select: { id: true },
+        })
+        const validIds = validCourses.map((c) => c.id)
+        if (validIds.length > 0) {
+          additionalIdsJson = JSON.stringify(validIds)
+        }
+      }
+    }
+
     const video = await db.video.create({
       data: {
         title,
@@ -60,6 +85,7 @@ export async function POST(req: NextRequest) {
         thumbnail: thumbnail || null,
         duration: duration || null,
         courseId: courseId || null,
+        additionalCourseIds: additionalIdsJson,
         category: category || 'GENERAL',
       },
       include: { course: true },
