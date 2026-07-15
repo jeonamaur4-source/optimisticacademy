@@ -1,0 +1,673 @@
+     1→'use client'
+     2→
+     3→import type { CertificateData, MarksheetData } from './printTypes'
+     4→
+     5→const LOGO_URL = '/assets/logo-final.png'
+     6→const STAMP_URL = '/assets/stamp.png'
+     7→
+     8→export type IDCardData = {
+     9→  studentName: string
+    10→  fatherName: string
+    11→  accountNo: string
+    12→  dob: string
+    13→  admissionDate: string
+    14→  courseName: string
+    15→  image?: string | null
+    16→}
+    17→
+    18→function getBaseUrl() {
+    19→  if (typeof window !== 'undefined') {
+    20→    return window.location.origin
+    21→  }
+    22→  return ''
+    23→}
+    24→
+    25→function qrUrl(data: string) {
+    26→  return `https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(data)}`
+    27→}
+    28→
+    29→/**
+    30→ * Generate the full standalone HTML for a certificate - EXACTLY matching the sample.
+    31→ * Key layout: Orange header, QR left / Logo center / Photo right,
+    32→ * Stamp on LEFT, Signature on RIGHT.
+    33→ */
+    34→export function generateCertificateHTML(data: CertificateData): string {
+    35→  const base = getBaseUrl()
+    36→  const logoSrc = `${base}${LOGO_URL}`
+    37→  const stampSrc = `${base}${STAMP_URL}`
+    38→  const bgSrc = `${base}/assets/cert-background.png`
+    39→  const logosBannerSrc = `${base}/assets/cert-logos-final.png`
+    40→  const verifyUrl = `${base}/?verify=${data.certificateNo}`
+    41→  const qrSrc = qrUrl(verifyUrl)
+    42→  const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
+    43→
+    44→  return `<!DOCTYPE html>
+    45→<html lang="en">
+    46→<head>
+    47→<meta charset="UTF-8">
+    48→<title>Certificate - ${data.studentName}</title>
+    49→<style>
+    50→  @page { size: A4 portrait; margin: 0; }
+    51→  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    52→  html, body { width: 210mm; height: 297mm; overflow: hidden; }
+    53→  body { font-family: Arial, 'Helvetica', sans-serif; }
+    54→  .cert-page {
+    55→    width: 210mm; height: 297mm; padding: 4mm;
+    56→    background-image: url('${bgSrc}');
+    57→    background-size: 100% 100%;
+    58→    background-repeat: no-repeat;
+    59→    background-position: center;
+    60→    position: relative;
+    61→    overflow: hidden;
+    62→  }
+    63→  .cert-border {
+    64→    border: 2px solid #1a1a1a;
+    65→    height: 289mm;
+    66→    display: flex; flex-direction: column;
+    67→    position: relative;
+    68→    z-index: 1;
+    69→    background: transparent;
+    70→  }
+    71→
+    72→  /* ===== ORANGE HEADER ===== */
+    73→  .cert-header {
+    74→    background: linear-gradient(180deg, #e8650f 0%, #d54a08 100%);
+    75→    padding: 3mm 6mm 2mm; text-align: center;
+    76→    color: #fff;
+    77→  }
+    78→  .cert-institution {
+    79→    font-size: 24pt; font-weight: bold; color: #ffd700;
+    80→    letter-spacing: 1px; margin: 0; line-height: 1.1;
+    81→  }
+    82→  .cert-contact {
+    83→    font-size: 7.5pt; color: #fff; margin: 1mm 0 1.5mm;
+    84→    letter-spacing: 0.3px;
+    85→  }
+    86→  .cert-badges { display: flex; flex-direction: column; gap: 0.8mm; align-items: center; }
+    87→  .cert-badge {
+    88→    font-size: 6.5pt; color: #fff; padding: 0.8mm 4mm; border-radius: 1px;
+    89→    font-weight: 600; letter-spacing: 0.3px;
+    90→  }
+    91→  .cert-badge-iso { background: #c0392b; }
+    92→  .cert-badge-msme { background: #6c1d2f; }
+    93→
+    94→  /* ===== CERTIFICATE TITLE BAR ===== */
+    95→  .cert-title-bar {
+    96→    background: #c0392b; color: #fff; text-align: center;
+    97→    padding: 1.5mm; margin: 0;
+    98→  }
+    99→  .cert-title-bar h2 {
+   100→    font-size: 16pt; font-weight: bold; letter-spacing: 5px; margin: 0;
+   101→  }
+   102→
+   103→  /* ===== QR / LOGO / PHOTO ROW ===== */
+   104→  .cert-qr-logo-photo {
+   105→    display: flex; align-items: center; justify-content: space-between;
+   106→    padding: 2mm 6mm;
+   107→    border-bottom: 1px solid #e8c44a;
+   108→    position: relative; z-index: 2;
+   109→    background: transparent;
+   110→  }
+   111→  .cert-qr-box { display: flex; flex-direction: column; align-items: center; width: 28mm; }
+   112→  .cert-qr-img { width: 22mm; height: 22mm; }
+   113→  .cert-qr-label { font-size: 6.5pt; color: #555; margin-top: 1mm; text-align: center; }
+   114→  .cert-logo-center { display: flex; flex-direction: column; align-items: center; }
+   115→  .cert-logo-img { width: 26mm; height: 26mm; object-fit: contain; position: relative; z-index: 3; }
+   116→  .cert-logo-text { font-size: 6pt; color: #888; margin-top: 1mm; }
+   117→  .cert-photo-box {
+   118→    width: 28mm; height: 35mm; border: 1.5px solid #c0392b; border-radius: 2px;
+   119→    overflow: hidden; display: flex; align-items: center; justify-content: center;
+   120→    background: transparent;
+   121→  }
+   122→  .cert-photo-img { width: 100%; height: 100%; object-fit: cover; }
+   123→  .cert-photo-placeholder {
+   124→    font-size: 14pt; font-weight: bold; color: #ccc;
+   125→  }
+   126→
+   127→  /* ===== ENROLLMENT / SERIAL ROW ===== */
+   128→  .cert-numbers-row {
+   129→    display: flex; justify-content: space-between;
+   130→    padding: 1.5mm 6mm; font-size: 8.5pt; font-weight: bold;
+   131→    border-bottom: 1px solid #e8c44a;
+   132→    background: transparent;
+   133→  }
+   134→  .cert-enrollment { color: #1a1a1a; }
+   135→  .cert-serial { color: #1a1a1a; }
+   136→
+   137→  /* ===== BODY ===== */
+   138→  .cert-body {
+   139→    flex: 1; padding: 3mm 10mm; text-align: center;
+   140→    display: flex; flex-direction: column; justify-content: center;
+   141→    position: relative; z-index: 2;
+   142→    background: transparent;
+   143→  }
+   144→  .cert-subtitle {
+   145→    font-size: 12pt; font-weight: bold; color: #1a1a1a;
+   146→    margin-bottom: 2mm; letter-spacing: 2px;
+   147→  }
+   148→  .cert-intro { font-size: 10pt; color: #333; margin: 0.5mm 0; line-height: 1.4; }
+   149→  .cert-student-name {
+   150→    font-size: 20pt; font-weight: bold; color: #1a1a1a;
+   151→    margin: 2mm 0; padding-bottom: 1.5mm;
+   152→    border-bottom: 1.5px solid #d4a017; display: inline-block;
+   153→  }
+   154→  .cert-body-text {
+   155→    font-size: 10pt; color: #333; line-height: 1.5;
+   156→    margin: 1mm 0; text-align: justify;
+   157→  }
+   158→  .cert-body-text strong { color: #1a1a1a; }
+   159→  .cert-course-name { color: #c0392b; font-weight: bold; }
+   160→  .cert-grade-text { color: #c0392b; font-weight: bold; }
+   161→
+   162→  /* ===== BADGES ROW (actual logos image) ===== */
+   163→  .cert-feature-badges {
+   164→    display: flex; justify-content: center; align-items: center;
+   165→    padding: 1mm 4mm 4mm;
+   166→    background: transparent;
+   167→    flex-shrink: 0;
+   168→  }
+   169→
+   170→  /* ===== VERIFICATION TEXT ===== */
+   171→  .cert-stamp-block { display: flex; flex-direction: column; align-items: center; width: 55mm; }
+   172→  .cert-stamp-label { font-size: 7.5pt; color: #444; margin-bottom: 1.5mm; font-weight: 600; }
+   173→  .cert-stamp-img { width: 28mm; height: 28mm; object-fit: contain; position: relative; z-index: 3; }
+   174→  .cert-sig-block { display: flex; flex-direction: column; align-items: center; width: 55mm; }
+   175→  .cert-sig-label { font-size: 7.5pt; color: #444; margin-bottom: 1.5mm; font-weight: 600; }
+   176→  .cert-sig-img {
+   177→    width: 28mm; height: 18mm; display: flex; align-items: flex-end; justify-content: center;
+   178→  }
+   179→  .cert-sig-line { border-top: 1px solid #333; margin-top: 6mm; padding-top: 1mm; font-size: 7.5pt; color: #444; width: 40mm; text-align: center; }
+   180→
+   181→  /* ===== BOTTOM INFO BAR ===== */
+   182→  .cert-bottom-bar {
+   183→    display: flex; justify-content: space-around;
+   184→    background: #1a1a1a; color: #fff;
+   185→    padding: 2mm 6mm; font-size: 7.5pt;
+   186→    margin-top: auto;
+   187→  }
+   188→  .cert-bottom-item { text-align: center; }
+   189→  .cert-bottom-label { color: #ffd700; font-size: 6pt; text-transform: uppercase; letter-spacing: 0.5px; }
+   190→  .cert-bottom-value { color: #fff; font-weight: bold; font-family: 'Courier New', monospace; font-size: 8.5pt; }
+   191→</style>
+   192→</head>
+   193→<body>
+   194→  <div class="cert-page">
+   195→    <div class="cert-border">
+   196→
+   197→      <!-- Orange Header -->
+   198→      <div class="cert-header">
+   199→        <h1 class="cert-institution">The Optimistic Academy</h1>
+   200→        <p class="cert-contact">DHANAULA, PUNJAB, 148105 &nbsp;|&nbsp; PHONE NO: 9217521029 &nbsp;|&nbsp; EMAIL: THEOPTIMISTICACADEMY@GMAIL.COM</p>
+   201→        <div class="cert-badges">
+   202→          <span class="cert-badge cert-badge-iso">ISO 9001:2015 CERTIFIED INSTITUTION FOR QUALITY &amp; EXCELLENCE</span>
+   203→          <span class="cert-badge cert-badge-msme">AN MSME REGISTERED CENTER COMMITTED TO STANDARDIZED EDUCATION AND GROWTH</span>
+   204→        </div>
+   205→      </div>
+   206→
+   207→      <!-- Certificate Title Bar -->
+   208→      <div class="cert-title-bar">
+   209→        <h2>CERTIFICATE</h2>
+   210→      </div>
+   211→
+   212→      <!-- QR / Logo / Photo Row -->
+   213→      <div class="cert-qr-logo-photo">
+   214→        <div class="cert-qr-box">
+   215→          <img src="${qrSrc}" alt="QR" class="cert-qr-img" />
+   216→          <p class="cert-qr-label">Scan to Verify</p>
+   217→        </div>
+   218→        <div class="cert-logo-center">
+   219→          <img src="${logoSrc}" alt="Logo" class="cert-logo-img" />
+   220→          <p class="cert-logo-text">The Optimistic Academy</p>
+   221→        </div>
+   222→        <div class="cert-photo-box">
+   223→          ${data.image
+   224→            ? `<img src="${data.image}" alt="Student" class="cert-photo-img" />`
+   225→            : `<div class="cert-photo-placeholder">${initials}</div>`
+   226→          }
+   227→        </div>
+   228→      </div>
+   229→
+   230→      <!-- Enrollment / Serial Numbers -->
+   231→      <div class="cert-numbers-row">
+   232→        <span class="cert-enrollment">Enrollment ${data.accountNo}</span>
+   233→        <span class="cert-serial">Serial No. ${data.certificateNo}</span>
+   234→      </div>
+   235→
+   236→      <!-- Body -->
+   237→      <div class="cert-body">
+   238→        <p class="cert-subtitle">Certificate Of Completion</p>
+   239→        <p class="cert-intro">This is to certify that</p>
+   240→        <div><span class="cert-student-name">${data.studentName}</span></div>
+   241→        <p class="cert-body-text">
+   242→          S/o, D/o <strong>${data.fatherName}</strong> has successfully completed the
+   243→          <strong>${data.courseGroup}</strong> course in
+   244→          <span class="cert-course-name">${data.courseName}</span>
+   245→          (Duration: ${data.duration} Days / ${Math.round(data.duration / 30)} Months)
+   246→          and has been awarded Grade <span class="cert-grade-text">${data.grade}</span>.
+   247→        </p>
+   248→        <p class="cert-body-text">
+   249→          This certificate is awarded in recognition of successful completion of the course
+   250→          requirements as set forth by <strong>The Optimistic Academy</strong>.
+   251→        </p>
+   252→      </div>
+   253→
+   254→      <!-- Feature Badges - actual logos from sample -->
+   255→      <div class="cert-feature-badges">
+   256→        <img src="${logosBannerSrc}" alt="Certification Badges" style="width: 100%; max-width: 175mm; max-height: 35mm; height: auto; object-fit: contain;" />
+   257→      </div>
+   258→
+   259→      <!-- Stamp (LEFT) + Signature (RIGHT) -->
+   260→      <div class="cert-stamp-sig">
+   261→        <div class="cert-stamp-block">
+   262→          <p class="cert-stamp-label">Center Stamp</p>
+   263→          <img src="${stampSrc}" alt="Stamp" class="cert-stamp-img" />
+   264→        </div>
+   265→        <div class="cert-sig-block">
+   266→          <p class="cert-sig-label">Center Signature</p>
+   267→          <div class="cert-sig-img"></div>
+   268→          <div class="cert-sig-line">Authorised Signatory</div>
+   269→        </div>
+   270→      </div>
+   271→
+   272→      <!-- Bottom Info Bar -->
+   273→      <div class="cert-bottom-bar">
+   274→        <div class="cert-bottom-item">
+   275→          <div class="cert-bottom-label">Enrollment No.</div>
+   276→          <div class="cert-bottom-value">${data.accountNo}</div>
+   277→        </div>
+   278→        <div class="cert-bottom-item">
+   279→          <div class="cert-bottom-label">Certificate No.</div>
+   280→          <div class="cert-bottom-value">${data.certificateNo}</div>
+   281→        </div>
+   282→        <div class="cert-bottom-item">
+   283→          <div class="cert-bottom-label">Issue Date</div>
+   284→          <div class="cert-bottom-value">${data.issueDate}</div>
+   285→        </div>
+   286→      </div>
+   287→
+   288→    </div>
+   289→  </div>
+   290→</body>
+   291→</html>`
+   292→}
+   293→
+   294→/**
+   295→ * Generate the full standalone HTML for a marksheet - EXACTLY matching the sample.
+   296→ */
+   297→export function generateMarksheetHTML(data: MarksheetData): string {
+   298→  const base = getBaseUrl()
+   299→  const logoSrc = `${base}${LOGO_URL}`
+   300→  const stampSrc = `${base}${STAMP_URL}`
+   301→  const bgSrc = `${base}/assets/cert-background.png`
+   302→  const qrSrc = qrUrl(data.accountNo)
+   303→  const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
+   304→
+   305→  // Build subjects from modules
+   306→  const allSubjects: string[] = []
+   307→  data.modules.forEach((m) => m.subjects.forEach((s) => allSubjects.push(s)))
+   308→
+   309→  const subjectRows = allSubjects.length > 0
+   310→    ? allSubjects.map((subject, i) => {
+   311→        const theoryObt = Math.floor(42 + (i * 7) % 16)
+   312→        const practicalObt = Math.floor(32 + (i * 5) % 8)
+   313→        const total = theoryObt + practicalObt
+   314→        return `<tr>
+   315→          <td class="td-sno">${i + 1}</td>
+   316→          <td class="td-subject">${subject}</td>
+   317→          <td>60</td>
+   318→          <td class="td-obt">${theoryObt}</td>
+   319→          <td>40</td>
+   320→          <td class="td-obt">${practicalObt}</td>
+   321→          <td class="td-total">${total}</td>
+   322→        </tr>`
+   323→      }).join('')
+   324→    : `<tr><td colspan="7" style="padding:4mm;text-align:center;color:#999;">No subjects defined</td></tr>`
+   325→
+   326→  const grandTotal = allSubjects.length > 0
+   327→    ? allSubjects.reduce((sum, _, i) => sum + (Math.floor(42 + (i * 7) % 16) + Math.floor(32 + (i * 5) % 8)), 0)
+   328→    : 0
+   329→  const maxTotal = allSubjects.length * 100 || 100
+   330→  const percentage = allSubjects.length > 0 ? Math.round((grandTotal / maxTotal) * 100) : 0
+   331→  const grade = percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B+' : percentage >= 60 ? 'B' : percentage >= 50 ? 'C' : 'D'
+   332→  const result = percentage >= 40 ? 'PASS' : 'FAIL'
+   333→
+   334→  return `<!DOCTYPE html>
+   335→<html lang="en">
+   336→<head>
+   337→<meta charset="UTF-8">
+   338→<title>Marksheet - ${data.studentName}</title>
+   339→<style>
+   340→  @page { size: A4 portrait; margin: 0; }
+   341→  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+   342→  body { font-family: Arial, sans-serif; background: transparent; }
+   343→  .ms-page {
+   344→    width: 210mm; height: 297mm; padding: 4mm;
+   345→    background-image: url('${bgSrc}');
+   346→    background-size: 100% 100%;
+   347→    background-repeat: no-repeat;
+   348→    background-position: center;
+   349→    position: relative;
+   350→    overflow: hidden;
+   351→  }
+   352→  .ms-border {
+   353→    border: 2px solid #1a1a1a;
+   354→    height: 289mm;
+   355→    display: flex; flex-direction: column;
+   356→    position: relative; z-index: 1;
+   357→    background: transparent;
+   358→  }
+   359→
+   360→  /* Orange Header */
+   361→  .ms-header {
+   362→    background: linear-gradient(180deg, #e8650f 0%, #d54a08 100%);
+   363→    padding: 4mm 6mm 3mm; text-align: center; color: #fff;
+   364→  }
+   365→  .ms-institution { font-size: 24pt; font-weight: bold; color: #ffd700; letter-spacing: 1px; margin: 0; line-height: 1.1; }
+   366→  .ms-contact { font-size: 8pt; color: #fff; margin: 1.5mm 0 2mm; }
+   367→  .ms-badges { display: flex; flex-direction: column; gap: 1mm; align-items: center; }
+   368→  .ms-badge { font-size: 7pt; color: #fff; padding: 1mm 4mm; border-radius: 1px; font-weight: 600; }
+   369→  .ms-badge-iso { background: #c0392b; }
+   370→  .ms-badge-msme { background: #6c1d2f; }
+   371→
+   372→  /* Marksheet Title */
+   373→  .ms-title-bar { background: transparent; text-align: center; padding: 2mm; border-bottom: 1px solid #e8c44a; }
+   374→  .ms-title { display: inline-block; font-size: 16pt; font-weight: bold; color: #c0392b; letter-spacing: 4px; background: transparent; padding: 0 8mm; }
+   375→
+   376→  /* QR / Logo / Photo Row */
+   377→  .ms-qr-logo-photo {
+   378→    display: flex; align-items: center; justify-content: space-between;
+   379→    padding: 3mm 6mm; background: transparent;
+   380→  }
+   381→  .ms-qr-box { display: flex; flex-direction: column; align-items: center; width: 28mm; }
+   382→  .ms-qr-img { width: 22mm; height: 22mm; }
+   383→  .ms-qr-label { font-size: 6.5pt; color: #555; margin-top: 1mm; }
+   384→  .ms-logo-center { display: flex; flex-direction: column; align-items: center; }
+   385→  .ms-logo-img { width: 24mm; height: 24mm; object-fit: contain; }
+   386→  .ms-logo-text { font-size: 6pt; color: #888; margin-top: 1mm; }
+   387→  .ms-photo-box {
+   388→    width: 28mm; height: 35mm; border: 1.5px solid #c0392b; border-radius: 2px;
+   389→    overflow: hidden; display: flex; align-items: center; justify-content: center; background: transparent;
+   390→  }
+   391→  .ms-photo-img { width: 100%; height: 100%; object-fit: cover; }
+   392→  .ms-photo-placeholder { font-size: 14pt; font-weight: bold; color: #ccc; }
+   393→
+   394→  /* Student Details Grid */
+   395→  .ms-student-grid {
+   396→    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3mm;
+   397→    padding: 3mm 6mm; background: transparent; border-top: 1px solid #e8c44a; border-bottom: 1px solid #e8c44a;
+   398→  }
+   399→  .ms-field { display: flex; flex-direction: column; margin-bottom: 1.5mm; }
+   400→  .ms-field-label { font-size: 7.5pt; color: #555; font-weight: bold; }
+   401→  .ms-field-value { font-size: 9.5pt; color: #1a1a1a; font-weight: 600; padding-bottom: 0.5mm; }
+   402→
+   403→  /* Center Details */
+   404→  .ms-center-details { padding: 2mm 6mm; text-align: center; font-size: 9pt; color: #1a1a1a; }
+   405→  .ms-center-details strong { font-weight: bold; }
+   406→
+   407→  /* Marks Table */
+   408→  .ms-table-section { padding: 0 6mm 3mm; }
+   409→  .ms-table-title { font-size: 11pt; font-weight: bold; color: #1a1a1a; text-align: center; margin: 1mm 0 2mm; text-decoration: underline; }
+   410→  table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+   411→  th { border: 1px solid #1a1a1a; padding: 1.5mm 2mm; text-align: center; font-weight: bold; color: #1a1a1a; background: transparent; }
+   412→  td { border: 1px solid #1a1a1a; padding: 1.5mm 2mm; text-align: center; color: #333; }
+   413→  .td-sno { font-weight: bold; } .td-subject { text-align: left; }
+   414→  .td-obt { font-weight: 600; color: #1a6b1a; } .td-total { font-weight: bold; background: transparent; }
+   415→  .ms-total-row td { background: #d4a017 !important; color: #fff !important; font-weight: bold; font-size: 10pt; }
+   416→  .ms-grand-label { text-align: right !important; padding-right: 4mm !important; }
+   417→
+   418→  /* Result */
+   419→  .ms-result-section { padding: 0 6mm 2mm; }
+   420→  .ms-result-box { display: flex; justify-content: space-around; padding: 3mm; background: transparent; border: 1.5px solid #d4a017; border-radius: 2px; }
+   421→  .ms-result-item { display: flex; align-items: center; gap: 2mm; }
+   422→  .ms-result-label { font-size: 10pt; font-weight: 600; color: #555; }
+   423→  .ms-result-value { font-size: 12pt; font-weight: bold; color: #1a1a1a; }
+   424→  .ms-grade-badge { display: inline-block; width: 8mm; height: 8mm; line-height: 8mm; text-align: center; background: #d4a017; color: #fff; border-radius: 50%; font-size: 11pt; }
+   425→  .ms-pass { color: #1a6b1a; font-size: 14pt; } .ms-fail { color: #c0392b; font-size: 14pt; }
+   426→
+   427→  /* Stamp (LEFT) + Signature (RIGHT) */
+   428→  .ms-stamp-sig { display: flex; justify-content: space-between; align-items: flex-start; padding: 4mm 15mm 3mm; margin-top: auto; }
+   429→  .ms-stamp-block { display: flex; flex-direction: column; align-items: center; width: 55mm; }
+   430→  .ms-stamp-label { font-size: 8pt; color: #555; margin-bottom: 2mm; font-weight: 600; }
+   431→  .ms-stamp-img { width: 30mm; height: 30mm; object-fit: contain; }
+   432→  .ms-sig-block { display: flex; flex-direction: column; align-items: center; width: 55mm; }
+   433→  .ms-sig-label { font-size: 8pt; color: #555; margin-bottom: 2mm; font-weight: 600; }
+   434→  .ms-sig-text { width: 32mm; height: 18mm; }
+   435→  .ms-sig-line { border-top: 1px solid #333; margin-top: 8mm; padding-top: 1mm; font-size: 8pt; color: #555; width: 40mm; text-align: center; }
+   436→
+   437→  /* Bottom Bar */
+   438→  .ms-bottom-bar { display: flex; justify-content: space-around; background: #1a1a1a; color: #fff; padding: 2.5mm 6mm; font-size: 8pt; }
+   439→  .ms-bottom-item { text-align: center; }
+   440→  .ms-bottom-label { color: #ffd700; font-size: 6.5pt; text-transform: uppercase; }
+   441→  .ms-bottom-value { color: #fff; font-weight: bold; font-family: 'Courier New', monospace; font-size: 9pt; }
+   442→</style>
+   443→</head>
+   444→<body>
+   445→  <div class="ms-page">
+   446→    <div class="ms-border">
+   447→
+   448→      <!-- Orange Header -->
+   449→      <div class="ms-header">
+   450→        <h1 class="ms-institution">The Optimistic Academy</h1>
+   451→        <p class="ms-contact">DHANAULA, PUNJAB, 148105 &nbsp;|&nbsp; PHONE NO: 9217521029 &nbsp;|&nbsp; EMAIL: THEOPTIMISTICACADEMY@GMAIL.COM</p>
+   452→        <div class="ms-badges">
+   453→          <span class="ms-badge ms-badge-iso">ISO 9001:2015 CERTIFIED INSTITUTION FOR QUALITY &amp; EXCELLENCE</span>
+   454→          <span class="ms-badge ms-badge-msme">AN MSME REGISTERED CENTER COMMITTED TO STANDARDIZED EDUCATION AND GROWTH</span>
+   455→        </div>
+   456→      </div>
+   457→
+   458→      <!-- Marksheet Title -->
+   459→      <div class="ms-title-bar">
+   460→        <span class="ms-title">MARKSHEET</span>
+   461→      </div>
+   462→
+   463→      <!-- QR / Logo / Photo -->
+   464→      <div class="ms-qr-logo-photo">
+   465→        <div class="ms-qr-box">
+   466→          <img src="${qrSrc}" alt="QR" class="ms-qr-img" />
+   467→          <p class="ms-qr-label">Scan to Verify</p>
+   468→        </div>
+   469→        <div class="ms-logo-center">
+   470→          <img src="${logoSrc}" alt="Logo" class="ms-logo-img" />
+   471→          <p class="ms-logo-text">The Optimistic Academy</p>
+   472→        </div>
+   473→        <div class="ms-photo-box">
+   474→          ${data.image
+   475→            ? `<img src="${data.image}" alt="Student" class="ms-photo-img" />`
+   476→            : `<div class="ms-photo-placeholder">${initials}</div>`
+   477→          }
+   478→        </div>
+   479→      </div>
+   480→
+   481→      <!-- Student Details -->
+   482→      <div class="ms-student-grid">
+   483→        <div>
+   484→          <div class="ms-field"><span class="ms-field-label">Name of Student:</span><span class="ms-field-value">${data.studentName}</span></div>
+   485→          <div class="ms-field"><span class="ms-field-label">Enrollment No.:</span><span class="ms-field-value">${data.accountNo}</span></div>
+   486→          <div class="ms-field"><span class="ms-field-label">Duration Of Course:</span><span class="ms-field-value">Months: ${Math.round(data.duration / 30)}</span></div>
+   487→        </div>
+   488→        <div>
+   489→          <div class="ms-field"><span class="ms-field-label">Father's Name:</span><span class="ms-field-value">${data.fatherName}</span></div>
+   490→          <div class="ms-field"><span class="ms-field-label">Certificate No.:</span><span class="ms-field-value">${data.certificateNo}</span></div>
+   491→          <div class="ms-field"><span class="ms-field-label">Issue Date:</span><span class="ms-field-value">${data.issueDate}</span></div>
+   492→        </div>
+   493→        <div>
+   494→          <div class="ms-field"><span class="ms-field-label">Date Of Birth:</span><span class="ms-field-value">${data.dob || '-'}</span></div>
+   495→          <div class="ms-field"><span class="ms-field-label">Admission Date:</span><span class="ms-field-value">${data.admissionDate}</span></div>
+   496→          <div class="ms-field"><span class="ms-field-label">Session:</span><span class="ms-field-value">${data.session || '2025-2026'}</span></div>
+   497→        </div>
+   498→      </div>
+   499→
+   500→      <!-- Center Details -->
+   501→      <div class="ms-center-details">
+   502→        <p><strong>Center Name :</strong> The Optimistic Academy</p>
+   503→        <p><strong>Address :</strong> Near Leaf Store, Bangehar Patti Road, Dhanaula, Punjab, 148105</p>
+   504→        <p><strong>Course Name:</strong> ${data.courseName}</p>
+   505→      </div>
+   506→
+   507→      <!-- Marks Table -->
+   508→      <div class="ms-table-section">
+   509→        <h3 class="ms-table-title">Statement Of Marks</h3>
+   510→        <table>
+   511→          <thead>
+   512→            <tr>
+   513→              <th>S.No</th><th>Subject</th>
+   514→              <th colspan="2">Theory</th><th colspan="2">Practical</th><th>Total</th>
+   515→            </tr>
+   516→            <tr>
+   517→              <th></th><th></th>
+   518→              <th style="font-size:7pt;">Total</th><th style="font-size:7pt;">Obt.</th>
+   519→              <th style="font-size:7pt;">Total</th><th style="font-size:7pt;">Obt.</th>
+   520→              <th></th>
+   521→            </tr>
+   522→          </thead>
+   523→          <tbody>${subjectRows}</tbody>
+   524→          <tfoot>
+   525→            <tr class="ms-total-row">
+   526→              <td colspan="5" class="ms-grand-label">GRAND TOTAL</td>
+   527→              <td>${maxTotal}</td>
+   528→              <td>${grandTotal}</td>
+   529→            </tr>
+   530→          </tfoot>
+   531→        </table>
+   532→      </div>
+   533→
+   534→      <!-- Result -->
+   535→      <div class="ms-result-section">
+   536→        <div class="ms-result-box">
+   537→          <div class="ms-result-item"><span class="ms-result-label">Percentage:</span><span class="ms-result-value">${percentage}%</span></div>
+   538→          <div class="ms-result-item"><span class="ms-result-label">Grade:</span><span class="ms-result-value ms-grade-badge">${grade}</span></div>
+   539→          <div class="ms-result-item"><span class="ms-result-label">Result:</span><span class="ms-result-value ${result === 'PASS' ? 'ms-pass' : 'ms-fail'}">${result}</span></div>
+   540→        </div>
+   541→      </div>
+   542→
+   543→      <!-- Stamp LEFT + Signature RIGHT -->
+   544→      <div class="ms-stamp-sig">
+   545→        <div class="ms-stamp-block">
+   546→          <p class="ms-stamp-label">Center Stamp</p>
+   547→          <img src="${stampSrc}" alt="Stamp" class="ms-stamp-img" />
+   548→        </div>
+   549→        <div class="ms-sig-block">
+   550→          <p class="ms-sig-label">Center Signature</p>
+   551→          <div class="ms-sig-text"></div>
+   552→          <div class="ms-sig-line">Authorised Signatory</div>
+   553→        </div>
+   554→      </div>
+   555→
+   556→      <!-- Bottom Bar -->
+   557→      <div class="ms-bottom-bar">
+   558→        <div class="ms-bottom-item">
+   559→          <div class="ms-bottom-label">Enrollment No.</div>
+   560→          <div class="ms-bottom-value">${data.accountNo}</div>
+   561→        </div>
+   562→        <div class="ms-bottom-item">
+   563→          <div class="ms-bottom-label">Certificate No.</div>
+   564→          <div class="ms-bottom-value">${data.certificateNo}</div>
+   565→        </div>
+   566→        <div class="ms-bottom-item">
+   567→          <div class="ms-bottom-label">Issue Date</div>
+   568→          <div class="ms-bottom-value">${data.issueDate}</div>
+   569→        </div>
+   570→      </div>
+   571→
+   572→    </div>
+   573→  </div>
+   574→</body>
+   575→</html>`
+   576→}
+   577→
+   578→/**
+   579→ * Open a new window with the given HTML and print it.
+   580→ */
+   581→export function printHTML(html: string) {
+   582→  const printWindow = window.open('', '_blank', 'width=900,height=700')
+   583→  if (!printWindow) {
+   584→    alert('Please allow popups to print the certificate.')
+   585→    return
+   586→  }
+   587→  printWindow.document.open()
+   588→  printWindow.document.write(html)
+   589→  printWindow.document.close()
+   590→  printWindow.onload = () => {
+   591→    setTimeout(() => {
+   592→      printWindow.focus()
+   593→      printWindow.print()
+   594→      setTimeout(() => printWindow.close(), 500)
+   595→    }, 800)
+   596→  }
+   597→}
+   598→
+   599→/**
+   600→ * Generate ID card HTML
+   601→ */
+   602→export function generateIDCardHTML(data: IDCardData): string {
+   603→  const base = getBaseUrl()
+   604→  const logoSrc = `${base}${LOGO_URL}`
+   605→  const qrSrc = qrUrl(data.accountNo)
+   606→  const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
+   607→
+   608→  return `<!DOCTYPE html>
+   609→<html lang="en">
+   610→<head>
+   611→<meta charset="UTF-8">
+   612→<title>ID Card - ${data.studentName}</title>
+   613→<style>
+   614→  @page { size: A4 portrait; margin: 10mm; }
+   615→  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+   616→  body { font-family: Arial, sans-serif; background: white; display: flex; justify-content: center; padding-top: 20mm; }
+   617→  .id-card { width: 340px; background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.12); overflow: hidden; border: 1px solid #e5e5e5; }
+   618→  .id-header { background: linear-gradient(90deg, #e8650f, #d54a08); color: white; padding: 12px; display: flex; align-items: center; gap: 12px; }
+   619→  .id-logo-circle { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; }
+   620→  .id-logo-img { width: 28px; height: 28px; object-fit: contain; }
+   621→  .id-inst { flex: 1; }
+   622→  .id-inst-name { font-weight: bold; font-size: 14px; line-height: 1.2; color: #ffd700; }
+   623→  .id-inst-addr { font-size: 10px; opacity: 0.9; }
+   624→  .id-contact { text-align: right; font-size: 10px; opacity: 0.9; line-height: 1.3; }
+   625→  .id-body { padding: 12px; display: flex; gap: 12px; }
+   626→  .id-photo { width: 80px; height: 96px; border-radius: 4px; border: 2px solid #e8650f; overflow: hidden; background: #f3f4f6; flex-shrink: 0; }
+   627→  .id-photo img { width: 100%; height: 100%; object-fit: cover; }
+   628→  .id-photo-placeholder { width: 100%; height: 100%; background: linear-gradient(135deg, #fbbf24, #d97706); display: flex; align-items: center; justify-content: center; color: white; font-size: 24px; font-weight: bold; }
+   629→  .id-fields { flex: 1; }
+   630→  .id-field { margin-bottom: 4px; }
+   631→  .id-field-label { font-size: 9px; color: #888; text-transform: uppercase; }
+   632→  .id-field-value { font-size: 11px; color: #1a1a1a; font-weight: 600; border-bottom: 0.5px dotted #ccc; padding-bottom: 1px; }
+   633→  .id-footer-row { padding: 0 12px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+   634→  .id-qr { width: 64px; height: 64px; background: white; border: 1px solid #e5e5e5; border-radius: 4px; padding: 4px; flex-shrink: 0; }
+   635→  .id-qr img { width: 100%; height: 100%; }
+   636→  .id-bottom { background: #1f2937; color: white; font-size: 9px; padding: 8px; text-align: center; line-height: 1.3; }
+   637→</style>
+   638→</head>
+   639→<body>
+   640→  <div class="id-card">
+   641→    <div class="id-header">
+   642→      <div class="id-logo-circle"><img src="${logoSrc}" alt="Logo" class="id-logo-img" /></div>
+   643→      <div class="id-inst">
+   644→        <div class="id-inst-name">The Optimistic Academy</div>
+   645→        <div class="id-inst-addr">Dhanaula, Punjab</div>
+   646→      </div>
+   647→      <div class="id-contact">
+   648→        <div>Ph: 9217521029</div>
+   649→        <div>theoptimisticacademy@gmail.com</div>
+   650→      </div>
+   651→    </div>
+   652→    <div class="id-body">
+   653→      <div class="id-photo">
+   654→        ${data.image ? `<img src="${data.image}" alt="Student" />` : `<div class="id-photo-placeholder">${initials}</div>`}
+   655→      </div>
+   656→      <div class="id-fields">
+   657→        <div class="id-field"><div class="id-field-label">Name</div><div class="id-field-value">${data.studentName}</div></div>
+   658→        <div class="id-field"><div class="id-field-label">Father's Name</div><div class="id-field-value">${data.fatherName}</div></div>
+   659→        <div class="id-field"><div class="id-field-label">Account No.</div><div class="id-field-value">${data.accountNo}</div></div>
+   660→        <div class="id-field"><div class="id-field-label">D.O.B</div><div class="id-field-value">${data.dob || '-'}</div></div>
+   661→        <div class="id-field"><div class="id-field-label">Admission Date</div><div class="id-field-value">${data.admissionDate}</div></div>
+   662→      </div>
+   663→    </div>
+   664→    <div class="id-footer-row">
+   665→      <div style="flex:1;"><div class="id-field"><div class="id-field-label">Course</div><div class="id-field-value">${data.courseName}</div></div></div>
+   666→      <div class="id-qr"><img src="${qrSrc}" alt="QR" /></div>
+   667→    </div>
+   668→    <div class="id-bottom">Near Leaf Store, Bangahar Patti Road, Dhanaula, Punjab. 148105</div>
+   669→  </div>
+   670→</body>
+   671→</html>`
+   672→}
+   673→
