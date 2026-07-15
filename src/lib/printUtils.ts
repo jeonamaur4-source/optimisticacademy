@@ -299,7 +299,9 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   const logoSrc = `${base}${LOGO_URL}`
   const stampSrc = `${base}${STAMP_URL}`
   const bgSrc = `${base}/assets/cert-background.png`
-  const qrSrc = qrUrl(data.accountNo)
+  // QR contains the full verification URL so scanners open the verify page
+  const verifyUrl = `${base}/?verify=${data.accountNo}`
+  const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
   // Build subjects from modules
@@ -602,7 +604,9 @@ export function printHTML(html: string) {
 export function generateIDCardHTML(data: IDCardData): string {
   const base = getBaseUrl()
   const logoSrc = `${base}${LOGO_URL}`
-  const qrSrc = qrUrl(data.accountNo)
+  // QR contains the full verification URL so scanners open the verify page
+  const verifyUrl = `${base}/?verify=${data.accountNo}`
+  const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
   return `<!DOCTYPE html>

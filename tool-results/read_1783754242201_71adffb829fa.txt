@@ -1,0 +1,816 @@
+     1→'use client'
+     2→
+     3→import { useEffect, useState, useCallback } from 'react'
+     4→import { api } from '@/lib/api'
+     5→import { PageHeader } from '@/components/app/AppShell'
+     6→import { Card, CardContent } from '@/components/ui/card'
+     7→import { Button } from '@/components/ui/button'
+     8→import { Input } from '@/components/ui/input'
+     9→import { Label } from '@/components/ui/label'
+    10→import { Badge } from '@/components/ui/badge'
+    11→import {
+    12→  Dialog,
+    13→  DialogContent,
+    14→  DialogHeader,
+    15→  DialogTitle,
+    16→  DialogDescription,
+    17→} from '@/components/ui/dialog'
+    18→import {
+    19→  AlertDialog,
+    20→  AlertDialogAction,
+    21→  AlertDialogCancel,
+    22→  AlertDialogContent,
+    23→  AlertDialogDescription,
+    24→  AlertDialogFooter,
+    25→  AlertDialogHeader,
+    26→  AlertDialogTitle,
+    27→} from '@/components/ui/alert-dialog'
+    28→import {
+    29→  Select,
+    30→  SelectContent,
+    31→  SelectItem,
+    32→  SelectTrigger,
+    33→  SelectValue,
+    34→} from '@/components/ui/select'
+    35→import {
+    36→  Table,
+    37→  TableBody,
+    38→  TableCell,
+    39→  TableHead,
+    40→  TableHeader,
+    41→  TableRow,
+    42→} from '@/components/ui/table'
+    43→import { Skeleton } from '@/components/ui/skeleton'
+    44→import { toast } from 'sonner'
+    45→import {
+    46→  Plus,
+    47→  Search,
+    48→  Eye,
+    49→  Printer,
+    50→  Pencil,
+    51→  Trash2,
+    52→  Award,
+    53→  GraduationCap,
+    54→  ChevronLeft,
+    55→  ChevronRight,
+    56→  Hash,
+    57→  FileText,
+    58→} from 'lucide-react'
+    59→import { CertificateDocument } from '@/components/app/CertificateDocument'
+    60→import { MarksheetDocument } from '@/components/app/MarksheetDocument'
+    61→import { generateCertificateHTML, generateMarksheetHTML, printHTML } from '@/lib/printUtils'
+    62→
+    63→type Certificate = {
+    64→  id: string
+    65→  studentId: string
+    66→  courseId: string
+    67→  certificateNo: string
+    68→  issueDate: string
+    69→  grade: string
+    70→  status: string
+    71→  template: string
+    72→  createdAt: string
+    73→  updatedAt: string
+    74→  student?: { id: string; studentName: string; accountNo: string; email: string }
+    75→  course?: { id: string; courseName: string }
+    76→}
+    77→
+    78→const GRADES = ['A+', 'A', 'B+', 'B', 'C']
+    79→const STATUSES = ['ISSUED', 'REVOKED']
+    80→
+    81→const gradeColor = (grade: string) => {
+    82→  if (grade === 'A+') return 'bg-emerald-100 text-emerald-700 hover:bg-emerald-100'
+    83→  if (grade === 'A') return 'bg-green-100 text-green-700 hover:bg-green-100'
+    84→  if (grade === 'B+') return 'bg-lime-100 text-lime-700 hover:bg-lime-100'
+    85→  if (grade === 'B') return 'bg-amber-100 text-amber-700 hover:bg-amber-100'
+    86→  return 'bg-orange-100 text-orange-700 hover:bg-orange-100'
+    87→}
+    88→
+    89→const todayStr = () => new Date().toISOString().slice(0, 10)
+    90→
+    91→export default function AdminCertificates() {
+    92→  const [certs, setCerts] = useState<Certificate[]>([])
+    93→  const [students, setStudents] = useState<any[]>([])
+    94→  const [courses, setCourses] = useState<any[]>([])
+    95→  const [loading, setLoading] = useState(true)
+    96→  const [search, setSearch] = useState('')
+    97→  const [page, setPage] = useState(1)
+    98→  const [pageSize, setPageSize] = useState(10)
+    99→
+   100→  // Dialog state
+   101→  const [formOpen, setFormOpen] = useState(false)
+   102→  const [viewOpen, setViewOpen] = useState(false)
+   103→  const [editOpen, setEditOpen] = useState(false)
+   104→  const [deleteId, setDeleteId] = useState<string | null>(null)
+   105→  const [submitting, setSubmitting] = useState(false)
+   106→
+   107→  // Form state (create)
+   108→  const [form, setForm] = useState({
+   109→    studentId: '',
+   110→    courseId: '',
+   111→    grade: 'A',
+   112→    issueDate: todayStr(),
+   113→  })
+   114→
+   115→  // Edit state
+   116→  const [editForm, setEditForm] = useState<{
+   117→    id: string
+   118→    grade: string
+   119→    issueDate: string
+   120→    status: string
+   121→  } | null>(null)
+   122→
+   123→  // View state
+   124→  const [viewCert, setViewCert] = useState<Certificate | null>(null)
+   125→  const [viewMode, setViewMode] = useState<'certificate' | 'marksheet'>('certificate')
+   126→  const [studentData, setStudentData] = useState<any>(null)
+   127→
+   128→  const loadData = useCallback(async () => {
+   129→    setLoading(true)
+   130→    try {
+   131→      const [certsRes, studentsRes, coursesRes] = await Promise.all([
+   132→        api.listCertificates(),
+   133→        api.listStudents({ limit: 1000 }),
+   134→        api.listCourses(),
+   135→      ])
+   136→      setCerts((certsRes as any).certificates || [])
+   137→      setStudents((studentsRes as any).students || [])
+   138→      setCourses((coursesRes as any).courses || [])
+   139→    } catch (e: any) {
+   140→      toast.error(e.message || 'Failed to load certificates')
+   141→    } finally {
+   142→      setLoading(false)
+   143→    }
+   144→  }, [])
+   145→
+   146→  useEffect(() => {
+   147→    loadData()
+   148→  }, [loadData])
+   149→
+   150→  // Filter
+   151→  const filtered = certs.filter((c) => {
+   152→    const q = search.toLowerCase()
+   153→    return (
+   154→      c.student?.studentName?.toLowerCase().includes(q) ||
+   155→      c.certificateNo?.toLowerCase().includes(q) ||
+   156→      c.course?.courseName?.toLowerCase().includes(q)
+   157→    )
+   158→  })
+   159→
+   160→  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+   161→  const paged = filtered.slice((page - 1) * pageSize, page * pageSize)
+   162→
+   163→  const openCreate = () => {
+   164→    setForm({
+   165→      studentId: students[0]?.id || '',
+   166→      courseId: courses[0]?.id || '',
+   167→      grade: 'A',
+   168→      issueDate: todayStr(),
+   169→    })
+   170→    setFormOpen(true)
+   171→  }
+   172→
+   173→  const openEdit = (cert: Certificate) => {
+   174→    setEditForm({
+   175→      id: cert.id,
+   176→      grade: cert.grade,
+   177→      issueDate: cert.issueDate,
+   178→      status: cert.status,
+   179→    })
+   180→    setEditOpen(true)
+   181→  }
+   182→
+   183→  const openView = async (cert: Certificate) => {
+   184→    setViewCert(cert)
+   185→    setViewMode('certificate')
+   186→    setViewOpen(true)
+   187→    // Fetch full student data for marksheet
+   188→    try {
+   189→      const student = await api.getStudent(cert.studentId)
+   190→      setStudentData(student)
+   191→    } catch {
+   192→      setStudentData(null)
+   193→    }
+   194→  }
+   195→
+   196→  const handleCreate = async () => {
+   197→    if (!form.studentId) {
+   198→      toast.error('Please select a student')
+   199→      return
+   200→    }
+   201→    if (!form.courseId) {
+   202→      toast.error('Please select a course')
+   203→      return
+   204→    }
+   205→    setSubmitting(true)
+   206→    try {
+   207→      await api.createCertificate({
+   208→        studentId: form.studentId,
+   209→        courseId: form.courseId,
+   210→        grade: form.grade,
+   211→        issueDate: form.issueDate,
+   212→      })
+   213→      toast.success('Certificate generated successfully')
+   214→      setFormOpen(false)
+   215→      loadData()
+   216→    } catch (e: any) {
+   217→      toast.error(e.message || 'Failed to generate certificate')
+   218→    } finally {
+   219→      setSubmitting(false)
+   220→    }
+   221→  }
+   222→
+   223→  const handleEdit = async () => {
+   224→    if (!editForm) return
+   225→    setSubmitting(true)
+   226→    try {
+   227→      await api.updateCertificate(editForm.id, {
+   228→        grade: editForm.grade,
+   229→        issueDate: editForm.issueDate,
+   230→        status: editForm.status,
+   231→      })
+   232→      toast.success('Certificate updated successfully')
+   233→      setEditOpen(false)
+   234→      loadData()
+   235→    } catch (e: any) {
+   236→      toast.error(e.message || 'Failed to update certificate')
+   237→    } finally {
+   238→      setSubmitting(false)
+   239→    }
+   240→  }
+   241→
+   242→  const handleDelete = async () => {
+   243→    if (!deleteId) return
+   244→    try {
+   245→      await api.deleteCertificate(deleteId)
+   246→      toast.success('Certificate deleted successfully')
+   247→      setDeleteId(null)
+   248→      loadData()
+   249→    } catch (e: any) {
+   250→      toast.error(e.message || 'Failed to delete certificate')
+   251→    }
+   252→  }
+   253→
+   254→  const handlePrint = () => {
+   255→    if (!viewCert) return
+   256→    if (viewMode === 'certificate') {
+   257→      const html = generateCertificateHTML({
+   258→        studentName: viewCert.student?.studentName || '',
+   259→        fatherName: studentData?.fatherName || '',
+   260→        courseName: viewCert.course?.courseName || '',
+   261→        courseGroup: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.courseGroup || '',
+   262→        duration: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.duration || 180,
+   263→        grade: viewCert.grade,
+   264→        certificateNo: viewCert.certificateNo,
+   265→        accountNo: viewCert.student?.accountNo || '',
+   266→        issueDate: viewCert.issueDate,
+   267→        admissionDate: studentData?.admissionDate || '',
+   268→        dob: studentData?.dob || '',
+   269→        image: studentData?.image,
+   270→      })
+   271→      printHTML(html)
+   272→    } else {
+   273→      const html = generateMarksheetHTML({
+   274→        studentName: viewCert.student?.studentName || '',
+   275→        fatherName: studentData?.fatherName || '',
+   276→        courseName: viewCert.course?.courseName || '',
+   277→        courseGroup: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.courseGroup || '',
+   278→        duration: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.duration || 180,
+   279→        certificateNo: viewCert.certificateNo,
+   280→        accountNo: viewCert.student?.accountNo || '',
+   281→        issueDate: viewCert.issueDate,
+   282→        admissionDate: studentData?.admissionDate || '',
+   283→        dob: studentData?.dob || '',
+   284→        image: studentData?.image,
+   285→        modules: (() => {
+   286→          try {
+   287→            const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
+   288→            return c?.modules ? JSON.parse(c.modules) : []
+   289→          } catch {
+   290→            return []
+   291→          }
+   292→        })(),
+   293→      })
+   294→      printHTML(html)
+   295→    }
+   296→  }
+   297→
+   298→  const formatDate = (d: string) => {
+   299→    try {
+   300→      return new Date(d).toLocaleDateString('en-IN', {
+   301→        day: 'numeric',
+   302→        month: 'long',
+   303→        year: 'numeric',
+   304→      })
+   305→    } catch {
+   306→      return d
+   307→    }
+   308→  }
+   309→
+   310→  return (
+   311→    <div>
+   312→      <PageHeader
+   313→        title="Certificates Management"
+   314→        subtitle="Generate, view, print, and manage student completion certificates"
+   315→        action={
+   316→          <Button
+   317→            onClick={openCreate}
+   318→            className="bg-green-600 hover:bg-green-700 text-white"
+   319→          >
+   320→            <Plus className="w-4 h-4 mr-1" />
+   321→            GENERATE CERTIFICATE
+   322→          </Button>
+   323→        }
+   324→      />
+   325→
+   326→      <Card className="border-0 shadow-sm">
+   327→        <CardContent className="p-4">
+   328→          {/* Toolbar */}
+   329→          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4">
+   330→            <div className="relative w-full sm:max-w-xs">
+   331→              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+   332→              <Input
+   333→                placeholder="Search by student name or cert no..."
+   334→                value={search}
+   335→                onChange={(e) => {
+   336→                  setSearch(e.target.value)
+   337→                  setPage(1)
+   338→                }}
+   339→                className="pl-9"
+   340→              />
+   341→            </div>
+   342→            <div className="flex items-center gap-2">
+   343→              <span className="text-sm text-gray-500">Show</span>
+   344→              <Select value={String(pageSize)} onValueChange={(v) => { setPageSize(Number(v)); setPage(1) }}>
+   345→                <SelectTrigger className="w-20">
+   346→                  <SelectValue />
+   347→                </SelectTrigger>
+   348→                <SelectContent>
+   349→                  {[5, 10, 25, 50].map((n) => (
+   350→                    <SelectItem key={n} value={String(n)}>{n}</SelectItem>
+   351→                  ))}
+   352→                </SelectContent>
+   353→              </Select>
+   354→              <span className="text-sm text-gray-500">entries</span>
+   355→            </div>
+   356→          </div>
+   357→
+   358→          {/* Table */}
+   359→          <div className="overflow-x-auto">
+   360→            <Table>
+   361→              <TableHeader>
+   362→                <TableRow className="bg-gray-50">
+   363→                  <TableHead className="font-semibold text-gray-700">Certificate No.</TableHead>
+   364→                  <TableHead className="font-semibold text-gray-700">Student Name</TableHead>
+   365→                  <TableHead className="font-semibold text-gray-700">Course Name</TableHead>
+   366→                  <TableHead className="font-semibold text-gray-700">Issue Date</TableHead>
+   367→                  <TableHead className="font-semibold text-gray-700">Grade</TableHead>
+   368→                  <TableHead className="font-semibold text-gray-700">Status</TableHead>
+   369→                  <TableHead className="font-semibold text-gray-700 text-right">Actions</TableHead>
+   370→                </TableRow>
+   371→              </TableHeader>
+   372→              <TableBody>
+   373→                {loading ? (
+   374→                  Array.from({ length: 4 }).map((_, i) => (
+   375→                    <TableRow key={i}>
+   376→                      <TableCell colSpan={7}>
+   377→                        <Skeleton className="h-8 w-full" />
+   378→                      </TableCell>
+   379→                    </TableRow>
+   380→                  ))
+   381→                ) : paged.length === 0 ? (
+   382→                  <TableRow>
+   383→                    <TableCell colSpan={7} className="text-center py-12 text-gray-400">
+   384→                      <Award className="w-10 h-10 mx-auto mb-2 opacity-40" />
+   385→                      No certificates found
+   386→                    </TableCell>
+   387→                  </TableRow>
+   388→                ) : (
+   389→                  paged.map((cert) => (
+   390→                    <TableRow key={cert.id} className="hover:bg-emerald-50/40">
+   391→                      <TableCell>
+   392→                        <span className="inline-flex items-center gap-1.5 font-mono text-xs text-gray-700">
+   393→                          <Hash className="w-3 h-3 text-gray-400" />
+   394→                          {cert.certificateNo}
+   395→                        </span>
+   396→                      </TableCell>
+   397→                      <TableCell className="font-medium text-gray-800">
+   398→                        <div className="flex items-center gap-2">
+   399→                          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+   400→                            {(cert.student?.studentName || '?').split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
+   401→                          </div>
+   402→                          <div>
+   403→                            <div className="font-medium">{cert.student?.studentName || 'Unknown'}</div>
+   404→                            <div className="text-xs text-gray-500">{cert.student?.accountNo}</div>
+   405→                          </div>
+   406→                        </div>
+   407→                      </TableCell>
+   408→                      <TableCell>
+   409→                        <Badge variant="secondary" className="bg-orange-100 text-orange-700 hover:bg-orange-100">
+   410→                          {cert.course?.courseName || '—'}
+   411→                        </Badge>
+   412→                      </TableCell>
+   413→                      <TableCell className="text-gray-600 text-sm">{formatDate(cert.issueDate)}</TableCell>
+   414→                      <TableCell>
+   415→                        <Badge variant="secondary" className={gradeColor(cert.grade)}>
+   416→                          {cert.grade}
+   417→                        </Badge>
+   418→                      </TableCell>
+   419→                      <TableCell>
+   420→                        <Badge
+   421→                          variant="secondary"
+   422→                          className={
+   423→                            cert.status === 'ISSUED'
+   424→                              ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-100'
+   425→                              : 'bg-red-100 text-red-700 hover:bg-red-100'
+   426→                          }
+   427→                        >
+   428→                          {cert.status}
+   429→                        </Badge>
+   430→                      </TableCell>
+   431→                      <TableCell className="text-right">
+   432→                        <div className="flex items-center justify-end gap-1">
+   433→                          <Button
+   434→                            size="sm"
+   435→                            variant="ghost"
+   436→                            onClick={() => openView(cert)}
+   437→                            className="h-8 w-8 p-0 text-sky-600 hover:bg-sky-50"
+   438→                            title="View / Print"
+   439→                          >
+   440→                            <Eye className="w-4 h-4" />
+   441→                          </Button>
+   442→                          <Button
+   443→                            size="sm"
+   444→                            variant="ghost"
+   445→                            onClick={() => openView(cert)}
+   446→                            className="h-8 w-8 p-0 text-emerald-600 hover:bg-emerald-50"
+   447→                            title="Print"
+   448→                          >
+   449→                            <Printer className="w-4 h-4" />
+   450→                          </Button>
+   451→                          <Button
+   452→                            size="sm"
+   453→                            variant="ghost"
+   454→                            onClick={() => openEdit(cert)}
+   455→                            className="h-8 w-8 p-0 text-amber-600 hover:bg-amber-50"
+   456→                            title="Edit"
+   457→                          >
+   458→                            <Pencil className="w-4 h-4" />
+   459→                          </Button>
+   460→                          <Button
+   461→                            size="sm"
+   462→                            variant="ghost"
+   463→                            onClick={() => setDeleteId(cert.id)}
+   464→                            className="h-8 w-8 p-0 text-red-600 hover:bg-red-50"
+   465→                            title="Delete"
+   466→                          >
+   467→                            <Trash2 className="w-4 h-4" />
+   468→                          </Button>
+   469→                        </div>
+   470→                      </TableCell>
+   471→                    </TableRow>
+   472→                  ))
+   473→                )}
+   474→              </TableBody>
+   475→            </Table>
+   476→          </div>
+   477→
+   478→          {/* Pagination */}
+   479→          {!loading && filtered.length > 0 && (
+   480→            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 mt-4 pt-3 border-t">
+   481→              <p className="text-sm text-gray-500">
+   482→                Showing {(page - 1) * pageSize + 1} to{' '}
+   483→                {Math.min(page * pageSize, filtered.length)} of {filtered.length} entries
+   484→              </p>
+   485→              <div className="flex items-center gap-2">
+   486→                <Button
+   487→                  size="sm"
+   488→                  variant="outline"
+   489→                  disabled={page === 1}
+   490→                  onClick={() => setPage((p) => p - 1)}
+   491→                >
+   492→                  <ChevronLeft className="w-4 h-4" />
+   493→                </Button>
+   494→                <span className="text-sm font-medium text-gray-700">
+   495→                  Page {page} of {totalPages}
+   496→                </span>
+   497→                <Button
+   498→                  size="sm"
+   499→                  variant="outline"
+   500→                  disabled={page === totalPages}
+   501→                  onClick={() => setPage((p) => p + 1)}
+   502→                >
+   503→                  <ChevronRight className="w-4 h-4" />
+   504→                </Button>
+   505→              </div>
+   506→            </div>
+   507→          )}
+   508→        </CardContent>
+   509→      </Card>
+   510→
+   511→      {/* Generate Dialog */}
+   512→      <Dialog open={formOpen} onOpenChange={setFormOpen}>
+   513→        <DialogContent className="sm:max-w-lg">
+   514→          <DialogHeader>
+   515→            <DialogTitle className="text-left">GENERATE CERTIFICATE</DialogTitle>
+   516→            <DialogDescription className="text-left sr-only">
+   517→              Generate a new certificate for a student
+   518→            </DialogDescription>
+   519→          </DialogHeader>
+   520→
+   521→          <div className="space-y-4">
+   522→            <div className="space-y-1.5">
+   523→              <Label className="text-sm font-medium text-gray-700">Student <span className="text-red-500">*</span></Label>
+   524→              <Select
+   525→                value={form.studentId}
+   526→                onValueChange={(v) => setForm({ ...form, studentId: v })}
+   527→              >
+   528→                <SelectTrigger className="w-full">
+   529→                  <SelectValue placeholder="Select student" />
+   530→                </SelectTrigger>
+   531→                <SelectContent>
+   532→                  {students.map((s) => (
+   533→                    <SelectItem key={s.id} value={s.id}>
+   534→                      {s.studentName} ({s.accountNo})
+   535→                    </SelectItem>
+   536→                  ))}
+   537→                </SelectContent>
+   538→              </Select>
+   539→            </div>
+   540→
+   541→            <div className="space-y-1.5">
+   542→              <Label className="text-sm font-medium text-gray-700">Course <span className="text-red-500">*</span></Label>
+   543→              <Select
+   544→                value={form.courseId}
+   545→                onValueChange={(v) => setForm({ ...form, courseId: v })}
+   546→              >
+   547→                <SelectTrigger className="w-full">
+   548→                  <SelectValue placeholder="Select course" />
+   549→                </SelectTrigger>
+   550→                <SelectContent>
+   551→                  {courses.map((c) => (
+   552→                    <SelectItem key={c.id} value={c.id}>{c.courseName}</SelectItem>
+   553→                  ))}
+   554→                </SelectContent>
+   555→              </Select>
+   556→            </div>
+   557→
+   558→            <div className="grid grid-cols-2 gap-4">
+   559→              <div className="space-y-1.5">
+   560→                <Label className="text-sm font-medium text-gray-700">Grade <span className="text-red-500">*</span></Label>
+   561→                <Select
+   562→                  value={form.grade}
+   563→                  onValueChange={(v) => setForm({ ...form, grade: v })}
+   564→                >
+   565→                  <SelectTrigger className="w-full">
+   566→                    <SelectValue />
+   567→                  </SelectTrigger>
+   568→                  <SelectContent>
+   569→                    {GRADES.map((g) => (
+   570→                      <SelectItem key={g} value={g}>{g}</SelectItem>
+   571→                    ))}
+   572→                  </SelectContent>
+   573→                </Select>
+   574→              </div>
+   575→              <div className="space-y-1.5">
+   576→                <Label className="text-sm font-medium text-gray-700">Issue Date <span className="text-red-500">*</span></Label>
+   577→                <Input
+   578→                  type="date"
+   579→                  value={form.issueDate}
+   580→                  onChange={(e) => setForm({ ...form, issueDate: e.target.value })}
+   581→                />
+   582→              </div>
+   583→            </div>
+   584→          </div>
+   585→
+   586→          <div className="flex justify-end gap-2 pt-3 border-t">
+   587→            <Button
+   588→              variant="destructive"
+   589→              onClick={() => setFormOpen(false)}
+   590→              disabled={submitting}
+   591→              className="bg-red-600 hover:bg-red-700"
+   592→            >
+   593→              CLOSE
+   594→            </Button>
+   595→            <Button
+   596→              onClick={handleCreate}
+   597→              disabled={submitting}
+   598→              className="bg-gradient-to-r from-orange-500 to-amber-600 text-white"
+   599→            >
+   600→              {submitting ? 'GENERATING...' : 'SUBMIT'}
+   601→            </Button>
+   602→          </div>
+   603→        </DialogContent>
+   604→      </Dialog>
+   605→
+   606→      {/* Edit Dialog */}
+   607→      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+   608→        <DialogContent className="sm:max-w-md">
+   609→          <DialogHeader>
+   610→            <DialogTitle className="text-left">EDIT CERTIFICATE</DialogTitle>
+   611→            <DialogDescription className="text-left sr-only">
+   612→              Edit certificate grade, issue date, or status
+   613→            </DialogDescription>
+   614→          </DialogHeader>
+   615→
+   616→          {editForm && (
+   617→            <div className="space-y-4">
+   618→              <div className="space-y-1.5">
+   619→                <Label className="text-sm font-medium text-gray-700">Grade</Label>
+   620→                <Select
+   621→                  value={editForm.grade}
+   622→                  onValueChange={(v) => setEditForm({ ...editForm, grade: v })}
+   623→                >
+   624→                  <SelectTrigger className="w-full">
+   625→                    <SelectValue />
+   626→                  </SelectTrigger>
+   627→                  <SelectContent>
+   628→                    {GRADES.map((g) => (
+   629→                      <SelectItem key={g} value={g}>{g}</SelectItem>
+   630→                    ))}
+   631→                  </SelectContent>
+   632→                </Select>
+   633→              </div>
+   634→
+   635→              <div className="space-y-1.5">
+   636→                <Label className="text-sm font-medium text-gray-700">Issue Date</Label>
+   637→                <Input
+   638→                  type="date"
+   639→                  value={editForm.issueDate}
+   640→                  onChange={(e) => setEditForm({ ...editForm, issueDate: e.target.value })}
+   641→                />
+   642→              </div>
+   643→
+   644→              <div className="space-y-1.5">
+   645→                <Label className="text-sm font-medium text-gray-700">Status</Label>
+   646→                <Select
+   647→                  value={editForm.status}
+   648→                  onValueChange={(v) => setEditForm({ ...editForm, status: v })}
+   649→                >
+   650→                  <SelectTrigger className="w-full">
+   651→                    <SelectValue />
+   652→                  </SelectTrigger>
+   653→                  <SelectContent>
+   654→                    {STATUSES.map((s) => (
+   655→                      <SelectItem key={s} value={s}>{s}</SelectItem>
+   656→                    ))}
+   657→                  </SelectContent>
+   658→                </Select>
+   659→              </div>
+   660→            </div>
+   661→          )}
+   662→
+   663→          <div className="flex justify-end gap-2 pt-3 border-t">
+   664→            <Button
+   665→              variant="destructive"
+   666→              onClick={() => setEditOpen(false)}
+   667→              disabled={submitting}
+   668→              className="bg-red-600 hover:bg-red-700"
+   669→            >
+   670→              CLOSE
+   671→            </Button>
+   672→            <Button
+   673→              onClick={handleEdit}
+   674→              disabled={submitting}
+   675→              className="bg-gradient-to-r from-orange-500 to-amber-600 text-white"
+   676→            >
+   677→              {submitting ? 'SAVING...' : 'SUBMIT'}
+   678→            </Button>
+   679→          </div>
+   680→        </DialogContent>
+   681→      </Dialog>
+   682→
+   683→      {/* View / Print Dialog */}
+   684→      <Dialog open={viewOpen} onOpenChange={setViewOpen}>
+   685→        <DialogContent className="sm:max-w-4xl max-h-[95vh] overflow-y-auto print-ancestor">
+   686→          <DialogHeader>
+   687→            <DialogTitle className="text-left">
+   688→              {viewMode === 'certificate' ? 'CERTIFICATE PREVIEW' : 'MARKSHEET PREVIEW'}
+   689→            </DialogTitle>
+   690→          </DialogHeader>
+   691→
+   692→          {viewCert && (
+   693→            <div className="space-y-4">
+   694→              {/* Mode toggle */}
+   695→              <div className="flex gap-2 no-print">
+   696→                <Button
+   697→                  size="sm"
+   698→                  variant={viewMode === 'certificate' ? 'default' : 'outline'}
+   699→                  onClick={() => setViewMode('certificate')}
+   700→                  className={viewMode === 'certificate' ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white' : ''}
+   701→                >
+   702→                  <Award className="w-4 h-4 mr-1" />
+   703→                  Certificate
+   704→                </Button>
+   705→                <Button
+   706→                  size="sm"
+   707→                  variant={viewMode === 'marksheet' ? 'default' : 'outline'}
+   708→                  onClick={() => setViewMode('marksheet')}
+   709→                  className={viewMode === 'marksheet' ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white' : ''}
+   710→                >
+   711→                  <FileText className="w-4 h-4 mr-1" />
+   712→                  Marksheet
+   713→                </Button>
+   714→              </div>
+   715→
+   716→              {/* Certificate Document */}
+   717→              {viewMode === 'certificate' && (
+   718→                <div className="bg-white rounded-lg overflow-hidden shadow-inner">
+   719→                  <div className="overflow-x-auto">
+   720→                    <CertificateDocument
+   721→                      data={{
+   722→                        studentName: viewCert.student?.studentName || '',
+   723→                        fatherName: studentData?.fatherName || '',
+   724→                        courseName: viewCert.course?.courseName || '',
+   725→                        courseGroup: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.courseGroup || '',
+   726→                        duration: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.duration || 180,
+   727→                        grade: viewCert.grade,
+   728→                        certificateNo: viewCert.certificateNo,
+   729→                        accountNo: viewCert.student?.accountNo || '',
+   730→                        issueDate: viewCert.issueDate,
+   731→                        admissionDate: studentData?.admissionDate || '',
+   732→                        dob: studentData?.dob || '',
+   733→                        image: studentData?.image,
+   734→                      }}
+   735→                    />
+   736→                  </div>
+   737→                </div>
+   738→              )}
+   739→
+   740→              {/* Marksheet Document */}
+   741→              {viewMode === 'marksheet' && studentData && (
+   742→                <div className="bg-white rounded-lg overflow-hidden shadow-inner">
+   743→                  <div className="overflow-x-auto">
+   744→                    <MarksheetDocument
+   745→                      data={{
+   746→                        studentName: viewCert.student?.studentName || '',
+   747→                        fatherName: studentData?.fatherName || '',
+   748→                        courseName: viewCert.course?.courseName || '',
+   749→                        courseGroup: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.courseGroup || '',
+   750→                        duration: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.duration || 180,
+   751→                        certificateNo: viewCert.certificateNo,
+   752→                        accountNo: viewCert.student?.accountNo || '',
+   753→                        issueDate: viewCert.issueDate,
+   754→                        admissionDate: studentData?.admissionDate || '',
+   755→                        dob: studentData?.dob || '',
+   756→                        image: studentData?.image,
+   757→                        modules: (() => {
+   758→                          try {
+   759→                            const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
+   760→                            return c?.modules ? JSON.parse(c.modules) : []
+   761→                          } catch {
+   762→                            return []
+   763→                          }
+   764→                        })(),
+   765→                      }}
+   766→                    />
+   767→                  </div>
+   768→                </div>
+   769→              )}
+   770→
+   771→              {/* Print button (hidden on print) */}
+   772→              <div className="flex justify-end gap-2 pt-3 border-t no-print">
+   773→                <Button
+   774→                  variant="destructive"
+   775→                  onClick={() => setViewOpen(false)}
+   776→                  className="bg-red-600 hover:bg-red-700"
+   777→                >
+   778→                  CLOSE
+   779→                </Button>
+   780→                <Button
+   781→                  onClick={handlePrint}
+   782→                  className="bg-gradient-to-r from-orange-500 to-amber-600 text-white"
+   783→                >
+   784→                  <Printer className="w-4 h-4 mr-1" />
+   785→                  PRINT {viewMode === 'certificate' ? 'CERTIFICATE' : 'MARKSHEET'}
+   786→                </Button>
+   787→              </div>
+   788→            </div>
+   789→          )}
+   790→        </DialogContent>
+   791→      </Dialog>
+   792→
+   793→      {/* Delete Confirmation */}
+   794→      <AlertDialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)}>
+   795→        <AlertDialogContent>
+   796→          <AlertDialogHeader>
+   797→            <AlertDialogTitle>Delete Certificate?</AlertDialogTitle>
+   798→            <AlertDialogDescription>
+   799→              This action cannot be undone. This will permanently delete the certificate record.
+   800→            </AlertDialogDescription>
+   801→          </AlertDialogHeader>
+   802→          <AlertDialogFooter>
+   803→            <AlertDialogCancel>CANCEL</AlertDialogCancel>
+   804→            <AlertDialogAction
+   805→              onClick={handleDelete}
+   806→              className="bg-red-600 hover:bg-red-700 text-white"
+   807→            >
+   808→              DELETE
+   809→            </AlertDialogAction>
+   810→          </AlertDialogFooter>
+   811→        </AlertDialogContent>
+   812→      </AlertDialog>
+   813→    </div>
+   814→  )
+   815→}
+   816→

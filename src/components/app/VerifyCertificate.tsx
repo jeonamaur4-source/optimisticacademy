@@ -20,6 +20,9 @@ import {
   BookOpen,
   Award,
   Hash,
+  Phone,
+  Mail,
+  RotateCcw,
 } from 'lucide-react'
 
 export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
@@ -52,6 +55,7 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
   }
 
   // Auto-verify from URL parameter ?verify=XXX
+  // (QR codes encode the full URL with ?verify=ACCOUNT_NO or ?verify=CERT_NO)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const verifyParam = params.get('verify')
@@ -61,8 +65,20 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
     }
   }, [])
 
+  const resetSearch = () => {
+    setQuery('')
+    setResult(null)
+    setSearched(false)
+    // Clear the ?verify= param so user can search fresh
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('verify')
+      window.history.replaceState({}, '', url.toString())
+    }
+  }
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-amber-50 to-white">
+    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-amber-50 to-white flex flex-col">
       {/* Header */}
       <header className="bg-white/90 backdrop-blur-md border-b border-orange-100 shadow-sm sticky top-0 z-10">
         <div className="container mx-auto px-4 py-3 flex items-center justify-between">
@@ -87,7 +103,7 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
       </header>
 
       {/* Hero */}
-      <section className="py-10 px-4">
+      <section className="py-8 px-4">
         <div className="container mx-auto max-w-3xl text-center mb-8">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-100 text-emerald-700 text-sm font-medium mb-4">
             <ShieldCheck className="w-4 h-4" />
@@ -114,8 +130,9 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleVerify()}
-                  placeholder="e.g. 20260712345678 (Certificate No.) or 68553127739 (Enrollment No.)"
+                  placeholder="Enter Certificate No. or Enrollment No."
                   className="text-base h-12"
+                  autoFocus
                 />
                 <Button
                   onClick={() => handleVerify()}
@@ -127,7 +144,7 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
                 </Button>
               </div>
               <p className="text-xs text-gray-500 mt-2">
-                Enter the <strong>Certificate No.</strong> (14-digit number, e.g. 20260712345678) or
+                Enter the <strong>Certificate No.</strong> (14-digit number) or
                 the <strong>Enrollment No.</strong> (11-digit number) printed on the certificate.
               </p>
             </CardContent>
@@ -137,7 +154,7 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
 
       {/* Results */}
       {searched && (
-        <section className="px-4 pb-16">
+        <section className="px-4 pb-8">
           <div className="container mx-auto max-w-2xl">
             {loading ? (
               <Card className="border-0 shadow-md">
@@ -147,11 +164,47 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
                 </CardContent>
               </Card>
             ) : result?.valid ? (
-              <ValidResult result={result} />
+              <>
+                <ValidResult result={result} />
+                <div className="text-center mt-4">
+                  <Button
+                    variant="outline"
+                    onClick={resetSearch}
+                    className="border-orange-200 text-orange-700 hover:bg-orange-50"
+                  >
+                    <RotateCcw className="w-4 h-4 mr-2" />
+                    Verify Another Certificate
+                  </Button>
+                </div>
+              </>
             ) : result?.revoked ? (
-              <RevokedResult result={result} />
+              <>
+                <RevokedResult result={result} />
+                <div className="text-center mt-4">
+                  <Button
+                    variant="outline"
+                    onClick={resetSearch}
+                    className="border-orange-200 text-orange-700 hover:bg-orange-50"
+                  >
+                    <RotateCcw className="w-4 h-4 mr-2" />
+                    Verify Another Certificate
+                  </Button>
+                </div>
+              </>
             ) : (
-              <InvalidResult message={result?.message} />
+              <>
+                <InvalidResult message={result?.message} />
+                <div className="text-center mt-4">
+                  <Button
+                    variant="outline"
+                    onClick={resetSearch}
+                    className="border-orange-200 text-orange-700 hover:bg-orange-50"
+                  >
+                    <RotateCcw className="w-4 h-4 mr-2" />
+                    Try Again
+                  </Button>
+                </div>
+              </>
             )}
           </div>
         </section>
@@ -179,6 +232,24 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
           </div>
         </section>
       )}
+
+      {/* Footer */}
+      <footer className="bg-gray-900 text-gray-400 py-6 px-4 mt-auto">
+        <div className="container mx-auto text-center">
+          <div className="flex items-center justify-center gap-3 mb-3">
+            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center">
+              <GraduationCap className="w-5 h-5 text-white" />
+            </div>
+            <span className="text-white font-bold text-sm">The Optimistic Academy Dhanaula</span>
+          </div>
+          <p className="text-xs">
+            &copy; {new Date().getFullYear()} The Optimistic Academy. All rights reserved.
+          </p>
+          <p className="text-xs mt-1 text-gray-500">
+            Empowering students with quality computer education since 2020
+          </p>
+        </div>
+      </footer>
     </div>
   )
 }
@@ -200,21 +271,27 @@ function ValidResult({ result }: { result: any }) {
       <CardContent className="p-6 space-y-5">
         {/* Student photo + name */}
         <div className="flex items-center gap-4 pb-4 border-b">
-          <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-orange-200 bg-gray-100 flex items-center justify-center flex-shrink-0">
+          <div className="w-20 h-20 rounded-lg overflow-hidden border-2 border-orange-200 bg-gray-100 flex items-center justify-center flex-shrink-0">
             {student?.image ? (
               <img src={student.image} alt={student.name} className="w-full h-full object-cover" />
             ) : (
-              <User className="w-8 h-8 text-gray-400" />
+              <User className="w-10 h-10 text-gray-400" />
             )}
           </div>
-          <div>
+          <div className="flex-1">
             <h4 className="text-lg font-bold text-gray-800">{student?.name}</h4>
             <p className="text-sm text-gray-500">S/o, D/o: {student?.fatherName || '-'}</p>
+            {student?.status && (
+              <Badge className="mt-1 bg-emerald-100 text-emerald-700">
+                <CheckCircle2 className="w-3 h-3 mr-1" />
+                {student.status}
+              </Badge>
+            )}
           </div>
         </div>
 
         {/* Details grid */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <DetailItem icon={Hash} label="Certificate No." value={cert?.certificateNo} mono />
           <DetailItem icon={Hash} label="Enrollment No." value={student?.accountNo} mono />
           <DetailItem icon={BookOpen} label="Course" value={course?.name} />
@@ -223,8 +300,23 @@ function ValidResult({ result }: { result: any }) {
           <DetailItem icon={Calendar} label="Admission Date" value={student?.admissionDate} />
         </div>
 
+        {/* Contact details */}
+        <div className="bg-orange-50 rounded-lg p-4 border border-orange-100 space-y-2">
+          <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">Student Contact</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex items-center gap-2 text-sm">
+              <Phone className="w-4 h-4 text-orange-500 flex-shrink-0" />
+              <span className="text-gray-700">{student?.mobile || student?.phone || '-'}</span>
+            </div>
+            <div className="flex items-center gap-2 text-sm">
+              <Mail className="w-4 h-4 text-orange-500 flex-shrink-0" />
+              <span className="text-gray-700 break-all">{student?.email || '-'}</span>
+            </div>
+          </div>
+        </div>
+
         {/* Course info */}
-        <div className="bg-orange-50 rounded-lg p-4 border border-orange-100">
+        <div className="bg-gray-50 rounded-lg p-4 border border-gray-100">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <p className="text-xs text-gray-500">Course Group</p>

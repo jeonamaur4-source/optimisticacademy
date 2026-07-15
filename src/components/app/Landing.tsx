@@ -364,8 +364,8 @@ export default function Landing() {
                 <Phone className="w-10 h-10 mx-auto mb-3 text-orange-400" />
                 <h3 className="font-bold mb-2">Call Us</h3>
                 <p className="text-sm text-gray-300">
-                  +91 98765 43210<br />
-                  +91 91234 56789
+                  +91 98076-08888<br />
+                  +91 98553-99561
                 </p>
               </CardContent>
             </Card>
@@ -407,7 +407,7 @@ export default function Landing() {
             &copy; {new Date().getFullYear()} The Optimistic Academy. All rights reserved.
           </p>
           <p className="text-xs mt-2 text-gray-500">
-            Empowering students with quality computer education since 2010
+            Empowering students with quality computer education since 2020
           </p>
         </div>
       </footer>
