@@ -800,3 +800,24 @@ Stage Summary:
 - Video multi-course assignment fully implemented with checkboxes UI + API support + student-side query (OR filter on courseId/additionalCourseIds).
 - LiveSessionViewer.tsx file still exists but is no longer imported anywhere (kept for reference; can be deleted later).
 - Lint clean, dev server running, all interactions browser-verified.
+
+---
+Task ID: postgres-migration-1
+Agent: main
+Task: Fix "unauthorised" errors on Vercel + Go Live button not appearing. Root cause: SQLite doesn't persist on Vercel serverless - each request gets fresh filesystem so sessions/users are lost.
+
+Work Log:
+- Diagnosed: Vercel is serverless with read-only filesystem (except /tmp). SQLite file-based DB cannot persist across requests. Login creates a session, but next request can't find it → 401 unauthorised on all sections. Go Live button doesn't appear because live session data is also lost.
+- Migrated prisma/schema.prisma: changed `provider = "sqlite"` to `provider = "postgresql"`. All model definitions (String, Int, Float, Boolean, DateTime) are compatible - no other schema changes needed.
+- Updated src/lib/db.ts: made PrismaClient singleton cache global in ALL environments (not just dev) to prevent connection exhaustion on serverless. Reduced query logging to errors-only in production.
+- Updated .env: replaced SQLite file path with PostgreSQL connection string placeholder (postgresql://user:password@host/database?sslmode=require) with instructions.
+- Updated package.json: added `postinstall: prisma generate` so Vercel auto-generates Prisma client on build. Added `seed: bun run scripts/seed.ts` script.
+- Verified: `bun run db:generate` succeeds (schema is valid PostgreSQL). `bun run lint` passes clean.
+- Note: Local sandbox dev server still runs on cached SQLite Prisma client but will need a real PostgreSQL (Neon) connection on restart.
+
+Stage Summary:
+- Code is now Vercel-ready with PostgreSQL.
+- User must create a free Neon PostgreSQL database (neon.tech), get connection string, set DATABASE_URL in local .env AND in Vercel project env vars.
+- Then run `bun run db:push` (creates tables) and `bun run seed` (creates admin + sample data) against Neon.
+- Then redeploy on Vercel - unauthorised errors will be gone, Go Live will work.
+- SQLite file at /home/z/my-project/db/custom.db is now legacy and can be deleted after migration.
