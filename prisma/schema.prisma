@@ -52,6 +52,8 @@ model Student {
   enrollments   Enrollment[]
   examResults   ExamResult[]
   certificates  Certificate[]
+  attendance    Attendance[]
+  feeReceipts   FeeReceipt[]
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 }
@@ -69,6 +71,7 @@ model Course {
   exams        Exam[]
   videos       Video[]
   certificates Certificate[]
+  feeReceipts  FeeReceipt[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 }
@@ -166,4 +169,32 @@ model LiveSession {
   meetingLink  String?  // External meeting URL (Google Meet / Zoom / YouTube Live etc.)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model Attendance {
+  id        String   @id @default(cuid())
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  date      String   // YYYY-MM-DD
+  status    String   // PRESENT | ABSENT | LATE | LEAVE
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([studentId, date])
+}
+
+model FeeReceipt {
+  id          String   @id @default(cuid())
+  studentId   String
+  student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  receiptNo   String   @unique
+  amount      Float
+  paymentType String   @default("CASH") // CASH | CARD | UPI | BANK_TRANSFER | CHEQUE
+  courseId    String?
+  course      Course?  @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  paymentDate String
+  remarks     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

@@ -157,6 +157,40 @@ export const api = {
   deleteLiveSession: (id: string) =>
     apiFetch(`/api/live-sessions/${id}`, { method: 'DELETE' }),
 
+  // Attendance
+  listAttendance: (params: { studentId?: string; date?: string } = {}) => {
+    const q = new URLSearchParams()
+    if (params.studentId) q.set('studentId', params.studentId)
+    if (params.date) q.set('date', params.date)
+    return apiFetch<any[]>(`/api/attendance?${q.toString()}`)
+  },
+  createAttendance: (data: any) =>
+    apiFetch('/api/attendance', { method: 'POST', body: JSON.stringify(data) }),
+  updateAttendance: (id: string, data: any) =>
+    apiFetch(`/api/attendance/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteAttendance: (id: string) =>
+    apiFetch(`/api/attendance/${id}`, { method: 'DELETE' }),
+
+  // Fee Receipts
+  listFeeReceipts: (params: { studentId?: string } = {}) => {
+    const q = new URLSearchParams()
+    if (params.studentId) q.set('studentId', params.studentId)
+    return apiFetch<any[]>(`/api/fee-receipts?${q.toString()}`)
+  },
+  getFeeReceipt: (id: string) => apiFetch<any>(`/api/fee-receipts/${id}`),
+  createFeeReceipt: (data: any) =>
+    apiFetch('/api/fee-receipts', { method: 'POST', body: JSON.stringify(data) }),
+  deleteFeeReceipt: (id: string) =>
+    apiFetch(`/api/fee-receipts/${id}`, { method: 'DELETE' }),
+
+  // Practice Tests
+  getPracticeTest: () => apiFetch<any>('/api/practice-test'),
+  submitPracticeTest: (data: { questions: any[]; answers: Record<string, number> }) =>
+    apiFetch<any>('/api/practice-test/submit', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
   // Dashboard
   dashboard: () => apiFetch<any>('/api/dashboard'),
 }
