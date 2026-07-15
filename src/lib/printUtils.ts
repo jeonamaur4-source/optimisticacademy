@@ -128,7 +128,8 @@ export function generateCertificateHTML(data: CertificateData): string {
   .cert-numbers-row {
     display: flex; justify-content: space-between;
     padding: 1.5mm 6mm; font-size: 8.5pt; font-weight: bold;
-    border-bottom: 1px solid #e8c44a;
+    border-top: 1.5px solid #d4a017;
+    border-bottom: 1.5px solid #d4a017;
     background: transparent;
   }
   .cert-enrollment { color: #1a1a1a; }
@@ -167,16 +168,23 @@ export function generateCertificateHTML(data: CertificateData): string {
     flex-shrink: 0;
   }
 
-  /* ===== VERIFICATION TEXT ===== */
+  /* ===== STAMP + SIGNATURE ROW ===== */
+  .cert-stamp-sig {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    padding: 3mm 15mm 4mm;
+    margin-top: auto;
+    flex-shrink: 0;
+    background: transparent;
+  }
   .cert-stamp-block { display: flex; flex-direction: column; align-items: center; width: 55mm; }
   .cert-stamp-label { font-size: 7.5pt; color: #444; margin-bottom: 1.5mm; font-weight: 600; }
   .cert-stamp-img { width: 28mm; height: 28mm; object-fit: contain; position: relative; z-index: 3; }
   .cert-sig-block { display: flex; flex-direction: column; align-items: center; width: 55mm; }
   .cert-sig-label { font-size: 7.5pt; color: #444; margin-bottom: 1.5mm; font-weight: 600; }
   .cert-sig-img {
-    width: 28mm; height: 18mm; display: flex; align-items: flex-end; justify-content: center;
+    width: 40mm; height: 14mm; display: flex; align-items: flex-end; justify-content: center;
   }
-  .cert-sig-line { border-top: 1px solid #333; margin-top: 6mm; padding-top: 1mm; font-size: 7.5pt; color: #444; width: 40mm; text-align: center; }
+  .cert-sig-line { border-top: 1.5px solid #1a1a1a; margin-top: 2mm; padding-top: 1mm; font-size: 8pt; color: #1a1a1a; width: 45mm; text-align: center; font-weight: 600; }
 
   /* ===== BOTTOM INFO BAR ===== */
   .cert-bottom-bar {

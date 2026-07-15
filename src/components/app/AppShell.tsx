@@ -20,6 +20,9 @@ import {
   User as UserIcon,
   BookOpen,
   ChevronLeft,
+  ClipboardCheck,
+  Receipt,
+  PenSquare,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { View } from '@/lib/types'
@@ -46,6 +49,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     { label: 'Important Dates', icon: Calendar, view: 'admin-dates', color: 'text-yellow-500' },
     { label: 'Videos', icon: Video, view: 'admin-videos', color: 'text-sky-500' },
     { label: 'Live Sessions', icon: Wifi, view: 'admin-live', color: 'text-violet-500' },
+    { label: 'Attendance', icon: ClipboardCheck, view: 'admin-attendance', color: 'text-teal-500' },
+    { label: 'Fee Receipts', icon: Receipt, view: 'admin-fee-receipts', color: 'text-pink-500' },
   ]
 
   const studentNav: NavItem[] = [
@@ -53,8 +58,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     { label: 'My Profile', icon: UserIcon, view: 'student-profile', color: 'text-amber-500' },
     { label: 'My Courses', icon: BookOpen, view: 'student-courses', color: 'text-sky-500' },
     { label: 'Exam Results', icon: FileText, view: 'student-exams', color: 'text-rose-500' },
+    { label: 'Practice Test', icon: PenSquare, view: 'student-practice', color: 'text-purple-500' },
     { label: 'Videos', icon: Video, view: 'student-videos', color: 'text-sky-500' },
     { label: 'Live Sessions', icon: Wifi, view: 'student-live', color: 'text-violet-500' },
+    { label: 'Fee Receipts', icon: Receipt, view: 'student-fee-receipts', color: 'text-pink-500' },
   ]
 
   const nav = isAdmin ? adminNav : studentNav

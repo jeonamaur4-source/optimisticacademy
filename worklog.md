@@ -853,3 +853,40 @@ Stage Summary:
 - Footer: Since 2020 ✅
 - QR verification: all 3 QR types (certificate, marksheet, ID card) now open the verification page with auto-filled enrollment/cert number. Verification shows full student details (photo, name, father, course, grade, contact, dates) in a proper card UI ✅
 - User needs to redeploy to Vercel for these changes to go live.
+
+---
+Task ID: nav-email-cert-fix-1
+Agent: main
+Task: Fix email to theoptimisticacademy@gmail.com, restore missing navigation (Attendance, Fee Receipts, Practice Test), and fix certificate print issues (Authorised Signatory missing, enrollment number lines).
+
+Work Log:
+- Updated Landing.tsx email from "info@optimisticacademy.com / admissions@optimisticacademy.com" to single "theoptimisticacademy@gmail.com".
+- Diagnosed missing nav: AppShell.tsx adminNav and studentNav were missing Attendance, Fee Receipts, Practice Test. Components existed (AdminAttendance.tsx, AdminFeeReceipts.tsx, StudentPracticeTest.tsx, StudentFeeReceipts.tsx) and API routes existed, but View types and routing didn't include them.
+- Added to types.ts View: 'admin-attendance', 'admin-fee-receipts', 'student-practice', 'student-fee-receipts'.
+- Updated AppShell.tsx: adminNav now includes Attendance (ClipboardCheck icon) + Fee Receipts (Receipt icon). studentNav now includes Practice Test (PenSquare icon) + Fee Receipts (Receipt icon).
+- Updated page.tsx: imported AdminAttendance, AdminFeeReceipts, StudentPracticeTest, StudentFeeReceipts. Added routing cases for all 4 new views.
+- Fixed certificate print issues in printUtils.ts:
+  1. Enrollment number lines: .cert-numbers-row now has border-top AND border-bottom (1.5px solid #d4a017) - previously only had border-bottom.
+  2. Authorised Signatory missing: .cert-stamp-sig CSS class was NOT defined at all (only child classes were). Added full CSS: display:flex, justify-content:space-between, align-items:flex-end, padding, margin-top:auto, flex-shrink:0. This ensures stamp (left) and signature (right) are side-by-side and the "Authorised Signatory" text is visible within the page bounds.
+  3. Signature line: made it bolder (1.5px solid #1a1a1a), wider (45mm), and font-weight 600 for better print visibility.
+- Verified locally with Agent Browser (temp SQLite):
+  - Admin sidebar shows: Dashboard, Students, Courses, Exams, Certificates, Important Dates, Videos, Live Sessions, Attendance, Fee Receipts ✅
+  - Student sidebar shows: Dashboard, My Profile, My Courses, Exam Results, Practice Test, Videos, Live Sessions, Fee Receipts ✅
+  - Attendance page loads (MARK ATTENDANCE button, date selectors) ✅
+  - Fee Receipts page loads (GENERATE RECEIPT button, table) ✅
+  - Practice Test page loads (START PRACTICE TEST button) ✅
+  - Certificate print preview shows "Authorised Signatory" text ✅
+  - Landing page shows correct phone (98076-08888, 98553-99561), email (theoptimisticacademy@gmail.com), and "since 2020" ✅
+- Restored PostgreSQL schema + placeholder .env for Vercel.
+- Lint clean.
+
+Stage Summary:
+- Email updated to theoptimisticacademy@gmail.com ✅
+- Phone numbers: 98076-08888, 98553-99561 (from previous task) ✅
+- Footer: Since 2020 ✅
+- Admin nav: Attendance + Fee Receipts restored ✅
+- Student nav: Practice Test + Fee Receipts restored ✅
+- Certificate print: Authorised Signatory now visible (added missing .cert-stamp-sig CSS) ✅
+- Certificate print: Enrollment number has lines above AND below ✅
+- Logos background: cert-logos-final.png is RGBA (transparent) - if white shows in print, it's an image pixel issue, not CSS
+- User needs to push code to Vercel for these fixes to go live.

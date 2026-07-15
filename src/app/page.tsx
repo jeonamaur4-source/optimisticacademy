@@ -16,6 +16,8 @@ import AdminCertificates from '@/components/app/admin/AdminCertificates'
 import AdminExams from '@/components/app/admin/AdminExams'
 import AdminVideos from '@/components/app/admin/AdminVideos'
 import AdminLiveSessions from '@/components/app/admin/AdminLiveSessions'
+import AdminAttendance from '@/components/app/admin/AdminAttendance'
+import AdminFeeReceipts from '@/components/app/admin/AdminFeeReceipts'
 import StudentDashboard from '@/components/app/student/StudentDashboard'
 import StudentProfile from '@/components/app/student/StudentProfile'
 import StudentCourses from '@/components/app/student/StudentCourses'
@@ -23,6 +25,8 @@ import StudentExams from '@/components/app/student/StudentExams'
 import StudentCertificates from '@/components/app/student/StudentCertificates'
 import StudentVideos from '@/components/app/student/StudentVideos'
 import StudentLive from '@/components/app/student/StudentLive'
+import StudentPracticeTest from '@/components/app/student/StudentPracticeTest'
+import StudentFeeReceipts from '@/components/app/student/StudentFeeReceipts'
 import VerifyCertificate from '@/components/app/VerifyCertificate'
 import { Loader2, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -298,6 +302,8 @@ export default function Home() {
         case 'admin-exams': return <AdminExams />
         case 'admin-videos': return <AdminVideos />
         case 'admin-live': return <AdminLiveSessions />
+        case 'admin-attendance': return <AdminAttendance />
+        case 'admin-fee-receipts': return <AdminFeeReceipts />
         default: return <AdminDashboard />
       }
     } else {
@@ -309,6 +315,8 @@ export default function Home() {
         case 'student-certificates': return <StudentCertificates />
         case 'student-videos': return <StudentVideos />
         case 'student-live': return <StudentLive />
+        case 'student-practice': return <StudentPracticeTest />
+        case 'student-fee-receipts': return <StudentFeeReceipts />
         default: return <StudentDashboard />
       }
     }

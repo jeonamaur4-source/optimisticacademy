@@ -374,8 +374,7 @@ export default function Landing() {
                 <Mail className="w-10 h-10 mx-auto mb-3 text-orange-400" />
                 <h3 className="font-bold mb-2">Email Us</h3>
                 <p className="text-sm text-gray-300">
-                  info@optimisticacademy.com<br />
-                  admissions@optimisticacademy.com
+                  theoptimisticacademy@gmail.com
                 </p>
               </CardContent>
             </Card>
