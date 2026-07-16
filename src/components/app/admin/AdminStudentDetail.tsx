@@ -360,9 +360,9 @@ export default function AdminStudentDetail() {
     setView('admin-students')
   }
 
-  const handlePrintIdCard = async () => {
+  const handlePrintIdCard = () => {
     if (!student) return
-    const html = await generateIDCardHTML({
+    const html = generateIDCardHTML({
       studentName: student.studentName,
       fatherName: student.fatherName,
       accountNo: student.accountNo,
@@ -745,9 +745,9 @@ export default function AdminStudentDetail() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={async () => {
+                    onClick={() => {
                       const course = student.enrollments?.find((e: any) => e.courseId === c.courseId)?.course
-                      printHTML(await generateCertificateHTML({
+                      printHTML(generateCertificateHTML({
                         studentName: student.studentName,
                         fatherName: student.fatherName,
                         courseName: c.course?.courseName || '',

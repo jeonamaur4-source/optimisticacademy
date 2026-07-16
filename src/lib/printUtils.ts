@@ -1,7 +1,6 @@
 'use client'
 
 import type { CertificateData, MarksheetData } from './printTypes'
-import QRCode from 'qrcode'
 
 const LOGO_URL = '/assets/logo-final.png'
 const STAMP_URL = '/assets/stamp.png'
@@ -23,19 +22,10 @@ function getBaseUrl() {
   return ''
 }
 
-// Generate QR code as a data URL (locally, no external API dependency)
-async function generateQRDataUrl(text: string): Promise<string> {
-  try {
-    return await QRCode.toDataURL(text, {
-      width: 200,
-      margin: 1,
-      errorCorrectionLevel: 'M',
-      color: { dark: '#1a1a1a', light: '#ffffff' },
-    })
-  } catch {
-    // Fallback to external API if local generation fails
-    return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(text)}`
-  }
+// Generate QR code URL using our server-side API endpoint
+// This works reliably in print windows, new tabs, and all browsers
+function qrUrl(data: string): string {
+  return `${getBaseUrl()}/api/qr?data=${encodeURIComponent(data)}&size=200`
 }
 
 /**
@@ -43,14 +33,14 @@ async function generateQRDataUrl(text: string): Promise<string> {
  * Key layout: Orange header, QR left / Logo center / Photo right,
  * Stamp on LEFT, Signature on RIGHT.
  */
-export async function generateCertificateHTML(data: CertificateData): Promise<string> {
+export function generateCertificateHTML(data: CertificateData): string {
   const base = getBaseUrl()
   const logoSrc = `${base}${LOGO_URL}`
   const stampSrc = `${base}${STAMP_URL}`
   const bgSrc = `${base}/assets/cert-background.png`
   const logosBannerSrc = `${base}/assets/cert-logos-clean.png`
   const verifyUrl = `${base}/?verify=${data.certificateNo}`
-  const qrSrc = await generateQRDataUrl(verifyUrl)
+  const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
   return `<!DOCTYPE html>
@@ -313,14 +303,14 @@ export async function generateCertificateHTML(data: CertificateData): Promise<st
 /**
  * Generate the full standalone HTML for a marksheet - EXACTLY matching the sample.
  */
-export async function generateMarksheetHTML(data: MarksheetData): Promise<string> {
+export function generateMarksheetHTML(data: MarksheetData): string {
   const base = getBaseUrl()
   const logoSrc = `${base}${LOGO_URL}`
   const stampSrc = `${base}${STAMP_URL}`
   const bgSrc = `${base}/assets/cert-background.png`
   // QR contains the full verification URL so scanners open the verify page
   const verifyUrl = `${base}/?verify=${data.accountNo}`
-  const qrSrc = await generateQRDataUrl(verifyUrl)
+  const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
   // Build subjects from modules
@@ -620,12 +610,12 @@ export function printHTML(html: string) {
 /**
  * Generate ID card HTML
  */
-export async function generateIDCardHTML(data: IDCardData): Promise<string> {
+export function generateIDCardHTML(data: IDCardData): string {
   const base = getBaseUrl()
   const logoSrc = `${base}${LOGO_URL}`
   // QR contains the full verification URL so scanners open the verify page
   const verifyUrl = `${base}/?verify=${data.accountNo}`
-  const qrSrc = await generateQRDataUrl(verifyUrl)
+  const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
   return `<!DOCTYPE html>

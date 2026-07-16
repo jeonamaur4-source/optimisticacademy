@@ -251,10 +251,10 @@ export default function AdminCertificates() {
     }
   }
 
-  const handlePrint = async () => {
+  const handlePrint = () => {
     if (!viewCert) return
     if (viewMode === 'certificate') {
-      const html = await generateCertificateHTML({
+      const html = generateCertificateHTML({
         studentName: viewCert.student?.studentName || '',
         fatherName: studentData?.fatherName || '',
         courseName: viewCert.course?.courseName || '',
@@ -270,7 +270,7 @@ export default function AdminCertificates() {
       })
       printHTML(html)
     } else {
-      const html = await generateMarksheetHTML({
+      const html = generateMarksheetHTML({
         studentName: viewCert.student?.studentName || '',
         fatherName: studentData?.fatherName || '',
         courseName: viewCert.course?.courseName || '',
