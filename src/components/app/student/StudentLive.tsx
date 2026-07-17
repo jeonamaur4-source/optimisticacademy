@@ -181,12 +181,11 @@ export default function StudentLive() {
                   <SessionCard
                     key={s.id}
                     session={s}
-                    onJoin={
-                      s.meetingLink
-                        ? () =>
-                            window.open(s.meetingLink!, '_blank', 'noopener,noreferrer')
-                        : null
-                    }
+                    onJoin={() => {
+                      // Open Jitsi Meet room - same room as admin
+                      const jitsiUrl = `https://meet.jit.si/OptimisticAcademy_${s.roomId}`
+                      window.open(jitsiUrl, '_blank', 'noopener,noreferrer')
+                    }}
                   />
                 ))}
               </div>
@@ -272,10 +271,6 @@ function SessionCard({
             <Radio className="w-4 h-4" />
             JOIN SESSION
           </Button>
-        ) : session.status === 'LIVE' ? (
-          <div className="w-full text-center text-xs text-red-600 py-2 border border-red-200 rounded-md bg-red-50">
-            No meeting link set. Please contact your teacher.
-          </div>
         ) : session.status === 'ENDED' ? (
           <div className="w-full text-center text-xs text-gray-400 py-2 border border-gray-200 rounded-md">
             Session has ended

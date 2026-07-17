@@ -132,6 +132,7 @@ export type LiveSession = {
 export type View =
   | 'landing'
   | 'login'
+  | 'signup'
   | 'verify'
   | 'admin-dashboard'
   | 'admin-students'

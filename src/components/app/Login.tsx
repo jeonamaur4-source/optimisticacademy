@@ -137,6 +137,18 @@ export default function Login() {
               </Button>
             </form>
 
+            <div className="mt-4 text-center">
+              <p className="text-sm text-gray-500">
+                Don't have an account?{' '}
+                <button
+                  onClick={() => setView('signup')}
+                  className="text-orange-600 hover:underline font-medium"
+                >
+                  Sign Up
+                </button>
+              </p>
+            </div>
+
             {/* Demo credentials */}
             <div className="mt-6 pt-6 border-t border-gray-100">
               <p className="text-xs text-center text-gray-500 mb-3 font-medium">Demo Credentials (click to fill)</p>

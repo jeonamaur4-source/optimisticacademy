@@ -6,6 +6,7 @@ import { api } from '@/lib/api'
 import type { SessionUser } from '@/lib/types'
 import Landing from '@/components/app/Landing'
 import Login from '@/components/app/Login'
+import Signup from '@/components/app/Signup'
 import AppShell from '@/components/app/AppShell'
 import AdminDashboard from '@/components/app/admin/AdminDashboard'
 import AdminStudents from '@/components/app/admin/AdminStudents'
@@ -136,11 +137,12 @@ function AutoJoinHandler({
     )
   }
 
-  // Session is LIVE - open meeting link in new tab (Vercel-compatible)
-  if (session.meetingLink) {
-    // Open meeting link and close handler
+  // Session is LIVE - open Jitsi Meet room (free, provides video/audio/participant count)
+  {
+    // Open Jitsi room based on roomId - admin and students join the same room
+    const jitsiUrl = `https://meet.jit.si/OptimisticAcademy_${session.roomId}`
     if (typeof window !== 'undefined') {
-      window.open(session.meetingLink, '_blank', 'noopener,noreferrer')
+      window.open(jitsiUrl, '_blank', 'noopener,noreferrer')
     }
     // Auto-close after opening
     setTimeout(onClose, 100)
@@ -150,7 +152,7 @@ function AutoJoinHandler({
           <Loader2 className="w-10 h-10 animate-spin mx-auto mb-3 text-emerald-500" />
           <p className="text-gray-700 font-medium">Opening live session...</p>
           <p className="text-xs text-gray-400 mt-1">
-            The meeting link has been opened in a new tab.
+            Video call has been opened in a new tab. Allow camera &amp; microphone access.
           </p>
           <Button
             onClick={onClose}
@@ -162,25 +164,6 @@ function AutoJoinHandler({
       </div>
     )
   }
-
-  // LIVE but no meeting link set
-  return (
-    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-      <div className="bg-white rounded-lg p-8 max-w-sm w-full text-center">
-        <AlertCircle className="w-10 h-10 mx-auto mb-3 text-red-500" />
-        <p className="text-gray-700 font-medium mb-1">
-          No meeting link set
-        </p>
-        <p className="text-xs text-gray-500 mb-4">
-          This live session does not have a meeting link (Google Meet / Zoom / YouTube).
-          Please contact your teacher.
-        </p>
-        <Button onClick={onClose} className="bg-orange-500 hover:bg-orange-600 text-white">
-          Close
-        </Button>
-      </div>
-    </div>
-  )
 }
 
 export default function Home() {
@@ -284,6 +267,7 @@ export default function Home() {
   // Not logged in
   if (!user) {
     if (view === 'login') return <Login />
+    if (view === 'signup') return <Signup />
     return <Landing />
   }
 

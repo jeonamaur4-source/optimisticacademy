@@ -22,10 +22,10 @@ function getBaseUrl() {
   return ''
 }
 
-// Generate QR code URL using our server-side API endpoint
-// This works reliably in print windows, new tabs, and all browsers
+// Generate QR code URL - using reliable external API
+// This API has been stable for years and works in print windows
 function qrUrl(data: string): string {
-  return `${getBaseUrl()}/api/qr?data=${encodeURIComponent(data)}&size=200`
+  return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=1&data=${encodeURIComponent(data)}`
 }
 
 /**
@@ -588,6 +588,7 @@ export function generateMarksheetHTML(data: MarksheetData): string {
 
 /**
  * Open a new window with the given HTML and print it.
+ * Waits for ALL images to load before triggering print.
  */
 export function printHTML(html: string) {
   const printWindow = window.open('', '_blank', 'width=900,height=700')
@@ -598,12 +599,57 @@ export function printHTML(html: string) {
   printWindow.document.open()
   printWindow.document.write(html)
   printWindow.document.close()
-  printWindow.onload = () => {
+
+  // Wait for all images (QR code, logos, stamp, photo) to load before printing
+  const waitForImages = () => {
+    const imgs = Array.from(printWindow.document.querySelectorAll('img'))
+    if (imgs.length === 0) {
+      // No images, print immediately
+      setTimeout(() => {
+        printWindow.focus()
+        printWindow.print()
+        setTimeout(() => printWindow.close(), 500)
+      }, 500)
+      return
+    }
+
+    let loadedCount = 0
+    const total = imgs.length
+
+    const checkDone = () => {
+      loadedCount++
+      if (loadedCount >= total) {
+        // All images loaded (or failed), now print
+        setTimeout(() => {
+          printWindow.focus()
+          printWindow.print()
+          setTimeout(() => printWindow.close(), 500)
+        }, 300)
+      }
+    }
+
+    imgs.forEach((img) => {
+      if (img.complete && img.naturalWidth > 0) {
+        // Already loaded
+        checkDone()
+      } else {
+        img.addEventListener('load', checkDone, { once: true })
+        img.addEventListener('error', checkDone, { once: true })
+      }
+    })
+
+    // Safety timeout: print after 3 seconds regardless
     setTimeout(() => {
-      printWindow.focus()
-      printWindow.print()
-      setTimeout(() => printWindow.close(), 500)
-    }, 800)
+      if (loadedCount < total) {
+        printWindow.focus()
+        printWindow.print()
+        setTimeout(() => printWindow.close(), 500)
+      }
+    }, 3000)
+  }
+
+  printWindow.onload = () => {
+    setTimeout(waitForImages, 200)
   }
 }
 

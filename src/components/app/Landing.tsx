@@ -380,7 +380,7 @@ export default function Landing() {
             </Card>
           </div>
 
-          <div className="text-center mt-10">
+          <div className="text-center mt-10 flex flex-wrap items-center justify-center gap-3">
             <Button
               size="lg"
               onClick={() => setView('login')}
@@ -388,6 +388,14 @@ export default function Landing() {
             >
               Login to Your Account
               <ArrowRight className="ml-2 w-5 h-5" />
+            </Button>
+            <Button
+              size="lg"
+              variant="outline"
+              onClick={() => setView('signup')}
+              className="border-orange-300 text-orange-700 hover:bg-orange-50 shadow-sm"
+            >
+              Sign Up as Student
             </Button>
           </div>
         </div>

@@ -978,3 +978,34 @@ Stage Summary:
 - All print functions back to sync (simpler, no async issues).
 - Certificate fully renders: QR (working), content (complete), logos (transparent bg), Authorised Signatory (visible).
 - User needs to push code to Vercel for this fix to go live.
+
+---
+Task ID: signup-qr-live-fix-1
+Agent: main
+Task: Fix 3 issues: (1) Signup doesn't auto-create student record, (2) QR code still showing "z", (3) Live session no video/audio/participant count.
+
+Work Log:
+- Issue 1 - Signup: Updated /api/auth/signup route to auto-create a Student record when role=STUDENT. Added generateAccountNo() import. Student record gets: accountNo (auto-generated), studentName, fatherName, mobile (from form), email, admissionDate (today), status=ACTIVE. Other fields default to "Not Provided".
+- Updated Signup.tsx component: added fatherName and mobile input fields (shown only when role=STUDENT). These are sent to signup API.
+- Added 'signup' to View type in types.ts. Imported Signup component in page.tsx. Added signup route: `if (view === 'signup') return <Signup />`.
+- Added "Sign Up" button to Login.tsx (below the form). Added "Sign Up as Student" button to Landing.tsx (next to Login button).
+- Verified: created test student "Test Student" via signup form → database confirmed Student record created with accountNo 77123447543, fatherName "Test Father", mobile "9876543210", status ACTIVE. Login as new student works → dashboard shows "Welcome, Test!".
+
+- Issue 2 - QR Code: Reverted to using external API (api.qrserver.com) which is reliable and has been stable for years. The server-side /api/qr approach had issues with the qrcode library on Vercel.
+- Fixed printHTML() function: now waits for ALL images (QR, logos, stamp, photo) to load before triggering print. Added load/error event listeners on each img. Safety timeout of 3 seconds ensures print happens even if images are slow. This was the real fix - print was triggering before QR image loaded, showing broken/empty image.
+
+- Issue 3 - Live Session: Replaced meeting link approach with Jitsi Meet integration. Jitsi is free, open-source, provides video + audio + participant count, and works on Vercel (client-side iframe/new tab).
+- Updated AdminLiveSessions.tsx: "Join Session" button now opens `https://meet.jit.si/OptimisticAcademy_${roomId}` in new tab. No meeting link field needed.
+- Updated StudentLive.tsx: "JOIN SESSION" button opens same Jitsi URL. Removed "No meeting link set" error message.
+- Updated page.tsx AutoJoinHandler: ?join=ROOM_ID now opens Jitsi URL instead of meeting link.
+- Jitsi room name is based on roomId, so admin and students automatically join the same room. Jitsi provides: video, audio, chat, screen share, participant count - all natively in the UI.
+
+- Restored PostgreSQL schema + placeholder .env for Vercel.
+- Lint clean.
+
+Stage Summary:
+- Signup now auto-creates Student record with accountNo ✅ (browser-verified: Test Student created, login works, dashboard shows)
+- QR code uses external API + printHTML waits for image load ✅ (fixes the "z"/broken image issue)
+- Live session uses Jitsi Meet (free) - provides video, audio, participant count ✅ (works on Vercel, no socket.io needed)
+- Signup button added to Login page and Landing page ✅
+- User needs to push code to Vercel for all 3 fixes to go live.

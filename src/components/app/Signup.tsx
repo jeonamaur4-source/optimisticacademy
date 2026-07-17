@@ -15,6 +15,8 @@ export default function Signup() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [role, setRole] = useState<'STUDENT' | 'TEACHER'>('STUDENT')
+  const [fatherName, setFatherName] = useState('')
+  const [mobile, setMobile] = useState('')
   const [showPwd, setShowPwd] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -30,7 +32,7 @@ export default function Signup() {
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password, role }),
+        body: JSON.stringify({ name, email, password, role, mobile, fatherName }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -126,6 +128,28 @@ export default function Signup() {
                   required
                 />
               </div>
+
+              {role === 'STUDENT' && (
+                <>
+                  <div className="space-y-2">
+                    <Label className="text-gray-700 font-medium">Father's Name</Label>
+                    <Input
+                      value={fatherName}
+                      onChange={(e) => setFatherName(e.target.value)}
+                      placeholder="Enter father's name"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-gray-700 font-medium">Mobile Number</Label>
+                    <Input
+                      type="tel"
+                      value={mobile}
+                      onChange={(e) => setMobile(e.target.value)}
+                      placeholder="Enter your mobile number"
+                    />
+                  </div>
+                </>
+              )}
 
               <div className="space-y-2">
                 <Label className="text-gray-700 font-medium">Email Address</Label>

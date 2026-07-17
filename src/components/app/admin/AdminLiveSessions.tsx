@@ -349,11 +349,10 @@ export default function AdminLiveSessions() {
                         <Button
                           size="sm"
                           onClick={() => {
-                            if (s.meetingLink) {
-                              window.open(s.meetingLink, '_blank', 'noopener,noreferrer')
-                            } else {
-                              toast.error('No meeting link set. Edit the session to add a Google Meet / Zoom / YouTube link.')
-                            }
+                            // Open Jitsi Meet room (free, provides video/audio/participant count)
+                            // Room name is based on roomId so admin and students join the same room
+                            const jitsiUrl = `https://meet.jit.si/OptimisticAcademy_${s.roomId}`
+                            window.open(jitsiUrl, '_blank', 'noopener,noreferrer')
                           }}
                           className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white"
                         >
