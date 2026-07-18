@@ -2,6 +2,15 @@
 
 import { forwardRef } from 'react'
 
+type SubjectMark = {
+  name: string
+  theoryTotal?: number
+  theoryObtained?: number
+  practicalTotal?: number
+  practicalObtained?: number
+  totalObtained?: number
+}
+
 type MarksheetData = {
   studentName: string
   fatherName: string
@@ -15,25 +24,50 @@ type MarksheetData = {
   dob: string
   session?: string
   image?: string | null
-  modules: { name: string; subjects: string[] }[]
+  modules?: { name: string; subjects: string[] }[]
+  // NEW: Actual exam marks from database
+  subjectMarks?: SubjectMark[]
 }
 
 export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetData }>(
   function MarksheetDocument({ data }, ref) {
     const {
       studentName, fatherName, courseName, courseGroup, duration,
-      certificateNo, accountNo, issueDate, admissionDate, dob, session = '2025-2026', image, modules,
+      certificateNo, accountNo, issueDate, admissionDate, dob, session = '2025-2026', image, modules, subjectMarks,
     } = data
 
-    const allSubjects: string[] = []
-    modules.forEach((m) => m.subjects.forEach((s) => allSubjects.push(s)))
+    // Use actual subject marks if provided, otherwise fallback to module subjects with zero marks
+    const subjectRows: { sno: number; subject: string; theoryObt: number; practicalObt: number; total: number }[] = []
 
-    const subjectRows = allSubjects.map((subject, i) => {
-      const theoryObt = Math.floor(42 + (i * 7) % 16)
-      const practicalObt = Math.floor(32 + (i * 5) % 8)
-      const total = theoryObt + practicalObt
-      return { sno: i + 1, subject, theoryObt, practicalObt, total }
-    })
+    if (subjectMarks && subjectMarks.length > 0) {
+      // ✅ FIX: Use actual exam marks from database
+      subjectMarks.forEach((mark, i) => {
+        const theoryObt = mark.theoryObtained ?? 0
+        const practicalObt = mark.practicalObtained ?? 0
+        const total = mark.totalObtained ?? (theoryObt + practicalObt)
+        subjectRows.push({
+          sno: i + 1,
+          subject: mark.name,
+          theoryObt,
+          practicalObt,
+          total,
+        })
+      })
+    } else if (modules && modules.length > 0) {
+      // Fallback: Use module subjects but show 0 marks (no exam data available)
+      const allSubjects: string[] = []
+      modules.forEach((m) => m.subjects.forEach((s) => allSubjects.push(s)))
+
+      allSubjects.forEach((subject, i) => {
+        subjectRows.push({
+          sno: i + 1,
+          subject,
+          theoryObt: 0,
+          practicalObt: 0,
+          total: 0,
+        })
+      })
+    }
 
     const grandTotal = subjectRows.reduce((sum, r) => sum + r.total, 0)
     const maxTotal = subjectRows.length * 100 || 100
