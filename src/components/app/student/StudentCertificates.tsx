@@ -110,7 +110,7 @@ export default function StudentCertificates() {
     }
   }
 
-  const subjectMarksFromExam = examResults.map((result: any) => ({
+  const moduleMarksFromExam = examResults.map((result: any) => ({
     name: result.exam?.title || 'Exam Result',
     theoryTotal: Number(result.exam?.totalMarks) || 100,
     theoryObtained: Number(result.score) || 0,
@@ -259,7 +259,7 @@ export default function StudentCertificates() {
                             return []
                           }
                         })(),
-                        subjectMarks: subjectMarksFromExam.length > 0 ? subjectMarksFromExam : undefined,
+                        moduleMarks: moduleMarksFromExam.length > 0 ? moduleMarksFromExam : undefined,
                       }}
                     />
                   </div>
@@ -312,7 +312,7 @@ export default function StudentCertificates() {
                             return []
                           }
                         })(),
-                        subjectMarks: subjectMarksFromExam.length > 0 ? subjectMarksFromExam : undefined,
+                        moduleMarks: moduleMarksFromExam.length > 0 ? moduleMarksFromExam : undefined,
                       }))
                     }
                   }}

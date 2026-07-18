@@ -2,7 +2,7 @@
 
 import { forwardRef } from 'react'
 
-type SubjectMark = {
+type ModuleMark = {
   name: string
   theoryTotal?: number
   theoryObtained?: number
@@ -25,7 +25,9 @@ type MarksheetData = {
   session?: string
   image?: string | null
   modules?: { name: string; subjects: string[] }[]
-  subjectMarks?: SubjectMark[]
+  moduleMarks?: ModuleMark[]
+  /** Backward-compatible alias; values are treated as module marks. */
+  subjectMarks?: ModuleMark[]
 }
 
 export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetData }>(
@@ -45,8 +47,10 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
       total: number
     }[] = []
 
-    if (subjectMarks && subjectMarks.length > 0) {
-      subjectMarks.forEach((mark, i) => {
+    const marksByModule = (moduleMarks && moduleMarks.length > 0) ? moduleMarks : subjectMarks
+
+    if (marksByModule && marksByModule.length > 0) {
+      marksByModule.forEach((mark, i) => {
         const theoryTotal = Math.max(0, Number(mark.theoryTotal) || 0)
         const practicalTotal = Math.max(0, Number(mark.practicalTotal) || 0)
         const theoryObt = Math.max(0, Number(mark.theoryObtained) || 0)
@@ -186,7 +190,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
               <thead>
                 <tr>
                   <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent' }}>S.No</th>
-                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent' }}>Subject</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent' }}>Module</th>
                   <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent', fontSize: '7pt' }} colSpan={2}>Theory</th>
                   <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent', fontSize: '7pt' }} colSpan={2}>Practical</th>
                   <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent' }}>Total</th>

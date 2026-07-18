@@ -285,7 +285,7 @@ export default function AdminCertificates() {
       printHTML(html)
     } else {
       // ✅ FIX: Convert exam results to subjectMarks format
-      const subjectMarksFromExam = examResults.map((result: any) => ({
+      const moduleMarksFromExam = examResults.map((result: any) => ({
         name: result.exam?.title || 'Exam Result',
         theoryTotal: Number(result.exam?.totalMarks) || 100,
         theoryObtained: Number(result.score) || 0,
@@ -314,7 +314,7 @@ export default function AdminCertificates() {
             return []
           }
         })(),
-        subjectMarks: subjectMarksFromExam.length > 0 ? subjectMarksFromExam : undefined,  // ✅ NEW: Pass actual exam marks
+        moduleMarks: moduleMarksFromExam.length > 0 ? moduleMarksFromExam : undefined,  // ✅ NEW: Pass actual exam marks
       })
       printHTML(html)
     }
