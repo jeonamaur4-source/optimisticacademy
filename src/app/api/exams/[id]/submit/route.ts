@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getSessionFromRequest } from '@/lib/auth'
+import { ensureCertificateForPassedExam } from '@/lib/certificateUtils'
 
 type ExamQuestion = {
   id: string
@@ -92,8 +93,17 @@ export async function POST(
       },
     })
 
+    // Automatically issue/update the student's certificate when the exam is passed.
+    const certificate = await ensureCertificateForPassedExam({
+      studentId,
+      courseId: exam.courseId,
+      score,
+      totalMarks: exam.totalMarks,
+    })
+
     return Response.json({
       result,
+      certificate,
       score,
       status,
       totalMarks: exam.totalMarks,

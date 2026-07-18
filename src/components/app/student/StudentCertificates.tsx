@@ -44,6 +44,7 @@ export default function StudentCertificates() {
   const [viewCert, setViewCert] = useState<Certificate | null>(null)
   const [viewMode, setViewMode] = useState<'certificate' | 'marksheet'>('certificate')
   const [studentData, setStudentData] = useState<any>(null)
+  const [examResults, setExamResults] = useState<any[]>([])
 
   useEffect(() => {
     if (!user?.studentId) return
@@ -89,12 +90,34 @@ export default function StudentCertificates() {
     try {
       if (user?.studentId) {
         const student = await api.getStudent(user.studentId)
-        setStudentData(student)
+        setStudentData((student as any)?.student || student)
       }
     } catch {
       setStudentData(null)
     }
+
+    try {
+      const results = await api.listExamResults({ studentId: cert.student?.id || user?.studentId })
+      const filtered = ((results as any)?.results || [])
+        .filter((r: any) => r.exam?.courseId === cert.course?.id || r.exam?.course?.id === cert.course?.id)
+      const latestByExam = new Map<string, any>()
+      filtered.forEach((r: any) => {
+        if (!latestByExam.has(r.examId)) latestByExam.set(r.examId, r)
+      })
+      setExamResults(Array.from(latestByExam.values()))
+    } catch {
+      setExamResults([])
+    }
   }
+
+  const subjectMarksFromExam = examResults.map((result: any) => ({
+    name: result.exam?.title || 'Exam Result',
+    theoryTotal: Number(result.exam?.totalMarks) || 100,
+    theoryObtained: Number(result.score) || 0,
+    practicalTotal: 0,
+    practicalObtained: 0,
+    totalObtained: Number(result.score) || 0,
+  }))
 
   return (
     <div>
@@ -236,6 +259,7 @@ export default function StudentCertificates() {
                             return []
                           }
                         })(),
+                        subjectMarks: subjectMarksFromExam.length > 0 ? subjectMarksFromExam : undefined,
                       }}
                     />
                   </div>
@@ -288,6 +312,7 @@ export default function StudentCertificates() {
                             return []
                           }
                         })(),
+                        subjectMarks: subjectMarksFromExam.length > 0 ? subjectMarksFromExam : undefined,
                       }))
                     }
                   }}

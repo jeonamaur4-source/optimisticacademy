@@ -124,6 +124,7 @@ export default function AdminCertificates() {
   const [viewCert, setViewCert] = useState<Certificate | null>(null)
   const [viewMode, setViewMode] = useState<'certificate' | 'marksheet'>('certificate')
   const [studentData, setStudentData] = useState<any>(null)
+  const [examResults, setExamResults] = useState<any[]>([])  // ✅ NEW: Store exam results for marksheet
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -187,9 +188,22 @@ export default function AdminCertificates() {
     // Fetch full student data for marksheet
     try {
       const student = await api.getStudent(cert.studentId)
-      setStudentData(student)
+      setStudentData((student as any)?.student || student)
     } catch {
       setStudentData(null)
+    }
+    // ✅ NEW: Fetch actual exam results for this student
+    try {
+      const results = await api.listExamResults({ studentId: cert.studentId })
+      const filteredResults = ((results as any)?.results || [])
+        .filter((r: any) => r.exam?.courseId === cert.courseId || r.exam?.course?.id === cert.courseId)
+      const latestByExam = new Map<string, any>()
+      filteredResults.forEach((r: any) => {
+        if (!latestByExam.has(r.examId)) latestByExam.set(r.examId, r)
+      })
+      setExamResults(Array.from(latestByExam.values()))
+    } catch {
+      setExamResults([])
     }
   }
 
@@ -270,6 +284,16 @@ export default function AdminCertificates() {
       })
       printHTML(html)
     } else {
+      // ✅ FIX: Convert exam results to subjectMarks format
+      const subjectMarksFromExam = examResults.map((result: any) => ({
+        name: result.exam?.title || 'Exam Result',
+        theoryTotal: Number(result.exam?.totalMarks) || 100,
+        theoryObtained: Number(result.score) || 0,
+        practicalTotal: 0,
+        practicalObtained: 0,
+        totalObtained: Number(result.score) || 0,
+      }))
+
       const html = generateMarksheetHTML({
         studentName: viewCert.student?.studentName || '',
         fatherName: studentData?.fatherName || '',
@@ -290,6 +314,7 @@ export default function AdminCertificates() {
             return []
           }
         })(),
+        subjectMarks: subjectMarksFromExam.length > 0 ? subjectMarksFromExam : undefined,  // ✅ NEW: Pass actual exam marks
       })
       printHTML(html)
     }
@@ -762,6 +787,14 @@ export default function AdminCertificates() {
                             return []
                           }
                         })(),
+                        subjectMarks: examResults.length > 0 ? examResults.map((result: any) => ({
+                          name: result.exam?.title || 'Exam Result',
+                          theoryTotal: Number(result.exam?.totalMarks) || 100,
+                          theoryObtained: Number(result.score) || 0,
+                          practicalTotal: 0,
+                          practicalObtained: 0,
+                          totalObtained: Number(result.score) || 0,
+                        })) : undefined,
                       }}
                     />
                   </div>

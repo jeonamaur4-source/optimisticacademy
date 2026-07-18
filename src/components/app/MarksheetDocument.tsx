@@ -25,7 +25,6 @@ type MarksheetData = {
   session?: string
   image?: string | null
   modules?: { name: string; subjects: string[] }[]
-  // NEW: Actual exam marks from database
   subjectMarks?: SubjectMark[]
 }
 
@@ -36,41 +35,56 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
       certificateNo, accountNo, issueDate, admissionDate, dob, session = '2025-2026', image, modules, subjectMarks,
     } = data
 
-    // Use actual subject marks if provided, otherwise fallback to module subjects with zero marks
-    const subjectRows: { sno: number; subject: string; theoryObt: number; practicalObt: number; total: number }[] = []
+    const subjectRows: {
+      sno: number
+      subject: string
+      theoryTotal: number
+      theoryObt: number
+      practicalTotal: number
+      practicalObt: number
+      total: number
+    }[] = []
 
     if (subjectMarks && subjectMarks.length > 0) {
-      // ✅ FIX: Use actual exam marks from database
       subjectMarks.forEach((mark, i) => {
-        const theoryObt = mark.theoryObtained ?? 0
-        const practicalObt = mark.practicalObtained ?? 0
-        const total = mark.totalObtained ?? (theoryObt + practicalObt)
+        const theoryTotal = Math.max(0, Number(mark.theoryTotal) || 0)
+        const practicalTotal = Math.max(0, Number(mark.practicalTotal) || 0)
+        const theoryObt = Math.max(0, Number(mark.theoryObtained) || 0)
+        const practicalObt = Math.max(0, Number(mark.practicalObtained) || 0)
+        const total = mark.totalObtained !== undefined
+          ? Math.max(0, Number(mark.totalObtained) || 0)
+          : theoryObt + practicalObt
+
         subjectRows.push({
           sno: i + 1,
           subject: mark.name,
+          theoryTotal,
           theoryObt,
+          practicalTotal,
           practicalObt,
           total,
         })
       })
     } else if (modules && modules.length > 0) {
-      // Fallback: Use module subjects but show 0 marks (no exam data available)
-      const allSubjects: string[] = []
-      modules.forEach((m) => m.subjects.forEach((s) => allSubjects.push(s)))
-
-      allSubjects.forEach((subject, i) => {
+      let i = 0
+      modules.forEach((m) => m.subjects.forEach((subject) => {
         subjectRows.push({
-          sno: i + 1,
+          sno: ++i,
           subject,
+          theoryTotal: 100,
           theoryObt: 0,
+          practicalTotal: 0,
           practicalObt: 0,
           total: 0,
         })
-      })
+      }))
     }
 
     const grandTotal = subjectRows.reduce((sum, r) => sum + r.total, 0)
-    const maxTotal = subjectRows.length * 100 || 100
+    const maxTotal = subjectRows.reduce(
+      (sum, r) => sum + r.theoryTotal + r.practicalTotal,
+      0,
+    ) || 100
     const percentage = subjectRows.length > 0 ? Math.round((grandTotal / maxTotal) * 100) : 0
     const grade = percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B+' : percentage >= 60 ? 'B' : percentage >= 50 ? 'C' : 'D'
     const result = percentage >= 40 ? 'PASS' : 'FAIL'
@@ -192,9 +206,9 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
                   <tr key={r.sno}>
                     <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold' }}>{r.sno}</td>
                     <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'left' }}>{r.subject}</td>
-                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center' }}>60</td>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center' }}>{r.theoryTotal}</td>
                     <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 600, color: '#1a6b1a' }}>{r.theoryObt}</td>
-                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center' }}>40</td>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center' }}>{r.practicalTotal}</td>
                     <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 600, color: '#1a6b1a' }}>{r.practicalObt}</td>
                     <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold', background: 'transparent' }}>{r.total}</td>
                   </tr>
@@ -204,9 +218,8 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
               </tbody>
               <tfoot>
                 <tr style={{ background: '#d4a017', color: '#fff' }}>
-                  <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'right', fontWeight: 'bold', fontSize: '10pt' }} colSpan={5}>GRAND TOTAL</td>
-                  <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold', fontSize: '10pt' }}>{maxTotal}</td>
-                  <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold', fontSize: '10pt' }}>{grandTotal}</td>
+                  <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'right', fontWeight: 'bold', fontSize: '10pt' }} colSpan={6}>GRAND TOTAL</td>
+                  <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold', fontSize: '10pt' }}>{grandTotal} / {maxTotal}</td>
                 </tr>
               </tfoot>
             </table>

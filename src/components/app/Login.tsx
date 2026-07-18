@@ -40,15 +40,6 @@ export default function Login() {
     }
   }
 
-  const fillAdmin = () => {
-    setEmail('admin@optimisticacademy.com')
-    setPassword('admin123')
-  }
-  const fillStudent = () => {
-    setEmail('rajwinder@student.com')
-    setPassword('student123')
-  }
-
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-orange-50 via-amber-50 to-white">
       {/* Header */}
@@ -149,30 +140,6 @@ export default function Login() {
               </p>
             </div>
 
-            {/* Demo credentials */}
-            <div className="mt-6 pt-6 border-t border-gray-100">
-              <p className="text-xs text-center text-gray-500 mb-3 font-medium">Demo Credentials (click to fill)</p>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={fillAdmin}
-                  className="p-3 rounded-lg border border-orange-200 bg-orange-50 hover:bg-orange-100 transition-colors text-left"
-                >
-                  <div className="text-xs font-bold text-orange-700 mb-1">ADMIN</div>
-                  <div className="text-xs text-gray-600 truncate">admin@optimistic...</div>
-                  <div className="text-xs text-gray-600">admin123</div>
-                </button>
-                <button
-                  type="button"
-                  onClick={fillStudent}
-                  className="p-3 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 transition-colors text-left"
-                >
-                  <div className="text-xs font-bold text-emerald-700 mb-1">STUDENT</div>
-                  <div className="text-xs text-gray-600 truncate">rajwinder@...</div>
-                  <div className="text-xs text-gray-600">student123</div>
-                </button>
-              </div>
-            </div>
           </CardContent>
         </Card>
       </div>

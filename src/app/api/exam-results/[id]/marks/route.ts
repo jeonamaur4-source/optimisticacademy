@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getSessionFromRequest } from '@/lib/auth'
+import { ensureCertificateForPassedExam } from '@/lib/certificateUtils'
 
 // PUT /api/exam-results/[id]/marks - admin only - edit marks
 export async function PUT(
@@ -16,23 +17,36 @@ export async function PUT(
 
     const { id } = await params
     const body = await req.json()
-    const { score, status, theoryMarks, practicalMarks } = body
+    const { score } = body
 
-    const existing = await db.examResult.findUnique({ where: { id } })
+    const existing = await db.examResult.findUnique({ where: { id }, include: { exam: true } })
     if (!existing) {
       return Response.json({ error: 'Result not found' }, { status: 404 })
     }
 
+    const nextScore = score !== undefined
+      ? Math.max(0, Number(score) || 0)
+      : existing.score
+    const totalMarks = Math.max(1, existing.exam?.totalMarks || 1)
+    const nextStatus = nextScore >= totalMarks * 0.4 ? 'PASS' : 'FAIL'
+
     const updated = await db.examResult.update({
       where: { id },
       data: {
-        ...(score !== undefined && { score }),
-        ...(status !== undefined && { status }),
+        score: nextScore,
+        status: nextStatus,
       },
       include: { exam: true, student: true },
     })
 
-    return Response.json({ result: updated })
+    const certificate = await ensureCertificateForPassedExam({
+      studentId: updated.studentId,
+      courseId: updated.exam.courseId,
+      score: updated.score,
+      totalMarks: updated.exam.totalMarks,
+    })
+
+    return Response.json({ result: updated, certificate })
   } catch (err) {
     console.error('PUT /api/exam-results/[id]/marks error:', err)
     return Response.json({ error: 'Failed to update marks' }, { status: 500 })
