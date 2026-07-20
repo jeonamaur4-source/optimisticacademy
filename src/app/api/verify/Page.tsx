@@ -31,7 +31,15 @@ type VerifiedData = {
 
 export default function VerifyPage() {
   const searchParams = useSearchParams()
-  const [enrollmentNo, setEnrollmentNo] = useState(searchParams.get('verify') || searchParams.get('enrollment') || '')
+  
+  // ✅ FIXED: Check multiple possible URL parameter names
+  const urlEnrollment = searchParams.get('verify') || 
+                        searchParams.get('accountNo') || 
+                        searchParams.get('enrollment') ||
+                        searchParams.get('enr') ||
+                        searchParams.get('id')
+  
+  const [enrollmentNo, setEnrollmentNo] = useState(urlEnrollment || '')
   const [loading, setLoading] = useState(false)
   const [verified, setVerified] = useState<VerifiedData | null>(null)
   const [error, setError] = useState('')
@@ -39,8 +47,11 @@ export default function VerifyPage() {
 
   // Auto-verify if enrollment number in URL
   useEffect(() => {
-    if (enrollmentNo) {
-      handleVerify()
+    if (urlEnrollment && urlEnrollment.trim()) {
+      // Small delay to ensure page is ready
+      setTimeout(() => {
+        handleVerify()
+      }, 500)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -56,8 +67,15 @@ export default function VerifyPage() {
     setVerified(null)
 
     try {
-      // Call verification API
-      const res = await fetch(`/api/verify?accountNo=${encodeURIComponent(enrollmentNo.trim())}`)
+      // Call verification API - try multiple endpoints
+      let res
+      try {
+        res = await fetch(`/api/verify?accountNo=${encodeURIComponent(enrollmentNo.trim())}`)
+      } catch {
+        // Fallback: try with certificate number
+        res = await fetch(`/api/verify?certificateNo=${encodeURIComponent(enrollmentNo.trim())}`)
+      }
+      
       const data = await res.json()
 
       if (!res.ok || data.error) {
@@ -68,7 +86,7 @@ export default function VerifyPage() {
       setVerified(data)
       toast.success('Certificate verified successfully!')
     } catch (err: any) {
-      setError(err.message || 'Verification failed')
+      setError(err.message || 'Verification failed. Please check your internet connection.')
     } finally {
       setLoading(false)
     }
@@ -140,6 +158,18 @@ export default function VerifyPage() {
             <p className="text-sm text-gray-500 mt-3 text-center">
               Scan QR code on certificate or enter enrollment number to verify
             </p>
+            
+            {/* Show detected enrollment if from QR */}
+            {urlEnrollment && (
+              <div className="mt-3 p-3 bg-blue-50 rounded-lg text-center">
+                <span className="text-sm text-blue-700">
+                  🔍 Detected from QR Code: <strong>{urlEnrollment}</strong>
+                </span>
+                {!verified && !error && !loading && (
+                  <p className="text-xs text-blue-500 mt-1">Verifying automatically...</p>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -153,6 +183,13 @@ export default function VerifyPage() {
               <p className="text-sm text-gray-500 mt-2">
                 Please check the enrollment number and try again
               </p>
+              <Button 
+                onClick={() => setError('')}
+                variant="outline"
+                className="mt-4"
+              >
+                Try Again
+              </Button>
             </CardContent>
           </Card>
         )}
@@ -167,7 +204,7 @@ export default function VerifyPage() {
             </div>
 
             {/* Mode Toggle */}
-            <div className="flex justify-center gap-2">
+            <div className="flex justify-center gap-2 flex-wrap">
               <Button
                 size="sm"
                 variant={viewMode === 'info' ? 'default' : 'outline'}
@@ -281,6 +318,27 @@ export default function VerifyPage() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Modules/Subjects Display */}
+                  {(verified.modules && verified.modules.length > 0) && (
+                    <div className="mt-6 pt-6 border-t">
+                      <h3 className="font-semibold text-gray-700 mb-4">Course Modules & Subjects</h3>
+                      <div className="grid gap-3">
+                        {verified.modules.map((mod: any, idx: number) => (
+                          <div key={idx} className="bg-gray-50 rounded-lg p-4">
+                            <h4 className="font-semibold text-orange-700 mb-2">{mod.name}</h4>
+                            <div className="flex flex-wrap gap-2">
+                              {mod.subjects?.map((sub: string, sIdx: number) => (
+                                <Badge key={sIdx} variant="secondary" className="bg-white text-gray-700">
+                                  {sub}
+                                </Badge>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Exam Results Summary */}
                   {verified.examResults && verified.examResults.length > 0 && (
