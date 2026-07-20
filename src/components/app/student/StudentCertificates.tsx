@@ -44,7 +44,6 @@ export default function StudentCertificates() {
   const [viewCert, setViewCert] = useState<Certificate | null>(null)
   const [viewMode, setViewMode] = useState<'certificate' | 'marksheet'>('certificate')
   const [studentData, setStudentData] = useState<any>(null)
-  const [examResults, setExamResults] = useState<any[]>([])
 
   useEffect(() => {
     if (!user?.studentId) return
@@ -89,15 +88,11 @@ export default function StudentCertificates() {
     setViewMode('certificate')
     try {
       if (user?.studentId) {
-        const studentRes = await api.getStudent(user.studentId)
-        const student = studentRes?.student || studentRes
-        setStudentData(student)
-        const resultsRes = await api.listExamResults({ studentId: user.studentId })
-        setExamResults(resultsRes?.results || [])
+        const response = await api.getStudent(user.studentId)
+        setStudentData((response as any)?.student || response)
       }
     } catch {
       setStudentData(null)
-      setExamResults([])
     }
   }
 
@@ -241,7 +236,7 @@ export default function StudentCertificates() {
                             return []
                           }
                         })(),
-                        examResults,
+                        examResults: studentData?.examResults?.filter((r: any) => r.exam?.courseId === viewCert.courseId) || [],
                       }}
                     />
                   </div>
@@ -294,7 +289,7 @@ export default function StudentCertificates() {
                             return []
                           }
                         })(),
-                        examResults,
+                        examResults: studentData?.examResults?.filter((r: any) => r.exam?.courseId === viewCert.courseId) || [],
                       }))
                     }
                   }}

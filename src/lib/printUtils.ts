@@ -313,80 +313,43 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
-  // Course modules are authoritative. One row = one course module.
-  // Exam results are matched to modules by module/exam name.
-  const normalize = (value: unknown) =>
-    String(value ?? '')
-      .trim()
-      .toLowerCase()
-      .replace(/module\s*\d+\s*[:\-.]?\s*/g, '')
-      .replace(/[^a-z0-9]+/g, ' ')
-      .trim()
-
-  const courseModules = (Array.isArray(data.modules) ? data.modules : [])
-    .map((m: any) => {
-      if (typeof m === 'string') return { name: m }
-      return { name: m?.name || m?.title || m?.moduleName || '' }
+  const results = data.examResults || []
+  const clean = (v: unknown) => String(v || '').trim().toLowerCase()
+  const num = (v: unknown) => Number.isFinite(Number(v)) ? Number(v) : 0
+  const moduleRows = (data.modules || []).map((m, i) => {
+    const moduleName = String(m?.name || `Module ${i + 1}`)
+    const key = clean(moduleName)
+    const matches = results.filter((r) => {
+      const title = clean(r.exam?.title)
+      if (!title) return false
+      if (title === key || title.includes(key) || key.includes(title)) return true
+      const words = key.split(/[^a-z0-9]+/).filter((w) => w.length > 2)
+      return words.length > 0 && words.filter((w) => title.includes(w)).length >= Math.min(2, words.length)
     })
-    .filter((m: any) => m.name)
-
-  const latestByExam = new Map<string, NonNullable<MarksheetData['examResults']>[number]>()
-  for (const r of Array.isArray(data.examResults) ? data.examResults : []) {
-    const key = r.exam?.id || r.exam?.title || ''
-    if (!key) continue
-    const prev = latestByExam.get(key)
-    if (!prev || new Date(r.takenAt || 0).getTime() > new Date(prev.takenAt || 0).getTime()) {
-      latestByExam.set(key, r)
+    let theoryTotal = 0, theoryObt = 0, practicalTotal = 0, practicalObt = 0
+    for (const r of matches) {
+      const title = clean(r.exam?.title)
+      const total = num(r.exam?.totalMarks)
+      const obtained = Math.max(0, Math.min(num(r.score), total || num(r.score)))
+      if (title.includes('practical') || title.includes('lab') || title.includes('viva')) { practicalTotal += total; practicalObt += obtained }
+      else { theoryTotal += total; theoryObt += obtained }
     }
-  }
-  const results = Array.from(latestByExam.values())
-  const usedResults = new Set<any>()
-
-  const moduleRows = courseModules.length > 0
-    ? courseModules.map((m: any, i: number) => {
-        const wanted = normalize(m.name)
-        const result = results.find((r: any) => {
-          if (usedResults.has(r)) return false
-          const title = normalize(r.exam?.title)
-          return title === wanted || title.includes(wanted) || wanted.includes(title)
-        })
-        if (result) usedResults.add(result)
-        const max = result ? Number(result.exam?.totalMarks || 100) : 100
-        const obtained = result ? Math.max(0, Number(result.score || 0)) : 0
-        return {
-          sno: i + 1,
-          module: m.name,
-          max,
-          obtained,
-          total: obtained,
-          status: result?.status || 'PENDING',
-        }
-      })
-    : results.map((r: any, i: number) => ({
-        sno: i + 1,
-        module: r.exam?.title || `Module ${i + 1}`,
-        max: Number(r.exam?.totalMarks || 100),
-        obtained: Math.max(0, Number(r.score || 0)),
-        total: Math.max(0, Number(r.score || 0)),
-        status: r.status || 'FAIL',
-      }))
-
+    return { sno: i + 1, module: moduleName, subjects: Array.isArray(m.subjects) ? m.subjects.filter(Boolean).join(', ') : '', theoryTotal, theoryObt, practicalTotal, practicalObt, total: theoryTotal + practicalTotal, obtained: theoryObt + practicalObt }
+  })
   const subjectRows = moduleRows.length > 0
-    ? moduleRows.map((r: any) => `<tr>
+    ? moduleRows.map((r) => `<tr>
           <td class="td-sno">${r.sno}</td>
-          <td class="td-subject">${r.module}</td>
-          <td>${r.max}</td>
-          <td class="td-obt">${r.obtained}</td>
-          <td>-</td><td>-</td>
-          <td class="td-total">${r.total}</td>
+          <td class="td-subject"><b>${r.module}</b>${r.subjects ? `<div style="font-size:7pt;color:#555">(${r.subjects})</div>` : ''}</td>
+          <td>${r.theoryTotal || '-'}</td><td class="td-obt">${r.theoryTotal ? r.theoryObt : '-'}</td>
+          <td>${r.practicalTotal || '-'}</td><td class="td-obt">${r.practicalTotal ? r.practicalObt : '-'}</td>
+          <td class="td-total">${r.total || '-'}</td><td class="td-total">${r.obtained}</td>
         </tr>`).join('')
-    : `<tr><td colspan="7" style="padding:4mm;text-align:center;color:#999;">No module results available</td></tr>`
-
-  const grandTotal = moduleRows.reduce((sum: number, r: any) => sum + r.obtained, 0)
-  const maxTotal = moduleRows.reduce((sum: number, r: any) => sum + r.max, 0) || 100
-  const percentage = moduleRows.length > 0 ? Math.round((grandTotal / maxTotal) * 100) : 0
+    : `<tr><td colspan="8" style="padding:4mm;text-align:center;color:#999;">No modules defined</td></tr>`
+  const grandTotal = moduleRows.reduce((sum, r) => sum + r.total, 0)
+  const grandObtained = moduleRows.reduce((sum, r) => sum + r.obtained, 0)
+  const percentage = grandTotal > 0 ? Math.round((grandObtained / grandTotal) * 10000) / 100 : 0
   const grade = percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B+' : percentage >= 60 ? 'B' : percentage >= 50 ? 'C' : 'D'
-  const result = percentage >= 40 ? 'PASS' : 'FAIL'
+  const result = percentage >= 40 ? 'PASS' : 'FAIL' 
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -567,22 +530,20 @@ export function generateMarksheetHTML(data: MarksheetData): string {
         <table>
           <thead>
             <tr>
-              <th>S.No</th><th>Module</th>
-              <th colspan="2">Theory</th><th colspan="2">Practical</th><th>Total</th>
+              <th rowspan="2">S.No</th><th rowspan="2">Module (Subjects)</th>
+              <th colspan="2">Theory</th><th colspan="2">Practical</th><th rowspan="2">Total</th><th rowspan="2">Obt.</th>
             </tr>
             <tr>
-              <th></th><th></th>
               <th style="font-size:7pt;">Total</th><th style="font-size:7pt;">Obt.</th>
               <th style="font-size:7pt;">Total</th><th style="font-size:7pt;">Obt.</th>
-              <th></th>
             </tr>
           </thead>
           <tbody>${subjectRows}</tbody>
           <tfoot>
             <tr class="ms-total-row">
-              <td colspan="5" class="ms-grand-label">GRAND TOTAL</td>
-              <td>${maxTotal}</td>
+              <td colspan="6" class="ms-grand-label">GRAND TOTAL</td>
               <td>${grandTotal}</td>
+              <td>${grandObtained}</td>
             </tr>
           </tfoot>
         </table>

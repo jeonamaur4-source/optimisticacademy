@@ -54,6 +54,7 @@ import {
   Clock,
   Users,
   Loader2,
+  Download,
 } from 'lucide-react'
 
 type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE'
@@ -262,6 +263,28 @@ export default function AdminAttendance() {
     }
   }
 
+
+  const exportStudentAttendance = () => {
+    if (!filterStudentId || filterStudentId === 'all') {
+      toast.error('Please select a student first')
+      return
+    }
+    const student = students.find((s) => s.id === filterStudentId)
+    if (!student) return
+    const rows = records.filter((r) => r.studentId === student.id)
+    const csv = [
+      ['Student Name', 'Account No.', 'Date', 'Status', 'Note'],
+      ...rows.map((r) => [student.studentName, student.accountNo, r.date, r.status, r.note || '']),
+    ].map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${student.studentName.replace(/[^a-z0-9]+/gi, '_')}_attendance.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   const presentCount = records.filter((r) => r.status === 'PRESENT').length
   const absentCount = records.filter((r) => r.status === 'ABSENT').length
   const lateCount = records.filter((r) => r.status === 'LATE').length
@@ -272,13 +295,18 @@ export default function AdminAttendance() {
         title="Attendance Management"
         subtitle="Mark and track daily student attendance"
         action={
-          <Button
+          <div className="flex gap-2">
+            <Button onClick={exportStudentAttendance} variant="outline" className="gap-1">
+              <Download className="w-4 h-4" /> EXPORT STUDENT
+            </Button>
+            <Button
             onClick={openMarkDialog}
             className="bg-green-600 hover:bg-green-700 text-white"
           >
             <Plus className="w-4 h-4 mr-1" />
             MARK ATTENDANCE
           </Button>
+          </div>
         }
       />
 
