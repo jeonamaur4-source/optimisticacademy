@@ -55,6 +55,8 @@ import {
   ChevronRight,
   Hash,
   FileText,
+  Save,
+  X,
 } from 'lucide-react'
 import { CertificateDocument } from '@/components/app/CertificateDocument'
 import { MarksheetDocument } from '@/components/app/MarksheetDocument'
@@ -73,6 +75,17 @@ type Certificate = {
   updatedAt: string
   student?: { id: string; studentName: string; accountNo: string; email: string }
   course?: { id: string; courseName: string }
+}
+
+type EditableMark = {
+  id?: string        // exam result ID if exists
+  name: string       // Subject name
+  moduleName: string // Module name for display
+  theoryTotal: number
+  theoryObtained: number
+  practicalTotal: number
+  practicalObtained: number
+  totalObtained: number
 }
 
 const GRADES = ['A+', 'A', 'B+', 'B', 'C']
@@ -104,6 +117,10 @@ export default function AdminCertificates() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
+  // ✅ NEW: Edit Marks Dialog state
+  const [marksEditOpen, setMarksEditOpen] = useState(false)
+  const [editableMarks, setEditableMarks] = useState<EditableMark[]>([])
+
   // Form state (create)
   const [form, setForm] = useState({
     studentId: '',
@@ -124,7 +141,7 @@ export default function AdminCertificates() {
   const [viewCert, setViewCert] = useState<Certificate | null>(null)
   const [viewMode, setViewMode] = useState<'certificate' | 'marksheet'>('certificate')
   const [studentData, setStudentData] = useState<any>(null)
-  const [examResults, setExamResults] = useState<any[]>([])  // ✅ NEW: Store exam results for marksheet
+  const [examResults, setExamResults] = useState<any[]>([])  // Store exam results for marksheet
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -192,12 +209,108 @@ export default function AdminCertificates() {
     } catch {
       setStudentData(null)
     }
-    // ✅ NEW: Fetch actual exam results for this student
+    // Fetch actual exam results for this student
     try {
       const results = await api.listExamResults({ studentId: cert.studentId })
       setExamResults((results as any)?.results || [])
     } catch {
       setExamResults([])
+    }
+  }
+
+  // ✅ NEW: Open marks editor with current exam results
+  const openMarksEditor = async () => {
+    if (!viewCert) return
+    
+    // Convert exam results to editable format
+    let marks: EditableMark[] = []
+    
+    if (examResults.length > 0) {
+      marks = examResults.map((result: any) => ({
+        id: result.id,
+        name: result.exam?.title || result.exam?.course?.courseName || 'Subject',
+        moduleName: result.exam?.moduleName || '',
+        theoryTotal: 60,
+        theoryObtained: Math.round((result.score ?? 0) * 0.6),
+        practicalTotal: 40,
+        practicalObtained: Math.round((result.score ?? 0) * 0.4),
+        totalObtained: result.score ?? 0,
+      }))
+    } else {
+      // If no exam results, create entries from modules
+      const modules = (() => {
+        try {
+          const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
+          return c?.modules ? JSON.parse(c.modules) : []
+        } catch {
+          return []
+        }
+      })()
+      
+      let sno = 1
+      modules.forEach((mod: any) => {
+        mod.subjects?.forEach((sub: string) => {
+          marks.push({
+            name: sub,
+            moduleName: mod.name,
+            theoryTotal: 60,
+            theoryObtained: 0,
+            practicalTotal: 40,
+            practicalObtained: 0,
+            totalObtained: 0,
+          })
+          sno++
+        })
+      })
+    }
+    
+    setEditableMarks(marks)
+    setMarksEditOpen(true)
+  }
+
+  // ✅ NEW: Update a single mark field
+  const updateMark = (index: number, field: keyof EditableMark, value: number) => {
+    setEditableMarks(prev => {
+      const updated = [...prev]
+      updated[index] = { ...updated[index], [field]: value }
+      // Auto-calculate total
+      updated[index].totalObtained = updated[index].theoryObtained + updated[index].practicalObtained
+      return updated
+    })
+  }
+
+  // ✅ NEW: Save edited marks
+  const handleSaveMarks = async () => {
+    if (!viewCert) return
+    setSubmitting(true)
+    
+    try {
+      // Call API to save/update exam results
+      await api.updateExamMarks({
+        studentId: viewCert.studentId,
+        courseId: viewCert.courseId,
+        marks: editableMarks.map(m => ({
+          subjectName: m.name,
+          moduleName: m.moduleName,
+          theoryTotal: m.theoryTotal,
+          theoryObtained: m.theoryObtained,
+          practicalTotal: m.practicalTotal,
+          practicalObtained: m.practicalObtained,
+          totalObtained: m.totalObtained,
+        })),
+      })
+      
+      toast.success('Marks updated successfully!')
+      setMarksEditOpen(false)
+      
+      // Refresh exam results
+      const results = await api.listExamResults({ studentId: viewCert.studentId })
+      setExamResults((results as any)?.results || [])
+      
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to save marks')
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -278,15 +391,20 @@ export default function AdminCertificates() {
       })
       printHTML(html)
     } else {
-      // ✅ FIX: Convert exam results to subjectMarks format
-      const subjectMarksFromExam = examResults.map((result: any) => ({
-        name: result.exam?.title || result.exam?.course?.courseName || 'Subject',
-        theoryTotal: 60,
-        theoryObtained: result.marks ?? Math.floor((result.percentage || 0) * 0.6),
-        practicalTotal: 40,
-        practicalObtained: result.practicalMarks ?? Math.floor((result.percentage || 0) * 0.4),
-        totalObtained: result.marks ?? result.percentage ?? 0,
-      }))
+      // Convert exam results to subjectMarks format with module names
+      const subjectMarksFromExam = examResults.map((result: any) => {
+        const totalMarks = result.exam?.totalMarks || 100
+        const obtainedMarks = result.score ?? 0
+        return {
+          name: result.exam?.title || result.exam?.course?.courseName || 'Subject',
+          moduleName: result.exam?.moduleName || '',
+          theoryTotal: 60,
+          theoryObtained: Math.round(obtainedMarks * 0.6),
+          practicalTotal: 40,
+          practicalObtained: Math.round(obtainedMarks * 0.4),
+          totalObtained: obtainedMarks,
+        }
+      })
 
       const html = generateMarksheetHTML({
         studentName: viewCert.student?.studentName || '',
@@ -308,7 +426,7 @@ export default function AdminCertificates() {
             return []
           }
         })(),
-        subjectMarks: subjectMarksFromExam.length > 0 ? subjectMarksFromExam : undefined,  // ✅ NEW: Pass actual exam marks
+        subjectMarks: subjectMarksFromExam.length > 0 ? subjectMarksFromExam : undefined,
       })
       printHTML(html)
     }
@@ -330,7 +448,7 @@ export default function AdminCertificates() {
     <div>
       <PageHeader
         title="Certificates Management"
-        subtitle="Generate, view, print, and manage student completion certificates"
+        subtitle="Generate, view, print, edit marks, and manage student completion certificates"
         action={
           <Button
             onClick={openCreate}
@@ -730,6 +848,18 @@ export default function AdminCertificates() {
                   <FileText className="w-4 h-4 mr-1" />
                   Marksheet
                 </Button>
+                {/* ✅ NEW: Edit Marks button (only show in marksheet mode) */}
+                {viewMode === 'marksheet' && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={openMarksEditor}
+                    className="text-purple-600 border-purple-300 hover:bg-purple-50"
+                  >
+                    <Pencil className="w-4 h-4 mr-1" />
+                    Edit Marks
+                  </Button>
+                )}
               </div>
 
               {/* Certificate Document */}
@@ -781,14 +911,15 @@ export default function AdminCertificates() {
                             return []
                           }
                         })(),
-                        // ✅ NEW: Pass actual exam marks from database
+                        // Pass actual exam marks with correct field names
                         subjectMarks: examResults.length > 0 ? examResults.map((result: any) => ({
                           name: result.exam?.title || result.exam?.course?.courseName || 'Subject',
+                          moduleName: result.exam?.moduleName || '',
                           theoryTotal: 60,
-                          theoryObtained: result.marks ?? Math.floor((result.percentage || 0) * 0.6),
+                          theoryObtained: Math.round((result.score ?? 0) * 0.6),
                           practicalTotal: 40,
-                          practicalObtained: result.practicalMarks ?? Math.floor((result.percentage || 0) * 0.4),
-                          totalObtained: result.marks ?? result.percentage ?? 0,
+                          practicalObtained: Math.round((result.score ?? 0) * 0.4),
+                          totalObtained: result.score ?? 0,
                         })) : undefined,
                       }}
                     />
@@ -815,6 +946,149 @@ export default function AdminCertificates() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* ✅ NEW: Edit Marks Dialog */}
+      <Dialog open={marksEditOpen} onOpenChange={setMarksEditOpen}>
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-left flex items-center gap-2">
+              <Pencil className="w-5 h-5 text-purple-600" />
+              EDIT MARKS - MODULE WISE
+            </DialogTitle>
+            <DialogDescription className="text-left">
+              Edit Theory and Practical marks for each subject. Changes will be saved immediately.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {/* Student Info Header */}
+            <div className="bg-gray-50 rounded-lg p-4 flex items-center justify-between">
+              <div>
+                <p className="font-semibold text-gray-800">{viewCert?.student?.studentName}</p>
+                <p className="text-sm text-gray-500">Enrollment: {viewCert?.student?.accountNo} | Course: {viewCert?.course?.courseName}</p>
+              </div>
+              <Badge className="bg-purple-100 text-purple-700">
+                {editableMarks.length} Subjects
+              </Badge>
+            </div>
+
+            {/* Marks Table - Editable */}
+            <div className="border rounded-lg overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-purple-50">
+                    <TableHead className="w-12">#</TableHead>
+                    <TableHead>Subject (Module)</TableHead>
+                    <TableHead className="text-center" colSpan={2}>Theory (60)</TableHead>
+                    <TableHead className="text-center" colSpan={2}>Practical (40)</TableHead>
+                    <TableHead className="text-center w-24">Total</TableHead>
+                  </TableRow>
+                  <TableRow className="bg-gray-50">
+                    <TableHead></TableHead>
+                    <TableHead></TableHead>
+                    <TableHead className="text-center text-xs font-normal">Total</TableHead>
+                    <TableHead className="text-center text-xs font-normal">Obtained</TableHead>
+                    <TableHead className="text-center text-xs font-normal">Total</TableHead>
+                    <TableHead className="text-center text-xs font-normal">Obtained</TableHead>
+                    <TableHead></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {editableMarks.map((mark, idx) => (
+                    <TableRow key={idx} className="hover:bg-purple-50/30">
+                      <TableCell className="font-bold text-gray-500">{idx + 1}</TableCell>
+                      <TableCell>
+                        <div className="font-medium text-gray-800">{mark.name}</div>
+                        <div className="text-xs text-gray-500">({mark.moduleName})</div>
+                      </TableCell>
+                      <TableCell className="text-center text-gray-500">{mark.theoryTotal}</TableCell>
+                      <TableCell className="w-24">
+                        <Input
+                          type="number"
+                          min={0}
+                          max={mark.theoryTotal}
+                          value={mark.theoryObtained}
+                          onChange={(e) => updateMark(idx, 'theoryObtained', Math.min(mark.theoryTotal, Math.max(0, Number(e.target.value) || 0)))}
+                          className="text-center h-9"
+                        />
+                      </TableCell>
+                      <TableCell className="text-center text-gray-500">{mark.practicalTotal}</TableCell>
+                      <TableCell className="w-24">
+                        <Input
+                          type="number"
+                          min={0}
+                          max={mark.practicalTotal}
+                          value={mark.practicalObtained}
+                          onChange={(e) => updateMark(idx, 'practicalObtained', Math.min(mark.practicalTotal, Math.max(0, Number(e.target.value) || 0)))}
+                          className="text-center h-9"
+                        />
+                      </TableCell>
+                      <TableCell className="text-center font-bold text-purple-600 bg-purple-50">
+                        {mark.totalObtained}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+
+            {/* Summary */}
+            <div className="grid grid-cols-3 gap-4 bg-gradient-to-r from-purple-50 to-orange-50 rounded-lg p-4">
+              <div className="text-center">
+                <p className="text-xs text-gray-500 uppercase">Grand Total</p>
+                <p className="text-xl font-bold text-gray-800">
+                  {editableMarks.reduce((sum, m) => sum + m.theoryTotal + m.practicalTotal, 0)}
+                </p>
+              </div>
+              <div className="text-center">
+                <p className="text-xs text-gray-500 uppercase">Obtained</p>
+                <p className="text-xl font-bold text-green-600">
+                  {editableMarks.reduce((sum, m) => sum + m.totalObtained, 0)}
+                </p>
+              </div>
+              <div className="text-center">
+                <p className="text-xs text-gray-500 uppercase">Percentage</p>
+                <p className={`text-xl font-bold ${
+                  ((editableMarks.reduce((sum, m) => sum + m.totalObtained, 0) / (editableMarks.reduce((sum, m) => sum + m.theoryTotal + m.practicalTotal, 0) || 1)) * 100) >= 40 
+                    ? 'text-green-600' 
+                    : 'text-red-600'
+                }`}>
+                  {Math.round((editableMarks.reduce((sum, m) => sum + m.totalObtained, 0) / (editableMarks.reduce((sum, m) => sum + m.theoryTotal + m.practicalTotal, 0) || 1)) * 100)}%
+                </p>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex justify-end gap-2 pt-3 border-t">
+              <Button
+                variant="outline"
+                onClick={() => setMarksEditOpen(false)}
+                disabled={submitting}
+              >
+                <X className="w-4 h-4 mr-1" />
+                Cancel
+              </Button>
+              <Button
+                onClick={handleSaveMarks}
+                disabled={submitting}
+                className="bg-gradient-to-r from-purple-500 to-pink-600 text-white"
+              >
+                {submitting ? (
+                  <span className="flex items-center gap-2">
+                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    Saving...
+                  </span>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4 mr-1" />
+                    Save Marks
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
 

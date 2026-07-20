@@ -15,6 +15,7 @@ export type CertificateData = {
 
 export type SubjectMark = {
   name: string
+  moduleName?: string  // Module name for display in brackets
   theoryTotal?: number
   theoryObtained?: number
   practicalTotal?: number

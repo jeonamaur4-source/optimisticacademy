@@ -314,51 +314,64 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
-  // ✅ FIX: Build subject rows - use actual exam marks if provided
+  // ✅ FIX: Build subject rows - show ALL subjects with module name in brackets
   let subjectRows: string
   let grandTotal: number
   let maxTotal: number
 
   if (data.subjectMarks && data.subjectMarks.length > 0) {
-    // ✅ USE ACTUAL EXAM MARKS FROM DATABASE
+    // ✅ USE ACTUAL EXAM MARKS FROM DATABASE - with module name in brackets
     subjectRows = data.subjectMarks.map((mark, i) => {
       const theoryObt = mark.theoryObtained ?? 0
+      const theoryTotal = mark.theoryTotal ?? 60
       const practicalObt = mark.practicalObtained ?? 0
+      const practicalTotal = mark.practicalTotal ?? 40
       const total = mark.totalObtained ?? (theoryObt + practicalObt)
+      
+      // Format: "Subject Name (Module Name)" or just "Subject Name"
+      const displayName = mark.moduleName 
+        ? `${mark.name} (${mark.moduleName})` 
+        : mark.name
+        
       return `<tr>
         <td class="td-sno">${i + 1}</td>
-        <td class="td-subject">${mark.name}</td>
-        <td>${mark.theoryTotal ?? 60}</td>
+        <td class="td-subject">${displayName}</td>
+        <td>${theoryTotal}</td>
         <td class="td-obt">${theoryObt}</td>
-        <td>${mark.practicalTotal ?? 40}</td>
+        <td>${practicalTotal}</td>
         <td class="td-obt">${practicalObt}</td>
         <td class="td-total">${total}</td>
       </tr>`
     }).join('')
     
     grandTotal = data.subjectMarks.reduce((sum, m) => sum + (m.totalObtained ?? (m.theoryObtained ?? 0) + (m.practicalObtained ?? 0)), 0)
-    maxTotal = data.subjectMarks.length * 100 || 100
+    maxTotal = data.subjectMarks.reduce((sum, m) => sum + ((m.theoryTotal ?? 60) + (m.practicalTotal ?? 40)), 0) || 100
   } else if (data.modules && data.modules.length > 0) {
-    // FALLBACK: Use module subjects but show 0 marks (no exam data available)
-    const allSubjects: string[] = []
-    data.modules.forEach((m) => m.subjects.forEach((s) => allSubjects.push(s)))
+    // FALLBACK: Show ALL module subjects with module name in brackets
+    let sno = 1
+    const rows: string[] = []
     
-    subjectRows = allSubjects.map((subject, i) => {
-      return `<tr>
-        <td class="td-sno">${i + 1}</td>
-        <td class="td-subject">${subject}</td>
-        <td>60</td>
-        <td class="td-obt">-</td>
-        <td>40</td>
-        <td class="td-obt">-</td>
-        <td class="td-total">-</td>
-      </tr>`
-    }).join('')
+    data.modules.forEach((mod) => {
+      mod.subjects.forEach((sub) => {
+        // Format: "Subject Name (Module Name)"
+        const displayName = `${sub} (${mod.name})`
+        rows.push(`<tr>
+          <td class="td-sno">${sno++}</td>
+          <td class="td-subject">${displayName}</td>
+          <td>60</td>
+          <td class="td-obt">-</td>
+          <td>40</td>
+          <td class="td-obt">-</td>
+          <td class="td-total">-</td>
+        </tr>`)
+      })
+    })
     
+    subjectRows = rows.join('')
     grandTotal = 0
-    maxTotal = allSubjects.length * 100 || 100
+    maxTotal = (sno - 1) * 100 || 100
   } else {
-    subjectRows = `<tr><td colspan="7" style="padding:4mm;text-align:center;color:#999;">No subjects defined</td></tr>`
+    subjectRows = `<tr><td colspan="7" style="padding:4mm;text-align:center;color:#999;">No subjects defined for this course</td></tr>`
     grandTotal = 0
     maxTotal = 100
   }

@@ -107,6 +107,25 @@ export const api = {
     if (params.examId) q.set('examId', params.examId)
     return apiFetch<any[]>(`/api/exam-results?${q.toString()}`)
   },
+  
+  // ✅ NEW: Update Exam Marks (for admin marks editing)
+  updateExamMarks: (data: {
+    studentId: string;
+    courseId: string;
+    marks: Array<{
+      subjectName: string;
+      moduleName: string;
+      theoryTotal: number;
+      theoryObtained: number;
+      practicalTotal: number;
+      practicalObtained: number;
+      totalObtained: number;
+    }>;
+  }) =>
+    apiFetch('/api/exam-results/update-marks', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 
   // Certificates
   listCertificates: (params: { studentId?: string } = {}) => {

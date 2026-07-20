@@ -4,6 +4,7 @@ import { forwardRef } from 'react'
 
 type SubjectMark = {
   name: string
+  moduleName?: string
   theoryTotal?: number
   theoryObtained?: number
   practicalTotal?: number
@@ -25,7 +26,7 @@ type MarksheetData = {
   session?: string
   image?: string | null
   modules?: { name: string; subjects: string[] }[]
-  // NEW: Actual exam marks from database
+  // Actual exam marks from database
   subjectMarks?: SubjectMark[]
 }
 
@@ -36,42 +37,56 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
       certificateNo, accountNo, issueDate, admissionDate, dob, session = '2025-2026', image, modules, subjectMarks,
     } = data
 
-    // Use actual subject marks if provided, otherwise fallback to module subjects with zero marks
-    const subjectRows: { sno: number; subject: string; theoryObt: number; practicalObt: number; total: number }[] = []
+    // Build subject rows - show ALL subjects with module name in brackets
+    const subjectRows: { sno: number; subject: string; theoryObt: number; theoryTotal: number; practicalObt: number; practicalTotal: number; total: number }[] = []
 
     if (subjectMarks && subjectMarks.length > 0) {
-      // ✅ FIX: Use actual exam marks from database
+      // Use actual exam marks from database
       subjectMarks.forEach((mark, i) => {
         const theoryObt = mark.theoryObtained ?? 0
+        const theoryTotal = mark.theoryTotal ?? 60
         const practicalObt = mark.practicalObtained ?? 0
+        const practicalTotal = mark.practicalTotal ?? 40
         const total = mark.totalObtained ?? (theoryObt + practicalObt)
+        
+        // Format: "Subject Name (Module Name)" or just "Subject Name"
+        const displayName = mark.moduleName 
+          ? `${mark.name} (${mark.moduleName})` 
+          : mark.name
+        
         subjectRows.push({
           sno: i + 1,
-          subject: mark.name,
+          subject: displayName,
           theoryObt,
+          theoryTotal,
           practicalObt,
+          practicalTotal,
           total,
         })
       })
     } else if (modules && modules.length > 0) {
-      // Fallback: Use module subjects but show 0 marks (no exam data available)
-      const allSubjects: string[] = []
-      modules.forEach((m) => m.subjects.forEach((s) => allSubjects.push(s)))
-
-      allSubjects.forEach((subject, i) => {
-        subjectRows.push({
-          sno: i + 1,
-          subject,
-          theoryObt: 0,
-          practicalObt: 0,
-          total: 0,
+      // Fallback: Show all module subjects with module name in brackets
+      let sno = 1
+      modules.forEach((mod) => {
+        mod.subjects.forEach((sub) => {
+          // Format: "Subject Name (Module Name)"
+          const displayName = `${sub} (${mod.name})`
+          subjectRows.push({
+            sno: sno++,
+            subject: displayName,
+            theoryObt: 0,
+            theoryTotal: 60,
+            practicalObt: 0,
+            practicalTotal: 40,
+            total: 0,
+          })
         })
       })
     }
 
     const grandTotal = subjectRows.reduce((sum, r) => sum + r.total, 0)
-    const maxTotal = subjectRows.length * 100 || 100
-    const percentage = subjectRows.length > 0 ? Math.round((grandTotal / maxTotal) * 100) : 0
+    const maxTotal = subjectRows.reduce((sum, r) => sum + r.theoryTotal + r.practicalTotal, 0) || 100
+    const percentage = maxTotal > 0 ? Math.round((grandTotal / maxTotal) * 100) : 0
     const grade = percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B+' : percentage >= 60 ? 'B' : percentage >= 50 ? 'C' : 'D'
     const result = percentage >= 40 ? 'PASS' : 'FAIL'
     const initials = studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
@@ -165,14 +180,14 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             <p><strong>Course Name:</strong> {courseName}</p>
           </div>
 
-          {/* Marks Table */}
+          {/* Marks Table - Shows ALL subjects with Module names in brackets */}
           <div style={{ padding: '0 6mm 3mm' }}>
             <h3 style={{ fontSize: '11pt', fontWeight: 'bold', color: '#1a1a1a', textAlign: 'center', margin: '1mm 0 2mm', textDecoration: 'underline' }}>Statement Of Marks</h3>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '9pt' }}>
               <thead>
                 <tr>
                   <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent' }}>S.No</th>
-                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent' }}>Subject</th>
+                  <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent' }}>Subject (Module)</th>
                   <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent', fontSize: '7pt' }} colSpan={2}>Theory</th>
                   <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent', fontSize: '7pt' }} colSpan={2}>Practical</th>
                   <th style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', background: 'transparent' }}>Total</th>
@@ -192,14 +207,14 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
                   <tr key={r.sno}>
                     <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold' }}>{r.sno}</td>
                     <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'left' }}>{r.subject}</td>
-                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center' }}>60</td>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center' }}>{r.theoryTotal}</td>
                     <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 600, color: '#1a6b1a' }}>{r.theoryObt}</td>
-                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center' }}>40</td>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center' }}>{r.practicalTotal}</td>
                     <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 600, color: '#1a6b1a' }}>{r.practicalObt}</td>
                     <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold', background: 'transparent' }}>{r.total}</td>
                   </tr>
                 )) : (
-                  <tr><td colSpan={7} style={{ border: '1px solid #1a1a1a', padding: '4mm', textAlign: 'center', color: '#999' }}>No subjects defined</td></tr>
+                  <tr><td colSpan={7} style={{ border: '1px solid #1a1a1a', padding: '4mm', textAlign: 'center', color: '#999' }}>No subjects defined for this course</td></tr>
                 )}
               </tbody>
               <tfoot>

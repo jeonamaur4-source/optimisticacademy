@@ -1,128 +1,111 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
+import { getSessionFromRequest } from '@/lib/auth'
 
-// GET /api/verify?cert=TOA-XXXX or ?enroll=XXXX
-// Public route - no auth needed (for QR verification)
-export async function GET(req: NextRequest) {
+// POST /api/exam-results/update-marks - Admin only
+// Allows editing theory and practical marks per subject/module
+export async function POST(req: NextRequest) {
   try {
-    const { searchParams } = new URL(req.url)
-    const certNo = searchParams.get('cert')
-    const enrollNo = searchParams.get('enroll')
-
-    let certificate: any = null
-
-    if (certNo) {
-      certificate = await db.certificate.findFirst({
-        where: { certificateNo: String(certNo).trim() },
-        include: {
-          student: {
-            select: {
-              id: true,
-              studentName: true,
-              fatherName: true,
-              accountNo: true,
-              dob: true,
-              admissionDate: true,
-              mobile: true,
-              email: true,
-              image: true,
-              status: true,
-            },
-          },
-          course: {
-            select: {
-              id: true,
-              courseName: true,
-              courseGroup: true,
-              duration: true,
-              modules: true,
-            },
-          },
-        },
-      })
-    } else if (enrollNo) {
-      const student = await db.student.findFirst({
-        where: { accountNo: String(enrollNo).trim() },
-        include: {
-          certificates: {
-            include: {
-              course: {
-                select: {
-                  id: true,
-                  courseName: true,
-                  courseGroup: true,
-                  duration: true,
-                  modules: true,
-                },
-              },
-            },
-          },
-        },
-      })
-      if (student) {
-        certificate = student.certificates[0]
-          ? {
-              ...student.certificates[0],
-              student: {
-                id: student.id,
-                studentName: student.studentName,
-                fatherName: student.fatherName,
-                accountNo: student.accountNo,
-                dob: student.dob,
-                admissionDate: student.admissionDate,
-                mobile: student.mobile,
-                email: student.email,
-                image: student.image,
-                status: student.status,
-              },
-            }
-          : null
-      }
+    const session = await getSessionFromRequest(req)
+    if (!session) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (session.role !== 'ADMIN') {
+      return Response.json({ error: 'Forbidden - Admin access required' }, { status: 403 })
     }
 
-    if (!certificate) {
+    const body = await req.json()
+    const { studentId, courseId, marks } = body
+
+    if (!studentId || !courseId || !marks || !Array.isArray(marks)) {
       return Response.json(
-        { valid: false, message: 'No certificate found with the provided number' },
-        { status: 404 }
+        { error: 'studentId, courseId, and marks array are required' },
+        { status: 400 }
       )
     }
 
-    if (certificate.status === 'REVOKED') {
-      return Response.json({
-        valid: false,
-        revoked: true,
-        message: 'This certificate has been REVOKED',
-        certificateNo: certificate.certificateNo,
-        studentName: certificate.student?.studentName,
+    // Validate each mark entry
+    for (const mark of marks) {
+      if (!mark.subjectName) {
+        return Response.json({ error: 'Each mark must have a subjectName' }, { status: 400 })
+      }
+    }
+
+    // Get or create exams for this course based on subjects
+    const updatedResults: any[] = []
+
+    for (const mark of marks) {
+      // Find existing exam with matching title for this course
+      let exam = await db.exam.findFirst({
+        where: {
+          courseId,
+          title: mark.subjectName,
+        },
+      })
+
+      // If exam doesn't exist, create it
+      if (!exam) {
+        exam = await db.exam.create({
+          data: {
+            courseId,
+            title: mark.subjectName,
+            moduleName: mark.moduleName || '',
+            totalMarks: mark.theoryTotal + mark.practicalTotal || 100,
+            duration: 60, // Default duration in minutes
+            status: 'PUBLISHED',
+          },
+        })
+      }
+
+      // Find existing exam result for this student and exam
+      let result = await db.examResult.findFirst({
+        where: {
+          studentId,
+          examId: exam.id,
+        },
+      })
+
+      if (result) {
+        // Update existing result
+        result = await db.examResult.update({
+          where: { id: result.id },
+          data: {
+            score: mark.totalObtained,
+            status: 'COMPLETED',
+          },
+        })
+      } else {
+        // Create new result
+        result = await db.examResult.create({
+          data: {
+            studentId,
+            examId: exam.id,
+            score: mark.totalObtained,
+            status: 'COMPLETED',
+          },
+        })
+      }
+
+      updatedResults.push({
+        id: result.id,
+        subjectName: mark.subjectName,
+        moduleName: mark.moduleName,
+        theoryObtained: mark.theoryObtained,
+        practicalObtained: mark.practicalObtained,
+        totalObtained: mark.totalObtained,
       })
     }
 
     return Response.json({
-      valid: true,
-      certificate: {
-        certificateNo: certificate.certificateNo,
-        issueDate: certificate.issueDate,
-        grade: certificate.grade,
-        status: certificate.status,
-        createdAt: certificate.createdAt,
-      },
-      student: {
-        name: certificate.student?.studentName,
-        fatherName: certificate.student?.fatherName,
-        accountNo: certificate.student?.accountNo,
-        dob: certificate.student?.dob,
-        admissionDate: certificate.student?.admissionDate,
-        status: certificate.student?.status,
-        image: certificate.student?.image,
-      },
-      course: {
-        name: certificate.course?.courseName,
-        group: certificate.course?.courseGroup,
-        duration: certificate.course?.duration,
-      },
+      success: true,
+      message: `Successfully updated ${marks.length} subject(s)`,
+      results: updatedResults,
     })
   } catch (err) {
-    console.error('GET /api/verify error:', err)
-    return Response.json({ error: 'Verification failed' }, { status: 500 })
+    console.error('POST /api/exam-results/update-marks error:', err)
+    return Response.json(
+      { error: 'Failed to update marks. Please try again.' },
+      { status: 500 }
+    )
   }
 }
