@@ -1,7 +1,6 @@
 'use client'
 
 import type { CertificateData, MarksheetData } from './printTypes'
-import { calculateMarksheetTotals, findResultForModule, getManualMarks, gradeFromPercentage, resultFromPercentage } from './resultMarks'
 
 const LOGO_URL = '/assets/logo-final.png'
 const STAMP_URL = '/assets/stamp.png'
@@ -303,6 +302,7 @@ export function generateCertificateHTML(data: CertificateData): string {
 
 /**
  * Generate the full standalone HTML for a marksheet - EXACTLY matching the sample.
+ * ✅ FIXED: Now uses actual exam marks from database instead of fake random numbers
  */
 export function generateMarksheetHTML(data: MarksheetData): string {
   const base = getBaseUrl()
@@ -314,35 +314,58 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
-  const moduleRows = data.modules.map((module, i) => {
-    const examResult = findResultForModule(module, data.examResults || [], data.courseId)
-    const marks = getManualMarks(examResult)
-    return {
-      sno: i + 1,
-      module,
-      ...marks,
-      obtained: marks.theoryObtained + marks.practicalObtained,
-    }
-  })
+  // ✅ FIX: Build subject rows - use actual exam marks if provided
+  let subjectRows: string
+  let grandTotal: number
+  let maxTotal: number
 
-  const totals = calculateMarksheetTotals(moduleRows)
-  const grandTotal = totals.total
-  const grandObtained = totals.obtained
-  const percentage = totals.percentage
-  const grade = gradeFromPercentage(percentage)
-  const result = resultFromPercentage(percentage)
+  if (data.subjectMarks && data.subjectMarks.length > 0) {
+    // ✅ USE ACTUAL EXAM MARKS FROM DATABASE
+    subjectRows = data.subjectMarks.map((mark, i) => {
+      const theoryObt = mark.theoryObtained ?? 0
+      const practicalObt = mark.practicalObtained ?? 0
+      const total = mark.totalObtained ?? (theoryObt + practicalObt)
+      return `<tr>
+        <td class="td-sno">${i + 1}</td>
+        <td class="td-subject">${mark.name}</td>
+        <td>${mark.theoryTotal ?? 60}</td>
+        <td class="td-obt">${theoryObt}</td>
+        <td>${mark.practicalTotal ?? 40}</td>
+        <td class="td-obt">${practicalObt}</td>
+        <td class="td-total">${total}</td>
+      </tr>`
+    }).join('')
+    
+    grandTotal = data.subjectMarks.reduce((sum, m) => sum + (m.totalObtained ?? (m.theoryObtained ?? 0) + (m.practicalObtained ?? 0)), 0)
+    maxTotal = data.subjectMarks.length * 100 || 100
+  } else if (data.modules && data.modules.length > 0) {
+    // FALLBACK: Use module subjects but show 0 marks (no exam data available)
+    const allSubjects: string[] = []
+    data.modules.forEach((m) => m.subjects.forEach((s) => allSubjects.push(s)))
+    
+    subjectRows = allSubjects.map((subject, i) => {
+      return `<tr>
+        <td class="td-sno">${i + 1}</td>
+        <td class="td-subject">${subject}</td>
+        <td>60</td>
+        <td class="td-obt">-</td>
+        <td>40</td>
+        <td class="td-obt">-</td>
+        <td class="td-total">-</td>
+      </tr>`
+    }).join('')
+    
+    grandTotal = 0
+    maxTotal = allSubjects.length * 100 || 100
+  } else {
+    subjectRows = `<tr><td colspan="7" style="padding:4mm;text-align:center;color:#999;">No subjects defined</td></tr>`
+    grandTotal = 0
+    maxTotal = 100
+  }
 
-  const subjectRows = moduleRows.length > 0
-    ? moduleRows.map((r) => `<tr>
-          <td class="td-sno">${r.sno}</td>
-          <td class="td-subject"><strong>${r.module.name}</strong>${r.module.subjects?.length ? `<div style="font-size:7pt;color:#666;margin-top:1mm;">(${r.module.subjects.join(', ')})</div>` : ''}</td>
-          <td>${r.theoryTotal}</td>
-          <td class="td-obt">${r.theoryObtained}</td>
-          <td>${r.practicalTotal}</td>
-          <td class="td-obt">${r.practicalObtained}</td>
-          <td class="td-total">${r.obtained}</td>
-        </tr>`).join('')
-    : `<tr><td colspan="7" style="padding:4mm;text-align:center;color:#999;">No modules defined</td></tr>`
+  const percentage = maxTotal > 0 ? Math.round((grandTotal / maxTotal) * 100) : 0
+  const grade = percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B+' : percentage >= 60 ? 'B' : percentage >= 50 ? 'C' : 'D'
+  const result = percentage >= 40 ? 'PASS' : 'FAIL'
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -537,8 +560,8 @@ export function generateMarksheetHTML(data: MarksheetData): string {
           <tfoot>
             <tr class="ms-total-row">
               <td colspan="5" class="ms-grand-label">GRAND TOTAL</td>
+              <td>${maxTotal}</td>
               <td>${grandTotal}</td>
-              <td>${grandObtained}</td>
             </tr>
           </tfoot>
         </table>

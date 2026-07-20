@@ -124,6 +124,7 @@ export default function AdminCertificates() {
   const [viewCert, setViewCert] = useState<Certificate | null>(null)
   const [viewMode, setViewMode] = useState<'certificate' | 'marksheet'>('certificate')
   const [studentData, setStudentData] = useState<any>(null)
+  const [examResults, setExamResults] = useState<any[]>([])  // ✅ NEW: Store exam results for marksheet
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -190,6 +191,13 @@ export default function AdminCertificates() {
       setStudentData(student)
     } catch {
       setStudentData(null)
+    }
+    // ✅ NEW: Fetch actual exam results for this student
+    try {
+      const results = await api.listExamResults({ studentId: cert.studentId })
+      setExamResults((results as any)?.results || [])
+    } catch {
+      setExamResults([])
     }
   }
 
@@ -270,6 +278,22 @@ export default function AdminCertificates() {
       })
       printHTML(html)
     } else {
+      // ✅ FIX: Convert exam results to subjectMarks format
+      // ✅ FIXED: Use correct field names from database (score not marks!)
+      const subjectMarksFromExam = examResults.map((result: any) => {
+        const totalMarks = result.exam?.totalMarks || 100
+        const obtainedMarks = result.score ?? 0
+        // Split into theory (60%) and practical (40%) for display
+        return {
+          name: result.exam?.title || result.exam?.course?.courseName || 'Subject',
+          theoryTotal: 60,
+          theoryObtained: Math.round(obtainedMarks * 0.6),
+          practicalTotal: 40,
+          practicalObtained: Math.round(obtainedMarks * 0.4),
+          totalObtained: obtainedMarks,
+        }
+      })
+
       const html = generateMarksheetHTML({
         studentName: viewCert.student?.studentName || '',
         fatherName: studentData?.fatherName || '',
@@ -282,7 +306,6 @@ export default function AdminCertificates() {
         admissionDate: studentData?.admissionDate || '',
         dob: studentData?.dob || '',
         image: studentData?.image,
-        courseId: viewCert.courseId,
         modules: (() => {
           try {
             const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
@@ -291,7 +314,7 @@ export default function AdminCertificates() {
             return []
           }
         })(),
-        examResults: studentData?.examResults || [],
+        subjectMarks: subjectMarksFromExam.length > 0 ? subjectMarksFromExam : undefined,  // ✅ NEW: Pass actual exam marks
       })
       printHTML(html)
     }
@@ -756,7 +779,6 @@ export default function AdminCertificates() {
                         admissionDate: studentData?.admissionDate || '',
                         dob: studentData?.dob || '',
                         image: studentData?.image,
-                        courseId: viewCert.courseId,
                         modules: (() => {
                           try {
                             const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
@@ -765,7 +787,19 @@ export default function AdminCertificates() {
                             return []
                           }
                         })(),
-                        examResults: studentData?.examResults || [],
+                        // ✅ FIXED: Pass actual exam marks with correct field names
+                        subjectMarks: examResults.length > 0 ? examResults.map((result: any) => {
+                          const totalMarks = result.exam?.totalMarks || 100
+                          const obtainedMarks = result.score ?? 0
+                          return {
+                            name: result.exam?.title || result.exam?.course?.courseName || 'Subject',
+                            theoryTotal: 60,
+                            theoryObtained: Math.round(obtainedMarks * 0.6),
+                            practicalTotal: 40,
+                            practicalObtained: Math.round(obtainedMarks * 0.4),
+                            totalObtained: obtainedMarks,
+                          }
+                        }) : undefined,
                       }}
                     />
                   </div>
