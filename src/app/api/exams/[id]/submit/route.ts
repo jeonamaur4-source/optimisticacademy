@@ -1,7 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { getSessionFromRequest } from '@/lib/auth'
-import { ensureCertificateForPassedExam } from '@/lib/certificateUtils'
+import { getSessionFromRequest, generateCertificateNo } from '@/lib/auth'
 
 type ExamQuestion = {
   id: string
@@ -93,22 +92,34 @@ export async function POST(
       },
     })
 
-    // Automatically issue/update the student's certificate when the exam is passed.
-    const certificate = await ensureCertificateForPassedExam({
-      studentId,
-      courseId: exam.courseId,
-      score,
-      totalMarks: exam.totalMarks,
-    })
+    // A passed exam is a completed module. Create/update one certificate for the
+    // student + course so the certificate and marksheet become available automatically.
+    let certificate = null
+    if (status === 'PASS') {
+      const existingCertificate = await db.certificate.findFirst({ where: { studentId, courseId: exam.courseId } })
+      const allResults = await db.examResult.findMany({
+        where: { studentId, exam: { courseId: exam.courseId } },
+        include: { exam: true },
+      })
+      const totalMax = allResults.reduce((sum, r) => sum + Number(r.exam.totalMarks || 0), 0)
+      const totalScore = allResults.reduce((sum, r) => sum + Number(r.score || 0), 0)
+      const overallPercentage = totalMax > 0 ? (totalScore / totalMax) * 100 : 0
+      const grade = overallPercentage >= 90 ? 'A+' : overallPercentage >= 80 ? 'A' : overallPercentage >= 70 ? 'B+' : overallPercentage >= 60 ? 'B' : overallPercentage >= 50 ? 'C' : 'D'
+      if (existingCertificate) {
+        certificate = await db.certificate.update({ where: { id: existingCertificate.id }, data: { grade, status: 'ISSUED' } })
+      } else {
+        certificate = await db.certificate.create({ data: { studentId, courseId: exam.courseId, certificateNo: generateCertificateNo(), grade, issueDate: new Date().toISOString().slice(0, 10), template: 'default' } })
+      }
+    }
 
     return Response.json({
       result,
-      certificate,
       score,
       status,
       totalMarks: exam.totalMarks,
       passThreshold,
       gradedAnswers,
+      certificate,
     })
   } catch (err) {
     console.error('POST /api/exams/[id]/submit error:', err)

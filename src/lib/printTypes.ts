@@ -13,15 +13,6 @@ export type CertificateData = {
   image?: string | null
 }
 
-export type SubjectMark = {
-  name: string
-  theoryTotal?: number
-  theoryObtained?: number
-  practicalTotal?: number
-  practicalObtained?: number
-  totalObtained?: number
-}
-
 export type MarksheetData = {
   studentName: string
   fatherName: string
@@ -35,7 +26,6 @@ export type MarksheetData = {
   dob: string
   session?: string
   image?: string | null
-  modules?: { name: string; subjects: string[] }[]
-  // ✅ NEW: Actual exam marks from database
-  subjectMarks?: SubjectMark[]
+  modules: { name: string; subjects?: string[] }[]
+  examResults?: { exam?: { id?: string; title?: string; totalMarks?: number }; score?: number; status?: string; takenAt?: string }[]
 }

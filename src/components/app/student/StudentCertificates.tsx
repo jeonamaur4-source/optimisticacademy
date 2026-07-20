@@ -89,35 +89,17 @@ export default function StudentCertificates() {
     setViewMode('certificate')
     try {
       if (user?.studentId) {
-        const student = await api.getStudent(user.studentId)
-        setStudentData((student as any)?.student || student)
+        const studentRes = await api.getStudent(user.studentId)
+        const student = studentRes?.student || studentRes
+        setStudentData(student)
+        const resultsRes = await api.listExamResults({ studentId: user.studentId })
+        setExamResults(resultsRes?.results || [])
       }
     } catch {
       setStudentData(null)
-    }
-
-    try {
-      const results = await api.listExamResults({ studentId: cert.student?.id || user?.studentId })
-      const filtered = ((results as any)?.results || [])
-        .filter((r: any) => r.exam?.courseId === cert.course?.id || r.exam?.course?.id === cert.course?.id)
-      const latestByExam = new Map<string, any>()
-      filtered.forEach((r: any) => {
-        if (!latestByExam.has(r.examId)) latestByExam.set(r.examId, r)
-      })
-      setExamResults(Array.from(latestByExam.values()))
-    } catch {
       setExamResults([])
     }
   }
-
-  const moduleMarksFromExam = examResults.map((result: any) => ({
-    name: result.exam?.title || 'Exam Result',
-    theoryTotal: Number(result.exam?.totalMarks) || 100,
-    theoryObtained: Number(result.score) || 0,
-    practicalTotal: 0,
-    practicalObtained: 0,
-    totalObtained: Number(result.score) || 0,
-  }))
 
   return (
     <div>
@@ -252,14 +234,8 @@ export default function StudentCertificates() {
                         admissionDate: studentData?.admissionDate || '',
                         dob: studentData?.dob || '',
                         image: studentData?.image,
-                        modules: (() => {
-                          try {
-                            return viewCert.course?.modules ? JSON.parse(viewCert.course.modules) : []
-                          } catch {
-                            return []
-                          }
-                        })(),
-                        moduleMarks: moduleMarksFromExam.length > 0 ? moduleMarksFromExam : undefined,
+                        modules: [],
+                        examResults,
                       }}
                     />
                   </div>
@@ -305,14 +281,8 @@ export default function StudentCertificates() {
                         admissionDate: studentData?.admissionDate || '',
                         dob: studentData?.dob || '',
                         image: studentData?.image,
-                        modules: (() => {
-                          try {
-                            return viewCert.course?.modules ? JSON.parse(viewCert.course.modules) : []
-                          } catch {
-                            return []
-                          }
-                        })(),
-                        moduleMarks: moduleMarksFromExam.length > 0 ? moduleMarksFromExam : undefined,
+                        modules: [],
+                        examResults,
                       }))
                     }
                   }}

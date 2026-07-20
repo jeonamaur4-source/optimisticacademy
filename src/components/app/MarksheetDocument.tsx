@@ -2,15 +2,6 @@
 
 import { forwardRef } from 'react'
 
-type ModuleMark = {
-  name: string
-  theoryTotal?: number
-  theoryObtained?: number
-  practicalTotal?: number
-  practicalObtained?: number
-  totalObtained?: number
-}
-
 type MarksheetData = {
   studentName: string
   fatherName: string
@@ -24,74 +15,36 @@ type MarksheetData = {
   dob: string
   session?: string
   image?: string | null
-  modules?: { name: string; subjects: string[] }[]
-  moduleMarks?: ModuleMark[]
-  /** Backward-compatible alias; values are treated as module marks. */
-  subjectMarks?: ModuleMark[]
+  modules: { name: string; subjects?: string[] }[]
+  examResults?: { exam?: { id?: string; title?: string; totalMarks?: number }; score?: number; status?: string; takenAt?: string }[]
 }
 
 export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetData }>(
   function MarksheetDocument({ data }, ref) {
     const {
       studentName, fatherName, courseName, courseGroup, duration,
-      certificateNo, accountNo, issueDate, admissionDate, dob, session = '2025-2026', image, modules, subjectMarks,
+      certificateNo, accountNo, issueDate, admissionDate, dob, session = '2025-2026', image, modules, examResults = [],
     } = data
 
-    const subjectRows: {
-      sno: number
-      subject: string
-      theoryTotal: number
-      theoryObt: number
-      practicalTotal: number
-      practicalObt: number
-      total: number
-    }[] = []
-
-    const marksByModule = (moduleMarks && moduleMarks.length > 0) ? moduleMarks : subjectMarks
-
-    if (marksByModule && marksByModule.length > 0) {
-      marksByModule.forEach((mark, i) => {
-        const theoryTotal = Math.max(0, Number(mark.theoryTotal) || 0)
-        const practicalTotal = Math.max(0, Number(mark.practicalTotal) || 0)
-        const theoryObt = Math.max(0, Number(mark.theoryObtained) || 0)
-        const practicalObt = Math.max(0, Number(mark.practicalObtained) || 0)
-        const total = mark.totalObtained !== undefined
-          ? Math.max(0, Number(mark.totalObtained) || 0)
-          : theoryObt + practicalObt
-
-        subjectRows.push({
-          sno: i + 1,
-          subject: mark.name,
-          theoryTotal,
-          theoryObt,
-          practicalTotal,
-          practicalObt,
-          total,
-        })
-      })
-    } else if (modules && modules.length > 0) {
-      let i = 0
-      modules.forEach((m) => m.subjects.forEach((subject) => {
-        subjectRows.push({
-          sno: ++i,
-          subject,
-          theoryTotal: 100,
-          theoryObt: 0,
-          practicalTotal: 0,
-          practicalObt: 0,
-          total: 0,
-        })
-      }))
+    // One row = one exam/module. Use only actual stored marks; never generate fake subject marks.
+    const latestByExam = new Map<string, NonNullable<typeof examResults>[number]>()
+    for (const r of Array.isArray(examResults) ? examResults : []) {
+      const key = r.exam?.id || r.exam?.title || ''
+      if (!key) continue
+      const prev = latestByExam.get(key)
+      if (!prev || new Date(r.takenAt || 0).getTime() > new Date(prev.takenAt || 0).getTime()) latestByExam.set(key, r)
     }
+    const moduleRows = Array.from(latestByExam.values()).map((r, i) => {
+      const max = Number(r.exam?.totalMarks || 100)
+      const obtained = Math.max(0, Number(r.score || 0))
+      return { sno: i + 1, module: r.exam?.title || `Module ${i + 1}`, max, obtained, total: obtained, status: r.status || 'FAIL' }
+    })
 
-    const grandTotal = subjectRows.reduce((sum, r) => sum + r.total, 0)
-    const maxTotal = subjectRows.reduce(
-      (sum, r) => sum + r.theoryTotal + r.practicalTotal,
-      0,
-    ) || 100
-    const percentage = subjectRows.length > 0 ? Math.round((grandTotal / maxTotal) * 100) : 0
+    const grandTotal = moduleRows.reduce((sum, r) => sum + r.obtained, 0)
+    const maxTotal = moduleRows.reduce((sum, r) => sum + r.max, 0) || 100
+    const percentage = moduleRows.length > 0 ? Math.round((grandTotal / maxTotal) * 100) : 0
     const grade = percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B+' : percentage >= 60 ? 'B' : percentage >= 50 ? 'C' : 'D'
-    const result = percentage >= 40 ? 'PASS' : 'FAIL'
+    const result = moduleRows.length > 0 && moduleRows.every((r) => r.status === 'PASS') ? 'PASS' : 'FAIL'
     const initials = studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
     return (
@@ -206,24 +159,25 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
                 </tr>
               </thead>
               <tbody>
-                {subjectRows.length > 0 ? subjectRows.map((r) => (
+                {moduleRows.length > 0 ? moduleRows.map((r) => (
                   <tr key={r.sno}>
                     <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold' }}>{r.sno}</td>
-                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'left' }}>{r.subject}</td>
-                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center' }}>{r.theoryTotal}</td>
-                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 600, color: '#1a6b1a' }}>{r.theoryObt}</td>
-                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center' }}>{r.practicalTotal}</td>
-                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 600, color: '#1a6b1a' }}>{r.practicalObt}</td>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'left' }}>{r.module}</td>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center' }}>{r.max}</td>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 600, color: '#1a6b1a' }}>{r.obtained}</td>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center' }}>-</td>
+                    <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 600, color: '#1a6b1a' }}>-</td>
                     <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold', background: 'transparent' }}>{r.total}</td>
                   </tr>
                 )) : (
-                  <tr><td colSpan={7} style={{ border: '1px solid #1a1a1a', padding: '4mm', textAlign: 'center', color: '#999' }}>No subjects defined</td></tr>
+                  <tr><td colSpan={7} style={{ border: '1px solid #1a1a1a', padding: '4mm', textAlign: 'center', color: '#999' }}>No module results available</td></tr>
                 )}
               </tbody>
               <tfoot>
                 <tr style={{ background: '#d4a017', color: '#fff' }}>
-                  <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'right', fontWeight: 'bold', fontSize: '10pt' }} colSpan={6}>GRAND TOTAL</td>
-                  <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold', fontSize: '10pt' }}>{grandTotal} / {maxTotal}</td>
+                  <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'right', fontWeight: 'bold', fontSize: '10pt' }} colSpan={5}>GRAND TOTAL</td>
+                  <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold', fontSize: '10pt' }}>{maxTotal}</td>
+                  <td style={{ border: '1px solid #1a1a1a', padding: '1.5mm 2mm', textAlign: 'center', fontWeight: 'bold', fontSize: '10pt' }}>{grandTotal}</td>
                 </tr>
               </tfoot>
             </table>
