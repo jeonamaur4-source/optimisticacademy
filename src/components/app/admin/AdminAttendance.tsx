@@ -263,26 +263,39 @@ export default function AdminAttendance() {
     }
   }
 
-
-  const exportStudentAttendance = () => {
+  const exportStudentAttendance = async () => {
     if (!filterStudentId || filterStudentId === 'all') {
       toast.error('Please select a student first')
       return
     }
-    const student = students.find((s) => s.id === filterStudentId)
-    if (!student) return
-    const rows = records.filter((r) => r.studentId === student.id)
-    const csv = [
-      ['Student Name', 'Account No.', 'Date', 'Status', 'Note'],
-      ...rows.map((r) => [student.studentName, student.accountNo, r.date, r.status, r.note || '']),
-    ].map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${student.studentName.replace(/[^a-z0-9]+/gi, '_')}_attendance.csv`
-    a.click()
-    URL.revokeObjectURL(url)
+
+    try {
+      const res: any = await api.listAttendance({ studentId: filterStudentId })
+      const rows: AttendanceRecord[] = res.attendance || []
+      const student = students.find((s) => s.id === filterStudentId)
+      const escapeCsv = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`
+      const csv = [
+        ['Student Name', 'Account No.', 'Date', 'Status', 'Notes'].map(escapeCsv).join(','),
+        ...rows.map((r) => [
+          student?.studentName || r.student?.studentName || '',
+          student?.accountNo || r.student?.accountNo || '',
+          r.date,
+          r.status,
+          r.note || '',
+        ].map(escapeCsv).join(',')),
+      ].join('\n')
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${(student?.studentName || 'student').replace(/[^a-z0-9]+/gi, '_')}_attendance.csv`
+      a.click()
+      URL.revokeObjectURL(url)
+      toast.success('Attendance Excel/CSV downloaded')
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to export attendance')
+    }
   }
 
   const presentCount = records.filter((r) => r.status === 'PRESENT').length
@@ -295,18 +308,13 @@ export default function AdminAttendance() {
         title="Attendance Management"
         subtitle="Mark and track daily student attendance"
         action={
-          <div className="flex gap-2">
-            <Button onClick={exportStudentAttendance} variant="outline" className="gap-1">
-              <Download className="w-4 h-4" /> EXPORT STUDENT
-            </Button>
-            <Button
+          <Button
             onClick={openMarkDialog}
             className="bg-green-600 hover:bg-green-700 text-white"
           >
             <Plus className="w-4 h-4 mr-1" />
             MARK ATTENDANCE
           </Button>
-          </div>
         }
       />
 
@@ -410,6 +418,15 @@ export default function AdminAttendance() {
               className="sm:w-auto"
             >
               Reset
+            </Button>
+            <Button
+              variant="outline"
+              onClick={exportStudentAttendance}
+              disabled={!filterStudentId || filterStudentId === 'all'}
+              className="sm:w-auto"
+            >
+              <Download className="w-4 h-4 mr-1" />
+              Export Student
             </Button>
           </div>
 

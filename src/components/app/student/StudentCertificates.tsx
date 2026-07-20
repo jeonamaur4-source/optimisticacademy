@@ -88,8 +88,8 @@ export default function StudentCertificates() {
     setViewMode('certificate')
     try {
       if (user?.studentId) {
-        const response = await api.getStudent(user.studentId)
-        setStudentData((response as any)?.student || response)
+        const student = await api.getStudent(user.studentId)
+        setStudentData(student)
       }
     } catch {
       setStudentData(null)
@@ -229,6 +229,7 @@ export default function StudentCertificates() {
                         admissionDate: studentData?.admissionDate || '',
                         dob: studentData?.dob || '',
                         image: studentData?.image,
+                        courseId: viewCert.courseId,
                         modules: (() => {
                           try {
                             return viewCert.course?.modules ? JSON.parse(viewCert.course.modules) : []
@@ -236,7 +237,7 @@ export default function StudentCertificates() {
                             return []
                           }
                         })(),
-                        examResults: studentData?.examResults?.filter((r: any) => r.exam?.courseId === viewCert.courseId) || [],
+                        examResults: studentData?.examResults || [],
                       }}
                     />
                   </div>
@@ -282,6 +283,7 @@ export default function StudentCertificates() {
                         admissionDate: studentData?.admissionDate || '',
                         dob: studentData?.dob || '',
                         image: studentData?.image,
+                        courseId: viewCert.courseId,
                         modules: (() => {
                           try {
                             return viewCert.course?.modules ? JSON.parse(viewCert.course.modules) : []
@@ -289,7 +291,7 @@ export default function StudentCertificates() {
                             return []
                           }
                         })(),
-                        examResults: studentData?.examResults?.filter((r: any) => r.exam?.courseId === viewCert.courseId) || [],
+                        examResults: studentData?.examResults || [],
                       }))
                     }
                   }}

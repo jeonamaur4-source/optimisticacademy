@@ -124,7 +124,6 @@ export default function AdminCertificates() {
   const [viewCert, setViewCert] = useState<Certificate | null>(null)
   const [viewMode, setViewMode] = useState<'certificate' | 'marksheet'>('certificate')
   const [studentData, setStudentData] = useState<any>(null)
-  const [examResults, setExamResults] = useState<any[]>([])
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -187,14 +186,10 @@ export default function AdminCertificates() {
     setViewOpen(true)
     // Fetch full student data for marksheet
     try {
-      const studentRes = await api.getStudent(cert.studentId)
-      const student = studentRes?.student || studentRes
+      const student = await api.getStudent(cert.studentId)
       setStudentData(student)
-      const resultsRes = await api.listExamResults({ studentId: cert.studentId })
-      setExamResults(resultsRes?.results || [])
     } catch {
       setStudentData(null)
-      setExamResults([])
     }
   }
 
@@ -287,6 +282,7 @@ export default function AdminCertificates() {
         admissionDate: studentData?.admissionDate || '',
         dob: studentData?.dob || '',
         image: studentData?.image,
+        courseId: viewCert.courseId,
         modules: (() => {
           try {
             const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
@@ -295,7 +291,7 @@ export default function AdminCertificates() {
             return []
           }
         })(),
-        examResults,
+        examResults: studentData?.examResults || [],
       })
       printHTML(html)
     }
@@ -760,6 +756,7 @@ export default function AdminCertificates() {
                         admissionDate: studentData?.admissionDate || '',
                         dob: studentData?.dob || '',
                         image: studentData?.image,
+                        courseId: viewCert.courseId,
                         modules: (() => {
                           try {
                             const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
@@ -768,7 +765,7 @@ export default function AdminCertificates() {
                             return []
                           }
                         })(),
-                        examResults,
+                        examResults: studentData?.examResults || [],
                       }}
                     />
                   </div>

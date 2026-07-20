@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getSessionFromRequest } from '@/lib/auth'
+import { getManualMarks } from '@/lib/resultMarks'
 
 // GET /api/exam-results?studentId=&examId=
 export async function GET(req: NextRequest) {
@@ -37,7 +38,12 @@ export async function GET(req: NextRequest) {
       orderBy: { takenAt: 'desc' },
     })
 
-    return Response.json({ results })
+    return Response.json({
+      results: results.map((result) => ({
+        ...result,
+        manualMarks: getManualMarks(result),
+      })),
+    })
   } catch (err) {
     console.error('GET /api/exam-results error:', err)
     return Response.json({ error: 'Failed to fetch exam results' }, { status: 500 })

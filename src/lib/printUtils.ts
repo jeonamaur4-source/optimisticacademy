@@ -1,6 +1,7 @@
 'use client'
 
 import type { CertificateData, MarksheetData } from './printTypes'
+import { calculateMarksheetTotals, findResultForModule, getManualMarks, gradeFromPercentage, resultFromPercentage } from './resultMarks'
 
 const LOGO_URL = '/assets/logo-final.png'
 const STAMP_URL = '/assets/stamp.png'
@@ -313,43 +314,35 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
-  const results = data.examResults || []
-  const clean = (v: unknown) => String(v || '').trim().toLowerCase()
-  const num = (v: unknown) => Number.isFinite(Number(v)) ? Number(v) : 0
-  const moduleRows = (data.modules || []).map((m, i) => {
-    const moduleName = String(m?.name || `Module ${i + 1}`)
-    const key = clean(moduleName)
-    const matches = results.filter((r) => {
-      const title = clean(r.exam?.title)
-      if (!title) return false
-      if (title === key || title.includes(key) || key.includes(title)) return true
-      const words = key.split(/[^a-z0-9]+/).filter((w) => w.length > 2)
-      return words.length > 0 && words.filter((w) => title.includes(w)).length >= Math.min(2, words.length)
-    })
-    let theoryTotal = 0, theoryObt = 0, practicalTotal = 0, practicalObt = 0
-    for (const r of matches) {
-      const title = clean(r.exam?.title)
-      const total = num(r.exam?.totalMarks)
-      const obtained = Math.max(0, Math.min(num(r.score), total || num(r.score)))
-      if (title.includes('practical') || title.includes('lab') || title.includes('viva')) { practicalTotal += total; practicalObt += obtained }
-      else { theoryTotal += total; theoryObt += obtained }
+  const moduleRows = data.modules.map((module, i) => {
+    const examResult = findResultForModule(module, data.examResults || [], data.courseId)
+    const marks = getManualMarks(examResult)
+    return {
+      sno: i + 1,
+      module,
+      ...marks,
+      obtained: marks.theoryObtained + marks.practicalObtained,
     }
-    return { sno: i + 1, module: moduleName, subjects: Array.isArray(m.subjects) ? m.subjects.filter(Boolean).join(', ') : '', theoryTotal, theoryObt, practicalTotal, practicalObt, total: theoryTotal + practicalTotal, obtained: theoryObt + practicalObt }
   })
+
+  const totals = calculateMarksheetTotals(moduleRows)
+  const grandTotal = totals.total
+  const grandObtained = totals.obtained
+  const percentage = totals.percentage
+  const grade = gradeFromPercentage(percentage)
+  const result = resultFromPercentage(percentage)
+
   const subjectRows = moduleRows.length > 0
     ? moduleRows.map((r) => `<tr>
           <td class="td-sno">${r.sno}</td>
-          <td class="td-subject"><b>${r.module}</b>${r.subjects ? `<div style="font-size:7pt;color:#555">(${r.subjects})</div>` : ''}</td>
-          <td>${r.theoryTotal || '-'}</td><td class="td-obt">${r.theoryTotal ? r.theoryObt : '-'}</td>
-          <td>${r.practicalTotal || '-'}</td><td class="td-obt">${r.practicalTotal ? r.practicalObt : '-'}</td>
-          <td class="td-total">${r.total || '-'}</td><td class="td-total">${r.obtained}</td>
+          <td class="td-subject"><strong>${r.module.name}</strong>${r.module.subjects?.length ? `<div style="font-size:7pt;color:#666;margin-top:1mm;">(${r.module.subjects.join(', ')})</div>` : ''}</td>
+          <td>${r.theoryTotal}</td>
+          <td class="td-obt">${r.theoryObtained}</td>
+          <td>${r.practicalTotal}</td>
+          <td class="td-obt">${r.practicalObtained}</td>
+          <td class="td-total">${r.obtained}</td>
         </tr>`).join('')
-    : `<tr><td colspan="8" style="padding:4mm;text-align:center;color:#999;">No modules defined</td></tr>`
-  const grandTotal = moduleRows.reduce((sum, r) => sum + r.total, 0)
-  const grandObtained = moduleRows.reduce((sum, r) => sum + r.obtained, 0)
-  const percentage = grandTotal > 0 ? Math.round((grandObtained / grandTotal) * 10000) / 100 : 0
-  const grade = percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B+' : percentage >= 60 ? 'B' : percentage >= 50 ? 'C' : 'D'
-  const result = percentage >= 40 ? 'PASS' : 'FAIL' 
+    : `<tr><td colspan="7" style="padding:4mm;text-align:center;color:#999;">No modules defined</td></tr>`
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -530,18 +523,20 @@ export function generateMarksheetHTML(data: MarksheetData): string {
         <table>
           <thead>
             <tr>
-              <th rowspan="2">S.No</th><th rowspan="2">Module (Subjects)</th>
-              <th colspan="2">Theory</th><th colspan="2">Practical</th><th rowspan="2">Total</th><th rowspan="2">Obt.</th>
+              <th>S.No</th><th>Subject</th>
+              <th colspan="2">Theory</th><th colspan="2">Practical</th><th>Total</th>
             </tr>
             <tr>
+              <th></th><th></th>
               <th style="font-size:7pt;">Total</th><th style="font-size:7pt;">Obt.</th>
               <th style="font-size:7pt;">Total</th><th style="font-size:7pt;">Obt.</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>${subjectRows}</tbody>
           <tfoot>
             <tr class="ms-total-row">
-              <td colspan="6" class="ms-grand-label">GRAND TOTAL</td>
+              <td colspan="5" class="ms-grand-label">GRAND TOTAL</td>
               <td>${grandTotal}</td>
               <td>${grandObtained}</td>
             </tr>
