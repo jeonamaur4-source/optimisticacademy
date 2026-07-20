@@ -234,7 +234,13 @@ export default function StudentCertificates() {
                         admissionDate: studentData?.admissionDate || '',
                         dob: studentData?.dob || '',
                         image: studentData?.image,
-                        modules: [],
+                        modules: (() => {
+                          try {
+                            return viewCert.course?.modules ? JSON.parse(viewCert.course.modules) : []
+                          } catch {
+                            return []
+                          }
+                        })(),
                         examResults,
                       }}
                     />
@@ -281,7 +287,13 @@ export default function StudentCertificates() {
                         admissionDate: studentData?.admissionDate || '',
                         dob: studentData?.dob || '',
                         image: studentData?.image,
-                        modules: [],
+                        modules: (() => {
+                          try {
+                            return viewCert.course?.modules ? JSON.parse(viewCert.course.modules) : []
+                          } catch {
+                            return []
+                          }
+                        })(),
                         examResults,
                       }))
                     }

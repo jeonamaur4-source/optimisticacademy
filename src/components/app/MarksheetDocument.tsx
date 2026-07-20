@@ -26,19 +26,63 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
       certificateNo, accountNo, issueDate, admissionDate, dob, session = '2025-2026', image, modules, examResults = [],
     } = data
 
-    // One row = one exam/module. Use only actual stored marks; never generate fake subject marks.
+    // Course modules are the source of truth. One row = one module from the course.
+    // Exam results are matched to the course module by name; no subjects are invented.
+    const normalize = (value: unknown) =>
+      String(value ?? '')
+        .trim()
+        .toLowerCase()
+        .replace(/module\s*\d+\s*[:\-.]?\s*/g, '')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim()
+
+    const courseModules = (Array.isArray(modules) ? modules : [])
+      .map((m: any) => {
+        if (typeof m === 'string') return { name: m }
+        return { name: m?.name || m?.title || m?.moduleName || '' }
+      })
+      .filter((m) => m.name)
+
     const latestByExam = new Map<string, NonNullable<typeof examResults>[number]>()
     for (const r of Array.isArray(examResults) ? examResults : []) {
       const key = r.exam?.id || r.exam?.title || ''
       if (!key) continue
       const prev = latestByExam.get(key)
-      if (!prev || new Date(r.takenAt || 0).getTime() > new Date(prev.takenAt || 0).getTime()) latestByExam.set(key, r)
+      if (!prev || new Date(r.takenAt || 0).getTime() > new Date(prev.takenAt || 0).getTime()) {
+        latestByExam.set(key, r)
+      }
     }
-    const moduleRows = Array.from(latestByExam.values()).map((r, i) => {
-      const max = Number(r.exam?.totalMarks || 100)
-      const obtained = Math.max(0, Number(r.score || 0))
-      return { sno: i + 1, module: r.exam?.title || `Module ${i + 1}`, max, obtained, total: obtained, status: r.status || 'FAIL' }
-    })
+    const results = Array.from(latestByExam.values())
+
+    const usedResults = new Set<any>()
+    const moduleRows = courseModules.length > 0
+      ? courseModules.map((m, i) => {
+          const wanted = normalize(m.name)
+          const result = results.find((r) => {
+            if (usedResults.has(r)) return false
+            const title = normalize(r.exam?.title)
+            return title === wanted || title.includes(wanted) || wanted.includes(title)
+          })
+          if (result) usedResults.add(result)
+          const max = result ? Number(result.exam?.totalMarks || 100) : 100
+          const obtained = result ? Math.max(0, Number(result.score || 0)) : 0
+          return {
+            sno: i + 1,
+            module: m.name,
+            max,
+            obtained,
+            total: obtained,
+            status: result?.status || 'PENDING',
+          }
+        })
+      : results.map((r, i) => ({
+          sno: i + 1,
+          module: r.exam?.title || `Module ${i + 1}`,
+          max: Number(r.exam?.totalMarks || 100),
+          obtained: Math.max(0, Number(r.score || 0)),
+          total: Math.max(0, Number(r.score || 0)),
+          status: r.status || 'FAIL',
+        }))
 
     const grandTotal = moduleRows.reduce((sum, r) => sum + r.obtained, 0)
     const maxTotal = moduleRows.reduce((sum, r) => sum + r.max, 0) || 100

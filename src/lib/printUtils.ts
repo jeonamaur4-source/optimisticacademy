@@ -313,33 +313,77 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
-  // One row per exam/module, using actual stored exam results. Never generate fake subject marks.
+  // Course modules are authoritative. One row = one course module.
+  // Exam results are matched to modules by module/exam name.
+  const normalize = (value: unknown) =>
+    String(value ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/module\s*\d+\s*[:\-.]?\s*/g, '')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim()
+
+  const courseModules = (Array.isArray(data.modules) ? data.modules : [])
+    .map((m: any) => {
+      if (typeof m === 'string') return { name: m }
+      return { name: m?.name || m?.title || m?.moduleName || '' }
+    })
+    .filter((m: any) => m.name)
+
   const latestByExam = new Map<string, NonNullable<MarksheetData['examResults']>[number]>()
   for (const r of Array.isArray(data.examResults) ? data.examResults : []) {
     const key = r.exam?.id || r.exam?.title || ''
     if (!key) continue
     const prev = latestByExam.get(key)
-    if (!prev || new Date(r.takenAt || 0).getTime() > new Date(prev.takenAt || 0).getTime()) latestByExam.set(key, r)
+    if (!prev || new Date(r.takenAt || 0).getTime() > new Date(prev.takenAt || 0).getTime()) {
+      latestByExam.set(key, r)
+    }
   }
-  const moduleRows = Array.from(latestByExam.values()).map((r, i) => ({
-    sno: i + 1,
-    module: r.exam?.title || `Module ${i + 1}`,
-    max: Number(r.exam?.totalMarks || 100),
-    obtained: Math.max(0, Number(r.score || 0)),
-  }))
+  const results = Array.from(latestByExam.values())
+  const usedResults = new Set<any>()
+
+  const moduleRows = courseModules.length > 0
+    ? courseModules.map((m: any, i: number) => {
+        const wanted = normalize(m.name)
+        const result = results.find((r: any) => {
+          if (usedResults.has(r)) return false
+          const title = normalize(r.exam?.title)
+          return title === wanted || title.includes(wanted) || wanted.includes(title)
+        })
+        if (result) usedResults.add(result)
+        const max = result ? Number(result.exam?.totalMarks || 100) : 100
+        const obtained = result ? Math.max(0, Number(result.score || 0)) : 0
+        return {
+          sno: i + 1,
+          module: m.name,
+          max,
+          obtained,
+          total: obtained,
+          status: result?.status || 'PENDING',
+        }
+      })
+    : results.map((r: any, i: number) => ({
+        sno: i + 1,
+        module: r.exam?.title || `Module ${i + 1}`,
+        max: Number(r.exam?.totalMarks || 100),
+        obtained: Math.max(0, Number(r.score || 0)),
+        total: Math.max(0, Number(r.score || 0)),
+        status: r.status || 'FAIL',
+      }))
+
   const subjectRows = moduleRows.length > 0
-    ? moduleRows.map((r) => `<tr>
+    ? moduleRows.map((r: any) => `<tr>
           <td class="td-sno">${r.sno}</td>
           <td class="td-subject">${r.module}</td>
           <td>${r.max}</td>
           <td class="td-obt">${r.obtained}</td>
           <td>-</td><td>-</td>
-          <td class="td-total">${r.obtained}</td>
+          <td class="td-total">${r.total}</td>
         </tr>`).join('')
     : `<tr><td colspan="7" style="padding:4mm;text-align:center;color:#999;">No module results available</td></tr>`
 
-  const grandTotal = moduleRows.reduce((sum, r) => sum + r.obtained, 0)
-  const maxTotal = moduleRows.reduce((sum, r) => sum + r.max, 0) || 100
+  const grandTotal = moduleRows.reduce((sum: number, r: any) => sum + r.obtained, 0)
+  const maxTotal = moduleRows.reduce((sum: number, r: any) => sum + r.max, 0) || 100
   const percentage = moduleRows.length > 0 ? Math.round((grandTotal / maxTotal) * 100) : 0
   const grade = percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B+' : percentage >= 60 ? 'B' : percentage >= 50 ? 'C' : 'D'
   const result = percentage >= 40 ? 'PASS' : 'FAIL'

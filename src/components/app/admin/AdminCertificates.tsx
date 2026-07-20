@@ -760,7 +760,14 @@ export default function AdminCertificates() {
                         admissionDate: studentData?.admissionDate || '',
                         dob: studentData?.dob || '',
                         image: studentData?.image,
-                        modules: [],
+                        modules: (() => {
+                          try {
+                            const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
+                            return c?.modules ? JSON.parse(c.modules) : []
+                          } catch {
+                            return []
+                          }
+                        })(),
                         examResults,
                       }}
                     />
