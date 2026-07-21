@@ -12,47 +12,51 @@ export async function GET(req: NextRequest) {
     }
 
     let student = null
-    let certificates = []
+    let certificateData = null
 
-    // Search by enrollment/account number
+    // SEARCH BY ACCOUNT NUMBER / ENROLLMENT
     if (accountNo) {
       student = await db.student.findFirst({
         where: { 
           OR: [
-            { accountNo: accountNo },
+            { accountNo: { equals: accountNo, mode: 'insensitive' } },
             { email: { contains: accountNo, mode: 'insensitive' } },
-            { name: { contains: accountNo, mode: 'insensitive' } }
+            { studentName: { contains: accountNo, mode: 'insensitive' } }
           ]
         },
         include: {
-          user: { select: { id: true, email: true, name: true } },
+          user: { select: { id: true, email: true, name: true, role: true } },
           enrollments: {
             where: { status: 'ACTIVE' },
             include: {
-              course: {
-                include: { modules: { orderBy: { moduleNumber: 'asc' } } }
-              }
-            }
-          },
-          certificates: {
-            where: { status: 'ISSUED' },
-            orderBy: { issueDate: 'desc' },
+              course: true  // Include course details
+            },
+            orderBy: { enrolledAt: 'desc' },
             take: 1
           },
+          certificates: {
+            orderBy: { issueDate: 'desc' },
+            take: 5
+          },
           examResults: {
-            include: { exam: { include: { course: true } } },
-            orderBy: { takenAt: 'desc' }
+            include: { 
+              exam: { 
+                include: { course: true } 
+              } 
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 10
           }
         }
       })
     }
 
-    // Search by certificate number
+    // SEARCH BY CERTIFICATE NUMBER
     if (!student && certificateNo) {
-      const cert = await db.certificate.findFirst({
+      certificateData = await db.certificate.findFirst({
         where: { 
           OR: [
-            { certificateNo: certificateNo },
+            { certificateNo: { equals: certificateNo, mode: 'insensitive' } },
             { certificateNo: { contains: certificateNo, mode: 'insensitive' } }
           ]
         },
@@ -62,69 +66,74 @@ export async function GET(req: NextRequest) {
               user: { select: { id: true, email: true, name: true } },
               enrollments: {
                 where: { status: 'ACTIVE' },
-                include: { course: { include: { modules: { orderBy: { moduleNumber: 'asc' } } } } }
+                include: { course: true },
+                take: 1
               },
-              examResults: { include: { exam: { include: { course: true } } } }
+              examResults: {
+                include: { exam: { include: { course: true } } },
+                take: 10
+              }
             }
           },
           course: true
-        },
-        orderBy: { issueDate: 'desc' }
+        }
       })
 
-      if (cert) {
-        student = cert.student
-        certificates = [cert]
+      if (certificateData) {
+        student = certificateData.student
       }
     }
 
+    // NOT FOUND
     if (!student) {
-      return Response.json({ error: 'Student/Certificate not found', success: false }, { status: 404 })
+      return Response.json({ 
+        error: 'No record found. Check enrollment/certificate number.', 
+        success: false 
+      }, { status: 404 })
     }
 
-    // Get active course from enrollment
+    // Get active enrollment & course
     const activeEnrollment = student.enrollments?.[0]
     const course = activeEnrollment?.course || null
-    const modules = course?.modules || []
     
-    // Get latest certificate if not already found
-    if (certificates.length === 0 && student.certificates?.length > 0) {
-      certificates = student.certificates
-    }
+    // Get latest certificate
+    const latestCert = certificateData || student.certificates?.[0] || null
 
-    // Format response
+    // Build modules list from course (if course has module info)
+    // Note: Your schema doesn't show a Module model, so we'll return empty array
+    // The frontend will show "Module details available after examination"
+    const modules = []
+
+    // BUILD RESPONSE WITH CORRECT FIELD NAMES!
     const response = {
       success: true,
       student: {
         id: student.id,
-        studentName: student.name,
-        name: student.name,
+        studentName: student.studentName,     // ✅ CORRECT FIELD
+        name: student.studentName,             // For compatibility
         fatherName: student.fatherName,
         email: student.email,
         accountNo: student.accountNo,
         dob: student.dob,
-        phone: student.phone,
+        mobile: student.mobile,                 // ✅ CORRECT FIELD
         admissionDate: student.admissionDate,
         image: student.image
       },
       course: course ? {
         id: course.id,
-        courseName: course.name || course.courseName,
+        courseName: course.courseName,
         duration: course.duration,
         courseGroup: course.courseGroup
       } : null,
-      certificate: certificates[0] ? {
-        id: certificates[0].id,
-        certificateNo: certificates[0].certificateNo,
-        grade: certificates[0].grade,
-        status: certificates[0].status,
-        issueDate: certificates[0].issueDate
+      certificate: latestCert ? {
+        id: latestCert.id,
+        certificateNo: latestCert.certificateNo,
+        grade: latestCert.grade,
+        status: latestCert.status,
+        issueDate: latestCert.issueDate
       } : null,
-      modules: modules.map(mod => ({
-        name: mod.name || mod.moduleName,
-        subjects: mod.subjects ? (typeof mod.subjects === 'string' ? JSON.parse(mod.subjects) : mod.subjects) : []
-      })),
-      examResults: student.examResults?.map(result => ({
+      modules: modules,  // Empty - no Module model in your schema
+      examResults: (student.examResults || []).map(result => ({
         id: result.id,
         score: result.score,
         status: result.status,
@@ -132,10 +141,11 @@ export async function GET(req: NextRequest) {
           id: result.exam.id,
           title: result.exam.title,
           totalMarks: result.exam.totalMarks,
-          moduleName: result.exam.moduleName,
-          course: result.exam.course ? { courseName: result.exam.course.name || result.exam.course.courseName } : null
+          course: result.exam.course ? { 
+            courseName: result.exam.course.courseName 
+          } : null
         } : null
-      })) || [],
+      })),
       verifiedAt: new Date().toISOString()
     }
 
@@ -143,6 +153,9 @@ export async function GET(req: NextRequest) {
 
   } catch (err: any) {
     console.error('Verify API Error:', err)
-    return Response.json({ error: 'Verification failed', success: false }, { status: 500 })
+    return Response.json({ 
+      error: 'Verification failed: ' + err.message, 
+      success: false 
+    }, { status: 500 })
   }
 }
