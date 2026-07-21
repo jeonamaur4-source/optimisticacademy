@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
@@ -19,8 +19,6 @@ import {
   Hash,
   Loader2,
 } from 'lucide-react'
-import { MarksheetDocument } from '@/components/app/MarksheetDocument'
-import { CertificateDocument } from '@/components/app/CertificateDocument'
 
 type VerifiedData = {
   success: boolean
@@ -32,10 +30,9 @@ type VerifiedData = {
   verifiedAt?: string
 }
 
-export default function VerifyPage() {
-  const [searchParams] = useSearchParams()
+function VerifyContent() {
+  const searchParams = useSearchParams()
   
-  // Get enrollment number from URL - check all possible params
   const urlEnrollment = searchParams.get('verify') || 
                         searchParams.get('accountNo') || 
                         searchParams.get('enrollment') ||
@@ -45,12 +42,11 @@ export default function VerifyPage() {
   
   const [enrollmentNo, setEnrollmentNo] = useState(urlEnrollment || '')
   const [loading, setLoading] = useState(false)
-  const [verifying, setVerifying] = useState(false) // For auto-verify on load
+  const [verifying, setVerifying] = useState(false)
   const [verified, setVerified] = useState<VerifiedData | null>(null)
   const [error, setError] = useState('')
   const [viewMode, setViewMode] = useState<'info' | 'certificate' | 'marksheet'>('info')
 
-  // Auto-verify on page load if enrollment in URL
   useEffect(() => {
     if (urlEnrollment && urlEnrollment.trim()) {
       setVerifying(true)
@@ -70,7 +66,7 @@ export default function VerifyPage() {
         setError(data.error || 'Certificate not found with this enrollment number')
       } else if (data.success) {
         setVerified(data)
-        toast.success(`✓ Certificate Verified: ${data.student?.studentName}`)
+        toast.success(`Certificate Verified: ${data.student?.studentName}`)
       }
     } catch (err: any) {
       setError('Network error. Please check connection and try again.')
@@ -85,7 +81,6 @@ export default function VerifyPage() {
       toast.error('Please enter enrollment number')
       return
     }
-
     await autoVerify(enrollmentNo.trim())
   }
 
@@ -107,7 +102,6 @@ export default function VerifyPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-emerald-50">
-      {/* Header */}
       <div className="bg-gradient-to-r from-orange-600 via-red-600 to-amber-500 text-white py-10 px-4">
         <div className="max-w-4xl mx-auto text-center">
           <Shield className="w-20 h-20 mx-auto mb-4 opacity-90" />
@@ -119,7 +113,6 @@ export default function VerifyPage() {
 
       <div className="max-w-5xl mx-auto px-4 py-8">
         
-        {/* Search Box */}
         <Card className="mb-8 border-2 border-orange-300 shadow-xl bg-white/90 backdrop-blur">
           <CardContent className="p-8">
             <div className="flex flex-col md:flex-row gap-4 items-center">
@@ -154,16 +147,14 @@ export default function VerifyPage() {
               </Button>
             </div>
 
-            {/* QR Code Info */}
             <p className="text-center text-gray-500 mt-4 text-sm">
-              🔍 Scan QR code on any certificate or marksheet to auto-verify
+              Scan QR code on any certificate or marksheet to auto-verify
             </p>
 
-            {/* Auto-detected QR info */}
             {urlEnrollment && (
               <div className="mt-4 p-4 bg-blue-50 border-2 border-blue-200 rounded-lg text-center">
                 <p className="text-blue-800 font-medium">
-                  📱 QR Code Detected: <span className="font-mono font-bold">{urlEnrollment}</span>
+                  QR Code Detected: <span className="font-mono font-bold">{urlEnrollment}</span>
                 </p>
                 {verifying && (
                   <p className="text-blue-600 text-sm mt-1 flex items-center justify-center gap-2">
@@ -175,7 +166,6 @@ export default function VerifyPage() {
           </CardContent>
         </Card>
 
-        {/* Loading State */}
         {loading && !verified && !error && (
           <Card className="mb-8 border-2 border-gray-200">
             <CardContent className="p-12 text-center">
@@ -186,12 +176,11 @@ export default function VerifyPage() {
           </Card>
         )}
 
-        {/* Error State */}
         {error && (
           <Card className="mb-8 border-2 border-red-300 bg-red-50">
             <CardContent className="p-8 text-center">
               <XCircle className="w-20 h-20 mx-auto mb-4 text-red-500" />
-              <h2 className="text-2xl font-bold text-red-700 mb-3">❌ Verification Failed</h2>
+              <h2 className="text-2xl font-bold text-red-700 mb-3">Verification Failed</h2>
               <p className="text-lg text-gray-700 mb-4">{error}</p>
               <p className="text-sm text-gray-500 mb-6">
                 Please double-check the enrollment number and try again
@@ -207,20 +196,17 @@ export default function VerifyPage() {
           </Card>
         )}
 
-        {/* Success State - Verified! */}
         {verified && verified.success && (
           <div className="space-y-6">
             
-            {/* Success Banner */}
             <div className="bg-gradient-to-r from-green-500 to-emerald-600 border-2 border-green-400 rounded-xl p-6 flex items-center justify-center gap-4 shadow-lg">
               <CheckCircle className="w-12 h-12 text-white" />
               <div className="text-white">
-                <h2 className="text-2xl font-bold">✓ GENUINE CERTIFICATE VERIFIED</h2>
+                <h2 className="text-2xl font-bold">GENUINE CERTIFICATE VERIFIED</h2>
                 <p className="text-green-100">This certificate is authentic and issued by The Optimistic Academy</p>
               </div>
             </div>
 
-            {/* View Mode Tabs */}
             <div className="flex justify-center gap-3 flex-wrap">
               <Button
                 size="lg"
@@ -248,7 +234,6 @@ export default function VerifyPage() {
               </Button>
             </div>
 
-            {/* INFO VIEW */}
             {viewMode === 'info' && (
               <Card className="border-2 border-emerald-300 overflow-hidden shadow-xl">
                 <div className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-8 py-5">
@@ -260,38 +245,24 @@ export default function VerifyPage() {
                 <CardContent className="p-8">
                   <div className="grid lg:grid-cols-2 gap-8">
                     
-                    {/* Personal Details */}
                     <div className="space-y-5">
                       <h3 className="font-bold text-emerald-800 text-lg border-b-2 border-emerald-200 pb-2">
-                        👤 Personal Information
+                        Personal Information
                       </h3>
                       
                       <DetailRow icon={<User />} label="Student Name" value={verified.student?.studentName} highlight />
                       <DetailRow icon={<User />} label="Father's Name" value={verified.student?.fatherName || '-'} />
-                      <DetailRow 
-                        icon={<Hash />} 
-                        label="Enrollment Number" 
-                        value={verified.student?.accountNo} 
-                        highlight 
-                        mono 
-                      />
+                      <DetailRow icon={<Hash />} label="Enrollment Number" value={verified.student?.accountNo} highlight mono />
                       <DetailRow icon={<Calendar />} label="Date of Birth" value={verified.student?.dob || '-'} />
                     </div>
 
-                    {/* Course & Certificate */}
                     <div className="space-y-5">
                       <h3 className="font-bold text-emerald-800 text-lg border-b-2 border-emerald-200 pb-2">
-                        🎓 Course & Certificate
+                        Course & Certificate
                       </h3>
                       
                       <DetailRow icon={<GraduationCap />} label="Course Name" value={verified.course?.courseName} highlight />
-                      <DetailRow 
-                        icon={<Award />} 
-                        label="Certificate Number" 
-                        value={verified.certificate?.certificateNo} 
-                        highlight 
-                        mono 
-                      />
+                      <DetailRow icon={<Award />} label="Certificate Number" value={verified.certificate?.certificateNo} highlight mono />
                       <DetailRow icon={<Calendar />} label="Issue Date" value={formatDate(verified.certificate?.issueDate)} />
                       
                       <div className="flex items-start gap-3 pt-2">
@@ -310,10 +281,9 @@ export default function VerifyPage() {
                     </div>
                   </div>
 
-                  {/* Modules Display */}
                   {verified.modules && verified.modules.length > 0 && (
                     <div className="mt-8 pt-6 border-t-2 border-gray-200">
-                      <h3 className="font-bold text-emerald-800 text-lg mb-4">📚 Course Modules & Subjects</h3>
+                      <h3 className="font-bold text-emerald-800 text-lg mb-4">Course Modules & Subjects</h3>
                       <div className="grid md:grid-cols-2 gap-4">
                         {verified.modules.map((mod: any, idx: number) => (
                           <div key={idx} className="bg-gradient-to-r from-orange-50 to-yellow-50 border-2 border-orange-200 rounded-lg p-4">
@@ -334,10 +304,9 @@ export default function VerifyPage() {
                     </div>
                   )}
 
-                  {/* Exam Results */}
                   {verified.examResults && verified.examResults.length > 0 && (
                     <div className="mt-8 pt-6 border-t-2 border-gray-200">
-                      <h3 className="font-bold text-emerald-800 text-lg mb-4">📊 Examination Results</h3>
+                      <h3 className="font-bold text-emerald-800 text-lg mb-4">Examination Results</h3>
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         {verified.examResults.map((result: any, idx: number) => (
                           <div key={idx} className="bg-white border-2 border-gray-200 rounded-lg p-4 text-center shadow-sm hover:shadow-md transition-shadow">
@@ -359,79 +328,119 @@ export default function VerifyPage() {
                     </div>
                   )}
 
-                  {/* Verification Timestamp */}
                   {verified.verifiedAt && (
                     <div className="mt-6 pt-4 border-t text-center text-sm text-gray-400">
-                      ✅ Verified on: {new Date(verified.verifiedAt).toLocaleString()}
+                      Verified on: {new Date(verified.verifiedAt).toLocaleString()}
                     </div>
                   )}
                 </CardContent>
               </Card>
             )}
 
-            {/* CERTIFICATE VIEW */}
             {viewMode === 'certificate' && (
               <div className="bg-white rounded-xl shadow-2xl p-6 overflow-x-auto border-2 border-gray-200">
-                <CertificateDocument
-                  data={{
-                    studentName: verified.student?.studentName || '',
-                    fatherName: verified.student?.fatherName || '',
-                    courseName: verified.course?.courseName || '',
-                    courseGroup: verified.course?.courseGroup || '',
-                    duration: verified.course?.duration || 180,
-                    grade: verified.certificate?.grade || 'A',
-                    certificateNo: verified.certificate?.certificateNo || '',
-                    accountNo: verified.student?.accountNo || '',
-                    issueDate: verified.certificate?.issueDate || '',
-                    admissionDate: verified.student?.admissionDate || '',
-                    dob: verified.student?.dob || '',
-                    image: verified.student?.image,
-                  }}
-                />
+                <div className="p-8 bg-gradient-to-br from-orange-50 to-yellow-50 border-2 border-orange-200 rounded-lg">
+                  <div className="text-center space-y-4">
+                    <h2 className="text-3xl font-bold text-orange-800">Certificate of Completion</h2>
+                    <p className="text-lg text-gray-700">This is to certify that</p>
+                    <p className="text-2xl font-bold text-orange-900">{verified.student?.studentName}</p>
+                    <p className="text-gray-600">has successfully completed the course</p>
+                    <p className="text-xl font-semibold text-orange-800">{verified.course?.courseName}</p>
+                    <p className="text-sm text-gray-500 mt-4">Certificate No: {verified.certificate?.certificateNo}</p>
+                    <p className="text-sm text-gray-500">Issue Date: {formatDate(verified.certificate?.issueDate)}</p>
+                  </div>
+                </div>
               </div>
             )}
 
-            {/* MARKSHEET VIEW */}
             {viewMode === 'marksheet' && (
               <div className="bg-white rounded-xl shadow-2xl p-6 overflow-x-auto border-2 border-gray-200">
-                <MarksheetDocument
-                  data={{
-                    studentName: verified.student?.studentName || '',
-                    fatherName: verified.student?.fatherName || '',
-                    courseName: verified.course?.courseName || '',
-                    courseGroup: verified.course?.courseGroup || '',
-                    duration: verified.course?.duration || 180,
-                    certificateNo: verified.certificate?.certificateNo || '',
-                    accountNo: verified.student?.accountNo || '',
-                    issueDate: verified.certificate?.issueDate || '',
-                    admissionDate: verified.student?.admissionDate || '',
-                    dob: verified.student?.dob || '',
-                    image: verified.student?.image,
-                    modules: verified.modules || [],
-                    subjectMarks: verified.examResults?.length > 0 ? verified.examResults.map((result: any) => ({
-                      name: result.exam?.title || result.exam?.course?.courseName || 'Subject',
-                      moduleName: result.exam?.moduleName || '',
-                      theoryTotal: 60,
-                      theoryObtained: Math.round((result.score ?? 0) * 0.6),
-                      practicalTotal: 40,
-                      practicalObtained: Math.round((result.score ?? 0) * 0.4),
-                      totalObtained: result.score ?? 0,
-                    })) : undefined,
-                  }}
-                />
+                <div className="p-8">
+                  <h2 className="text-2xl font-bold text-center text-orange-800 mb-6">Marksheet</h2>
+                  
+                  <div className="bg-gradient-to-r from-orange-50 to-yellow-50 border-2 border-orange-200 rounded-lg p-6 mb-6">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                      <div><p className="text-xs text-gray-500">Student Name</p><p className="font-bold text-orange-800">{verified.student?.studentName}</p></div>
+                      <div><p className="text-xs text-gray-500">Enrollment No</p><p className="font-mono font-bold">{verified.student?.accountNo}</p></div>
+                      <div><p className="text-xs text-gray-500">Course</p><p className="font-semibold">{verified.course?.courseName}</p></div>
+                      <div><p className="text-xs text-gray-500">Status</p><Badge className="bg-green-100 text-green-800">VERIFIED</Badge></div>
+                    </div>
+                  </div>
+
+                  {verified.modules && verified.modules.length > 0 && (
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse border border-gray-300">
+                        <thead>
+                          <tr className="bg-orange-600 text-white">
+                            <th className="border border-orange-400 p-3 text-left">#</th>
+                            <th className="border border-orange-400 p-3 text-left">Subject (Module)</th>
+                            <th className="border border-orange-400 p-3 text-center">Theory</th>
+                            <th className="border border-orange-400 p-3 text-center">Practical</th>
+                            <th className="border border-orange-400 p-3 text-center">Total</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {verified.modules.map((mod: any, idx: number) =>
+                            mod.subjects?.map((sub: string, sIdx: number) => (
+                              <tr key={`${idx}-${sIdx}`} className={idx % 2 === 0 ? 'bg-orange-50' : 'bg-white'}>
+                                <td className="border border-gray-300 p-3">{idx + 1}.{sIdx + 1}</td>
+                                <td className="border border-gray-300 p-3 font-medium">{sub} ({mod.name})</td>
+                                <td className="border border-gray-300 p-3 text-center">-</td>
+                                <td className="border border-gray-300 p-3 text-center">-</td>
+                                <td className="border border-gray-300 p-3 text-center font-bold">-</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {verified.examResults && verified.examResults.length > 0 && (
+                    <div className="mt-6 overflow-x-auto">
+                      <table className="w-full border-collapse border border-gray-300">
+                        <thead>
+                          <tr className="bg-emerald-600 text-white">
+                            <th className="border border-emerald-400 p-3 text-left">Exam</th>
+                            <th className="border border-emerald-400 p-3 text-center">Score</th>
+                            <th className="border border-emerald-400 p-3 text-center">Total</th>
+                            <th className="border border-emerald-400 p-3 text-center">Result</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {verified.examResults.map((result: any, idx: number) => (
+                            <tr key={idx} className={idx % 2 === 0 ? 'bg-emerald-50' : 'bg-white'}>
+                              <td className="border border-gray-300 p-3">{result.exam?.title || `Exam ${idx + 1}`}</td>
+                              <td className="border border-gray-300 p-3 text-center font-bold">{result.score ?? 0}</td>
+                              <td className="border border-gray-300 p-3 text-center">{result.exam?.totalMarks ?? 100}</td>
+                              <td className="border border-gray-300 p-3 text-center">
+                                <Badge className={
+                                  ((result.score ?? 0) / (result.exam?.totalMarks ?? 100)) * 100 >= 40
+                                    ? 'bg-green-100 text-green-700'
+                                    : 'bg-red-100 text-red-700'
+                                }>
+                                  {((result.score ?? 0) / (result.exam?.totalMarks ?? 100)) * 100 >= 40 ? 'PASS' : 'FAIL'}
+                                </Badge>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
-            {/* Footer */}
             <div className="text-center space-y-2 pt-6 border-t-2 border-gray-200">
               <p className="text-gray-600 font-medium">
                 This certificate was issued by <strong className="text-orange-600">The Optimistic Academy</strong>
               </p>
               <p className="text-sm text-gray-500">
-                📍 Near Leaf Store, Bangehar Patti Road, Dhanaula, Punjab, 148105
+                Near Leaf Store, Bangehar Patti Road, Dhanaula, Punjab, 148105
               </p>
               <p className="text-sm text-gray-500">
-                📧 THEOPTIMISTICACADEMY@GMAIL.COM | 📞 9217521029
+                THEOPTIMISTICACADEMY@GMAIL.COM | 9217521029
               </p>
             </div>
           </div>
@@ -441,7 +450,22 @@ export default function VerifyPage() {
   )
 }
 
-// Helper component for detail rows
+// MAIN EXPORT WITH SUSPENSE BOUNDARY - THIS FIXES THE BUILD ERROR!
+export default function VerifyPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-emerald-50 flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="w-12 h-12 mx-auto mb-4 text-orange-500 animate-spin" />
+          <p className="text-lg text-gray-600">Loading Verification Portal...</p>
+        </div>
+      </div>
+    }>
+      <VerifyContent />
+    </Suspense>
+  )
+}
+
 function DetailRow({ icon, label, value, highlight, mono }: { 
   icon: React.ReactNode; 
   label: string; 
