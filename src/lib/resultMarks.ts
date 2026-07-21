@@ -1,160 +1,105 @@
-export type ModuleMark = {
-  theoryTotal: number
-  theoryObtained: number
-  practicalTotal: number
-  practicalObtained: number
-}
+﻿import type { SubjectMark } from './printTypes'
 
-export type ModuleMarks = Record<string, ModuleMark>
-
-export type ResultMeta = {
-  manualMarks?: ModuleMarks
-  gradedAnswers?: any[]
-}
-
-const n = (value: unknown, fallback = 0) => {
-  const valueAsNumber = Number(value)
-  return Number.isFinite(valueAsNumber) ? valueAsNumber : fallback
-}
-
-export function parseModules(value: unknown): { name: string; subjects: string[] }[] {
-  if (Array.isArray(value)) return value
-  try {
-    const parsed = JSON.parse(String(value || '[]'))
-    return Array.isArray(parsed)
-      ? parsed.map((m: any) => ({
-          name: String(m?.name || m?.title || 'Module'),
-          subjects: Array.isArray(m?.subjects) ? m.subjects.map(String) : [],
-        }))
-      : []
-  } catch {
-    return []
-  }
-}
-
-export function readResultMeta(result: any): ResultMeta {
-  try {
-    const raw = result?.answers
-    if (!raw) return {}
-    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
-    if (Array.isArray(parsed)) return { gradedAnswers: parsed }
-    return {
-      manualMarks: parsed?.manualMarks || undefined,
-      gradedAnswers: Array.isArray(parsed?.gradedAnswers) ? parsed.gradedAnswers : [],
-    }
-  } catch {
-    return {}
-  }
-}
-
-export function getManualMarks(result: any): ModuleMarks {
-  return readResultMeta(result).manualMarks || {}
-}
-
+/**
+ * Builds module-wise marks from exam results and course modules
+ * This function creates the subject marks array for marksheet display
+ */
 export function buildModuleMarks(
-  modules: { name: string; subjects: string[] }[],
-  result: any,
-): ModuleMarks {
-  const manual = getManualMarks(result)
-  const gradedAnswers = readResultMeta(result).gradedAnswers || []
-  const output: ModuleMarks = {}
+  examResults: any[] = [],
+  modules: any[] = []
+): SubjectMark[] {
+  const marks: SubjectMark[] = []
 
-  for (const module of modules) {
-    const existing = manual[module.name]
-    if (existing) {
-      output[module.name] = {
-        theoryTotal: n(existing.theoryTotal),
-        theoryObtained: Math.max(0, n(existing.theoryObtained)),
-        practicalTotal: n(existing.practicalTotal),
-        practicalObtained: Math.max(0, n(existing.practicalObtained)),
-      }
-      continue
-    }
+  // If we have exam results with scores, use them
+  if (examResults && examResults.length > 0) {
+    examResults.forEach((result, index) => {
+      const score = result.score ?? 0
+      const totalMarks = result.exam?.totalMarks ?? 100
+      
+      // Calculate theory (60%) and practical (40%) breakdown
+      const theoryTotal = 60
+      const practicalTotal = 40
+      const theoryObtained = Math.round((score / totalMarks) * theoryTotal)
+      const practicalObtained = Math.round((score / totalMarks) * practicalTotal)
 
-    const moduleAnswers = gradedAnswers.filter((a: any) => {
-      if (a?.moduleName) return String(a.moduleName) === module.name
-      const subject = String(a?.subject || '').toLowerCase()
-      return subject && module.subjects.some((s) => String(s).toLowerCase() === subject)
+      marks.push({
+        name: result.exam?.title || result.exam?.course?.courseName || `Subject ${index + 1}`,
+        moduleName: result.exam?.moduleName || '',
+        theoryTotal,
+        theoryObtained,
+        practicalTotal,
+        practicalObtained,
+        totalObtained: score
+      })
     })
-
-    const theoryTotal = moduleAnswers.reduce(
-      (sum: number, a: any) => sum + n(a.maxMarks ?? a.marks ?? a.marksAwarded),
-      0,
-    )
-    const theoryObtained = moduleAnswers.reduce(
-      (sum: number, a: any) => sum + n(a.marksAwarded),
-      0,
-    )
-
-    output[module.name] = {
-      theoryTotal,
-      theoryObtained,
-      practicalTotal: 0,
-      practicalObtained: 0,
-    }
   }
-
-  // Legacy results did not store module metadata. Preserve the real score instead of inventing marks.
-  if (
-    gradedAnswers.length > 0 &&
-    modules.length > 0 &&
-    Object.values(output).every((m) => m.theoryTotal === 0 && m.practicalTotal === 0)
-  ) {
-    const total = n(result?.score)
-    const perModule = total / modules.length
-    for (const module of modules) {
-      output[module.name] = {
-        theoryTotal: 100,
-        theoryObtained: Math.round(perModule),
-        practicalTotal: 0,
-        practicalObtained: 0,
+  
+  // If we have modules but no exam results, create placeholder rows
+  else if (modules && modules.length > 0) {
+    modules.forEach((mod, modIndex) => {
+      const subjects = mod.subjects ? 
+        (typeof mod.subjects === 'string' ? JSON.parse(mod.subjects) : mod.subjects) : []
+      
+      if (Array.isArray(subjects) && subjects.length > 0) {
+        subjects.forEach((sub: string, subIndex: number) => {
+          marks.push({
+            name: sub,
+            moduleName: mod.name || mod.moduleName || '',
+            theoryTotal: 60,
+            theoryObtained: 0,
+            practicalTotal: 40,
+            practicalObtained: 0,
+            totalObtained: 0
+          })
+        })
+      } else {
+        // No subjects, just show module name
+        marks.push({
+          name: mod.name || mod.moduleName || `Module ${modIndex + 1}`,
+          moduleName: '',
+          theoryTotal: 60,
+          theoryObtained: 0,
+          practicalTotal: 40,
+          practicalObtained: 0,
+          totalObtained: 0
+        })
       }
-    }
+    })
   }
 
-  return output
+  return marks
 }
 
-export function calculateMarksheetTotals(moduleMarks: ModuleMarks) {
-  let theoryTotal = 0
-  let theoryObtained = 0
-  let practicalTotal = 0
-  let practicalObtained = 0
+/**
+ * Calculates totals for marksheet
+ */
+export function calculateMarksheetTotals(subjectMarks: SubjectMark[]) {
+  let totalObtained = 0
+  let totalMax = 0
 
-  Object.values(moduleMarks).forEach((m) => {
-    theoryTotal += n(m.theoryTotal)
-    theoryObtained += n(m.theoryObtained)
-    practicalTotal += n(m.practicalTotal)
-    practicalObtained += n(m.practicalObtained)
+  subjectMarks.forEach(mark => {
+    totalObtained += mark.totalObtained ?? 0
+    totalMax += (mark.theoryTotal ?? 60) + (mark.practicalTotal ?? 40)
   })
 
-  const total = theoryTotal + practicalTotal
-  const obtained = theoryObtained + practicalObtained
-  const percentage = total > 0 ? (obtained / total) * 100 : 0
+  const percentage = totalMax > 0 ? ((totalObtained / totalMax) * 100).toFixed(1) : '0'
+  
+  let grade = '-'
+  if (parseFloat(percentage) >= 90) grade = 'A+'
+  else if (parseFloat(percentage) >= 80) grade = 'A'
+  else if (parseFloat(percentage) >= 70) grade = 'B+'
+  else if (parseFloat(percentage) >= 60) grade = 'B'
+  else if (parseFloat(percentage) >= 50) grade = 'C'
+  else if (parseFloat(percentage) >= 40) grade = 'D'
+  else grade = 'F'
+
+  const result = parseFloat(percentage) >= 40 ? 'PASS' : 'FAIL'
 
   return {
-    theoryTotal,
-    theoryObtained,
-    practicalTotal,
-    practicalObtained,
-    total,
-    obtained,
+    totalObtained,
+    totalMax,
     percentage,
-    grade: gradeFromPercentage(percentage),
-    result: resultFromPercentage(percentage),
+    grade,
+    result
   }
-}
-
-export function gradeFromPercentage(percentage: number): string {
-  if (percentage >= 90) return 'A+'
-  if (percentage >= 80) return 'A'
-  if (percentage >= 70) return 'B+'
-  if (percentage >= 60) return 'B'
-  if (percentage >= 50) return 'C'
-  if (percentage >= 40) return 'D'
-  return 'F'
-}
-
-export function resultFromPercentage(percentage: number): string {
-  return percentage >= 40 ? 'PASS' : 'FAIL'
 }

@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useEffect, useState, useCallback } from 'react'
 import { api } from '@/lib/api'
@@ -338,7 +338,8 @@ export default function AdminCertificates() {
             return []
           }
         })(),
-      })        result: studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
+      }),
+        result: studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
         moduleMarks: buildModuleMarks(
           (() => {
             try {
@@ -465,7 +466,7 @@ export default function AdminCertificates() {
                       </TableCell>
                       <TableCell>
                         <Badge variant="secondary" className="bg-orange-100 text-orange-700 hover:bg-orange-100">
-                          {cert.course?.courseName || '—'}
+                          {cert.course?.courseName || 'â€”'}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-gray-600 text-sm">{formatDate(cert.issueDate)}</TableCell>
@@ -923,3 +924,7 @@ export default function AdminCertificates() {
     </div>
   )
 }
+
+
+
+

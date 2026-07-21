@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import type { CertificateData, MarksheetData } from './printTypes'
 import { buildModuleMarks, calculateMarksheetTotals } from './resultMarks'
@@ -418,4 +418,29 @@ export function generateIDCardHTML(data: IDCardData): string {
   </div>
 </body>
 </html>`
+}
+
+/**
+ * Open generated HTML in a new window and print it.
+ */
+export function printHTML(html: string): void {
+  if (typeof window === 'undefined') return
+
+  const printWindow = window.open('', '_blank')
+
+  if (!printWindow) {
+    alert('Please allow popups to print this document.')
+    return
+  }
+
+  printWindow.document.open()
+  printWindow.document.write(html)
+  printWindow.document.close()
+
+  printWindow.onload = () => {
+    setTimeout(() => {
+      printWindow.focus()
+      printWindow.print()
+    }, 300)
+  }
 }
