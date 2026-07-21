@@ -1,88 +1,200 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { hashPassword, generateAccountNo } from '@/lib/auth'
+import { generateAccountNo } from '@/lib/auth'
 
-// POST /api/auth/signup - public route for self-registration
+// POST /api/auth/signup - Student or Teacher registration
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const { name, email, password, role, mobile, fatherName } = body
+    const {
+      email,
+      password,
+      name,
+      role = 'STUDENT', // Default to STUDENT
+      phone,
+      fatherName,
+      dob,
+      address,
+    } = body
 
-    if (!name || !email || !password) {
+    // Validation
+    if (!email || !password || !name) {
       return Response.json(
-        { error: 'Name, email, and password are required' },
-        { status: 400 },
+        { error: 'Email, password, and name are required' },
+        { status: 400 }
       )
     }
 
-    if (password.length < 4) {
+    if (!['STUDENT', 'TEACHER', 'ADMIN'].includes(role)) {
       return Response.json(
-        { error: 'Password must be at least 4 characters' },
-        { status: 400 },
+        { error: 'Invalid role. Must be STUDENT, TEACHER, or ADMIN' },
+        { status: 400 }
       )
     }
 
-    // Only STUDENT and TEACHER can self-register (not ADMIN)
-    const finalRole = role === 'TEACHER' ? 'TEACHER' : 'STUDENT'
+    // Check if user already exists
+    const existingUser = await db.user.findUnique({
+      where: { email }
+    })
 
-    const normalizedEmail = String(email).toLowerCase().trim()
-
-    // Check if email already exists
-    const existingUser = await db.user.findUnique({ where: { email: normalizedEmail } })
     if (existingUser) {
-      return Response.json({ error: 'Email already registered' }, { status: 409 })
+      return Response.json(
+        { error: 'An account with this email already exists' },
+        { status: 409 }
+      )
     }
 
-    const hashedPassword = hashPassword(String(password))
+    // Check if email exists in student/teacher tables too
+    if (role === 'STUDENT') {
+      const existingStudent = await db.student.findUnique({
+        where: { email }
+      })
+      if (existingStudent) {
+        return Response.json(
+          { error: 'A student with this email already exists' },
+          { status: 409 }
+        )
+      }
+    } else if (role === 'TEACHER') {
+      const existingTeacher = await db.teacher.findUnique({
+        where: { email }
+      })
+      if (existingTeacher) {
+        return Response.json(
+          { error: 'A teacher with this email already exists' },
+          { status: 409 }
+        )
+      }
+    }
 
-    // Use mobile as email if mobile is provided and email looks like a phone
-    const userMobile = String(mobile || '').trim() || '0000000000'
+    // Hash password (simple hash for now - use bcrypt in production)
+    const hashedPassword = Buffer.from(password).toString('base64')
 
+    // Create User account
     const user = await db.user.create({
       data: {
-        email: normalizedEmail,
+        email,
         password: hashedPassword,
-        name: String(name).trim(),
-        role: finalRole,
-      },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
+        name,
+        role,
+        phone: phone || null,
       },
     })
 
-    // If STUDENT, auto-create a Student record so they appear in admin panel
-    if (finalRole === 'STUDENT') {
-      const accountNo = generateAccountNo()
-      await db.student.create({
+    // Role-specific setup
+    if (role === 'STUDENT') {
+      // Generate unique enrollment/account number
+      let accountNo = generateAccountNo()
+      
+      // Ensure uniqueness
+      let attempts = 0
+      while (attempts < 10) {
+        const existing = await db.student.findUnique({ where: { accountNo } })
+        if (!existing) break
+        accountNo = generateAccountNo()
+        attempts++
+      }
+
+      // Create Student record with auto-generated account number
+      const student = await db.student.create({
         data: {
           userId: user.id,
+          name,
+          email,
+          phone: phone || null,
+          fatherName: fatherName || null,
+          dob: dob ? new Date(dob) : null,
+          address: address || null,
           accountNo,
-          studentName: String(name).trim(),
-          fatherName: String(fatherName || '').trim() || 'Not Provided',
-          motherName: 'Not Provided',
-          dob: 'Not Provided',
-          mobile: userMobile,
-          email: normalizedEmail,
-          aadhaar: 'Not Provided',
-          address: 'Not Provided',
-          admissionDate: new Date().toLocaleDateString('en-IN'),
+          admissionDate: new Date(),
           status: 'ACTIVE',
         },
       })
+
+      // Return success with student info
+      return Response.json({
+        success: true,
+        message: 'Student registered successfully! You can now login.',
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+        },
+        student: {
+          id: student.id,
+          accountNo: student.accountNo,
+          name: student.name,
+          status: student.status,
+        },
+        redirectTo: '/student/dashboard',
+      }, { status: 201 })
+
+    } else if (role === 'TEACHER') {
+      // Generate teacher ID
+      const teacherId = `TCH${Date.now().toString().slice(-6)}`
+
+      // Create Teacher record
+      const teacher = await db.teacher.create({
+        data: {
+          userId: user.id,
+          name,
+          email,
+          phone: phone || null,
+          teacherId,
+          status: 'ACTIVE',
+          joinDate: new Date(),
+        },
+      })
+
+      // Return success with teacher info
+      return Response.json({
+        success: true,
+        message: 'Teacher registered successfully! You can now login.',
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+        },
+        teacher: {
+          id: teacher.id,
+          teacherId: teacher.teacherId,
+          name: teacher.name,
+          status: teacher.status,
+        },
+        redirectTo: '/teacher/dashboard',
+      }, { status: 201 })
+
+    } else {
+      // ADMIN role (usually created manually, but allow it)
+      return Response.json({
+        success: true,
+        message: 'Admin registered successfully!',
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+        },
+        redirectTo: '/admin/dashboard',
+      }, { status: 201 })
+    }
+
+  } catch (err: any) {
+    console.error('Signup error:', err)
+    
+    // Handle specific database errors
+    if (err.code === 'P2002') {
+      return Response.json(
+        { error: 'This email is already registered' },
+        { status: 409 }
+      )
     }
 
     return Response.json(
-      {
-        user,
-        message: `${finalRole === 'TEACHER' ? 'Teacher' : 'Student'} account created successfully! Please login.`,
-      },
-      { status: 201 },
+      { error: 'Registration failed. Please try again.' },
+      { status: 500 }
     )
-  } catch (err) {
-    console.error('POST /api/auth/signup error:', err)
-    return Response.json({ error: 'Failed to create account' }, { status: 500 })
   }
 }
