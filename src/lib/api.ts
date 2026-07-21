@@ -16,7 +16,7 @@ export async function apiFetch<T = any>(
 ): Promise<T> {
   // Add timeout so page doesn't hang forever if server is slow/down
   const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), 5000)
+  const timeoutId = setTimeout(() => controller.abort(), 15000)
 
   try {
     const res = await fetch(url, {
@@ -107,25 +107,8 @@ export const api = {
     if (params.examId) q.set('examId', params.examId)
     return apiFetch<any[]>(`/api/exam-results?${q.toString()}`)
   },
-  
-  // ✅ NEW: Update Exam Marks (for admin marks editing)
-  updateExamMarks: (data: {
-    studentId: string;
-    courseId: string;
-    marks: Array<{
-      subjectName: string;
-      moduleName: string;
-      theoryTotal: number;
-      theoryObtained: number;
-      practicalTotal: number;
-      practicalObtained: number;
-      totalObtained: number;
-    }>;
-  }) =>
-    apiFetch('/api/exam-results/update-marks', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
+  updateExamResultMarks: (id: string, data: any) =>
+    apiFetch(`/api/exam-results/${id}/marks`, { method: 'PUT', body: JSON.stringify(data) }),
 
   // Certificates
   listCertificates: (params: { studentId?: string } = {}) => {

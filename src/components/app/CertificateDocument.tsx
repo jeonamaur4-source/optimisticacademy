@@ -59,7 +59,7 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
           {/* QR / Logo / Photo Row */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2mm 6mm', borderBottom: '1px solid #e8c44a', position: 'relative', zIndex: 2, background: 'transparent' }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '28mm' }}>
-              <img src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(verifyUrl)}`} alt="QR" style={{ width: '22mm', height: '22mm' }} />
+              <img src={`/api/qr?size=120&data=${encodeURIComponent(verifyUrl)}`} alt="QR" style={{ width: '22mm', height: '22mm' }} />
               <p style={{ fontSize: '6.5pt', color: '#555', marginTop: '1mm' }}>Scan to Verify</p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>

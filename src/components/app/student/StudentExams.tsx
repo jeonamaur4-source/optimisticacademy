@@ -120,6 +120,13 @@ export default function StudentExams() {
 
   useEffect(() => {
     loadAll()
+    const refresh = () => loadAll()
+    window.addEventListener('focus', refresh)
+    const timer = window.setInterval(refresh, 30000)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      window.clearInterval(timer)
+    }
   }, [loadAll])
 
   // Available exams: those from enrolled courses without an attempt

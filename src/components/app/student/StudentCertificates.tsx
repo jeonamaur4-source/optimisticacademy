@@ -25,6 +25,7 @@ import {
 import { CertificateDocument } from '@/components/app/CertificateDocument'
 import { MarksheetDocument } from '@/components/app/MarksheetDocument'
 import { generateCertificateHTML, generateMarksheetHTML, printHTML } from '@/lib/printUtils'
+import { buildModuleMarks } from '@/lib/resultMarks'
 import { toast } from 'sonner'
 
 type Certificate = {
@@ -88,8 +89,8 @@ export default function StudentCertificates() {
     setViewMode('certificate')
     try {
       if (user?.studentId) {
-        const student = await api.getStudent(user.studentId)
-        setStudentData(student)
+        const response = await api.getStudent(user.studentId)
+        setStudentData((response as any).student || response)
       }
     } catch {
       setStudentData(null)
@@ -229,7 +230,6 @@ export default function StudentCertificates() {
                         admissionDate: studentData?.admissionDate || '',
                         dob: studentData?.dob || '',
                         image: studentData?.image,
-                        courseId: viewCert.courseId,
                         modules: (() => {
                           try {
                             return viewCert.course?.modules ? JSON.parse(viewCert.course.modules) : []
@@ -237,7 +237,13 @@ export default function StudentCertificates() {
                             return []
                           }
                         })(),
-                        examResults: studentData?.examResults || [],
+                        result: studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
+                        moduleMarks: buildModuleMarks(
+                          (() => {
+                            try { return viewCert.course?.modules ? JSON.parse(viewCert.course.modules) : [] } catch { return [] }
+                          })(),
+                          studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
+                        ),
                       }}
                     />
                   </div>
@@ -283,7 +289,6 @@ export default function StudentCertificates() {
                         admissionDate: studentData?.admissionDate || '',
                         dob: studentData?.dob || '',
                         image: studentData?.image,
-                        courseId: viewCert.courseId,
                         modules: (() => {
                           try {
                             return viewCert.course?.modules ? JSON.parse(viewCert.course.modules) : []
@@ -291,7 +296,13 @@ export default function StudentCertificates() {
                             return []
                           }
                         })(),
-                        examResults: studentData?.examResults || [],
+                        result: studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
+                        moduleMarks: buildModuleMarks(
+                          (() => {
+                            try { return viewCert.course?.modules ? JSON.parse(viewCert.course.modules) : [] } catch { return [] }
+                          })(),
+                          studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
+                        ),
                       }))
                     }
                   }}

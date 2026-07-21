@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getSessionFromRequest } from '@/lib/auth'
+import { attachMetadataToLegacyQuestions, buildQuestionsFromModules, parseCourseModules } from '@/lib/examGeneration'
 
 // GET /api/enrollments?studentId=
 export async function GET(req: NextRequest) {
@@ -92,7 +93,43 @@ export async function POST(req: NextRequest) {
       include: { course: true, student: true },
     })
 
-    return Response.json({ enrollment }, { status: 201 })
+    // Every active enrollment must have an exam available. Create it immediately
+    // from the course's current modules so the student sees it without an extra
+    // admin action.
+    const existingExam = await db.exam.findFirst({
+      where: { courseId },
+      orderBy: { createdAt: 'desc' },
+    })
+
+    const modules = parseCourseModules(course.modules)
+    let exam = existingExam
+    if (!exam) {
+      const questions = buildQuestionsFromModules(modules)
+      if (questions.length > 0) {
+        exam = await db.exam.create({
+          data: {
+            title: `${course.courseName} - Final Exam`,
+            courseId,
+            description: `Exam covering ${modules.map((m) => m.name).join(', ')}`,
+            duration: 60,
+            totalMarks: 100,
+            questions: JSON.stringify(questions),
+          },
+        })
+      }
+    } else {
+      try {
+        const questions = JSON.parse(exam.questions)
+        const upgraded = attachMetadataToLegacyQuestions(questions, modules)
+        if (JSON.stringify(questions) !== JSON.stringify(upgraded)) {
+          exam = await db.exam.update({ where: { id: exam.id }, data: { questions: JSON.stringify(upgraded) } })
+        }
+      } catch {
+        // Keep the existing exam if its question JSON is malformed; the exam API will report the issue.
+      }
+    }
+
+    return Response.json({ enrollment, exam }, { status: 201 })
   } catch (err) {
     console.error('POST /api/enrollments error:', err)
     return Response.json({ error: 'Failed to create enrollment' }, { status: 500 })

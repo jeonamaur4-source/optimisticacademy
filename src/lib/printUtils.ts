@@ -1,6 +1,7 @@
 'use client'
 
 import type { CertificateData, MarksheetData } from './printTypes'
+import { buildModuleMarks, calculateMarksheetTotals } from './resultMarks'
 
 const LOGO_URL = '/assets/logo-final.png'
 const STAMP_URL = '/assets/stamp.png'
@@ -302,393 +303,44 @@ export function generateCertificateHTML(data: CertificateData): string {
 
 /**
  * Generate the full standalone HTML for a marksheet - EXACTLY matching the sample.
- * ✅ FIXED: Now uses actual exam marks from database instead of fake random numbers
  */
 export function generateMarksheetHTML(data: MarksheetData): string {
   const base = getBaseUrl()
   const logoSrc = `${base}${LOGO_URL}`
-  const stampSrc = `${base}${STAMP_URL}`
   const bgSrc = `${base}/assets/cert-background.png`
-  // QR contains the full verification URL so scanners open the verify page
-  const verifyUrl = `${base}/?verify=${data.accountNo}`
+  const verifyUrl = `${base}/?verify=${encodeURIComponent(data.certificateNo)}`
   const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
+  const moduleMarks = data.moduleMarks || buildModuleMarks(data.modules, data.result)
+  const totals = calculateMarksheetTotals(moduleMarks)
+  const grade = totals.grade
+  const result = totals.result
 
-  // ✅ FIX: Build subject rows - show ALL subjects with module name in brackets
-  let subjectRows: string
-  let grandTotal: number
-  let maxTotal: number
-
-  if (data.subjectMarks && data.subjectMarks.length > 0) {
-    // ✅ USE ACTUAL EXAM MARKS FROM DATABASE - with module name in brackets
-    subjectRows = data.subjectMarks.map((mark, i) => {
-      const theoryObt = mark.theoryObtained ?? 0
-      const theoryTotal = mark.theoryTotal ?? 60
-      const practicalObt = mark.practicalObtained ?? 0
-      const practicalTotal = mark.practicalTotal ?? 40
-      const total = mark.totalObtained ?? (theoryObt + practicalObt)
-      
-      // Format: "Subject Name (Module Name)" or just "Subject Name"
-      const displayName = mark.moduleName 
-        ? `${mark.name} (${mark.moduleName})` 
-        : mark.name
-        
-      return `<tr>
-        <td class="td-sno">${i + 1}</td>
-        <td class="td-subject">${displayName}</td>
-        <td>${theoryTotal}</td>
-        <td class="td-obt">${theoryObt}</td>
-        <td>${practicalTotal}</td>
-        <td class="td-obt">${practicalObt}</td>
-        <td class="td-total">${total}</td>
-      </tr>`
-    }).join('')
-    
-    grandTotal = data.subjectMarks.reduce((sum, m) => sum + (m.totalObtained ?? (m.theoryObtained ?? 0) + (m.practicalObtained ?? 0)), 0)
-    maxTotal = data.subjectMarks.reduce((sum, m) => sum + ((m.theoryTotal ?? 60) + (m.practicalTotal ?? 40)), 0) || 100
-  } else if (data.modules && data.modules.length > 0) {
-    // FALLBACK: Show ALL module subjects with module name in brackets
-    let sno = 1
-    const rows: string[] = []
-    
-    data.modules.forEach((mod) => {
-      mod.subjects.forEach((sub) => {
-        // Format: "Subject Name (Module Name)"
-        const displayName = `${sub} (${mod.name})`
-        rows.push(`<tr>
-          <td class="td-sno">${sno++}</td>
-          <td class="td-subject">${displayName}</td>
-          <td>60</td>
-          <td class="td-obt">-</td>
-          <td>40</td>
-          <td class="td-obt">-</td>
-          <td class="td-total">-</td>
-        </tr>`)
-      })
-    })
-    
-    subjectRows = rows.join('')
-    grandTotal = 0
-    maxTotal = (sno - 1) * 100 || 100
-  } else {
-    subjectRows = `<tr><td colspan="7" style="padding:4mm;text-align:center;color:#999;">No subjects defined for this course</td></tr>`
-    grandTotal = 0
-    maxTotal = 100
-  }
-
-  const percentage = maxTotal > 0 ? Math.round((grandTotal / maxTotal) * 100) : 0
-  const grade = percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B+' : percentage >= 60 ? 'B' : percentage >= 50 ? 'C' : 'D'
-  const result = percentage >= 40 ? 'PASS' : 'FAIL'
+  const rows = data.modules.length > 0 ? data.modules.map((module, index) => {
+    const m = moduleMarks[module.name] || { theoryTotal: 0, theoryObtained: 0, practicalTotal: 0, practicalObtained: 0 }
+    return `<tr>
+      <td>${index + 1}</td>
+      <td style="text-align:left"><b>${module.name}</b>${module.subjects.length ? ` (${module.subjects.join(', ')})` : ''}</td>
+      <td>${m.theoryTotal}</td><td>${m.theoryObtained}</td>
+      <td>${m.practicalTotal}</td><td>${m.practicalObtained}</td>
+      <td>${m.theoryTotal + m.practicalTotal}</td><td>${m.theoryObtained + m.practicalObtained}</td>
+    </tr>`
+  }).join('') : `<tr><td colspan="8">No modules defined</td></tr>`
 
   return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<title>Marksheet - ${data.studentName}</title>
+<html lang="en"><head><meta charset="UTF-8"><title>Marksheet - ${data.studentName}</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
-  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-  body { font-family: Arial, sans-serif; background: transparent; }
-  .ms-page {
-    width: 210mm; height: 297mm; padding: 4mm;
-    background-image: url('${bgSrc}');
-    background-size: 100% 100%;
-    background-repeat: no-repeat;
-    background-position: center;
-    position: relative;
-    overflow: hidden;
-  }
-  .ms-border {
-    border: 2px solid #1a1a1a;
-    height: 289mm;
-    display: flex; flex-direction: column;
-    position: relative; z-index: 1;
-    background: transparent;
-  }
-
-  /* Orange Header */
-  .ms-header {
-    background: linear-gradient(180deg, #e8650f 0%, #d54a08 100%);
-    padding: 4mm 6mm 3mm; text-align: center; color: #fff;
-  }
-  .ms-institution { font-size: 24pt; font-weight: bold; color: #ffd700; letter-spacing: 1px; margin: 0; line-height: 1.1; }
-  .ms-contact { font-size: 8pt; color: #fff; margin: 1.5mm 0 2mm; }
-  .ms-badges { display: flex; flex-direction: column; gap: 1mm; align-items: center; }
-  .ms-badge { font-size: 7pt; color: #fff; padding: 1mm 4mm; border-radius: 1px; font-weight: 600; }
-  .ms-badge-iso { background: #c0392b; }
-  .ms-badge-msme { background: #6c1d2f; }
-
-  /* Marksheet Title */
-  .ms-title-bar { background: transparent; text-align: center; padding: 2mm; border-bottom: 1px solid #e8c44a; }
-  .ms-title { display: inline-block; font-size: 16pt; font-weight: bold; color: #c0392b; letter-spacing: 4px; background: transparent; padding: 0 8mm; }
-
-  /* QR / Logo / Photo Row */
-  .ms-qr-logo-photo {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 3mm 6mm; background: transparent;
-  }
-  .ms-qr-box { display: flex; flex-direction: column; align-items: center; width: 28mm; }
-  .ms-qr-img { width: 22mm; height: 22mm; }
-  .ms-qr-label { font-size: 6.5pt; color: #555; margin-top: 1mm; }
-  .ms-logo-center { display: flex; flex-direction: column; align-items: center; }
-  .ms-logo-img { width: 24mm; height: 24mm; object-fit: contain; }
-  .ms-logo-text { font-size: 6pt; color: #888; margin-top: 1mm; }
-  .ms-photo-box {
-    width: 28mm; height: 35mm; border: 1.5px solid #c0392b; border-radius: 2px;
-    overflow: hidden; display: flex; align-items: center; justify-content: center; background: transparent;
-  }
-  .ms-photo-img { width: 100%; height: 100%; object-fit: cover; }
-  .ms-photo-placeholder { font-size: 14pt; font-weight: bold; color: #ccc; }
-
-  /* Student Details Grid */
-  .ms-student-grid {
-    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3mm;
-    padding: 3mm 6mm; background: transparent; border-top: 1px solid #e8c44a; border-bottom: 1px solid #e8c44a;
-  }
-  .ms-field { display: flex; flex-direction: column; margin-bottom: 1.5mm; }
-  .ms-field-label { font-size: 7.5pt; color: #555; font-weight: bold; }
-  .ms-field-value { font-size: 9.5pt; color: #1a1a1a; font-weight: 600; padding-bottom: 0.5mm; }
-
-  /* Center Details */
-  .ms-center-details { padding: 2mm 6mm; text-align: center; font-size: 9pt; color: #1a1a1a; }
-  .ms-center-details strong { font-weight: bold; }
-
-  /* Marks Table */
-  .ms-table-section { padding: 0 6mm 3mm; }
-  .ms-table-title { font-size: 11pt; font-weight: bold; color: #1a1a1a; text-align: center; margin: 1mm 0 2mm; text-decoration: underline; }
-  table { width: 100%; border-collapse: collapse; font-size: 9pt; }
-  th { border: 1px solid #1a1a1a; padding: 1.5mm 2mm; text-align: center; font-weight: bold; color: #1a1a1a; background: transparent; }
-  td { border: 1px solid #1a1a1a; padding: 1.5mm 2mm; text-align: center; color: #333; }
-  .td-sno { font-weight: bold; } .td-subject { text-align: left; }
-  .td-obt { font-weight: 600; color: #1a6b1a; } .td-total { font-weight: bold; background: transparent; }
-  .ms-total-row td { background: #d4a017 !important; color: #fff !important; font-weight: bold; font-size: 10pt; }
-  .ms-grand-label { text-align: right !important; padding-right: 4mm !important; }
-
-  /* Result */
-  .ms-result-section { padding: 0 6mm 2mm; }
-  .ms-result-box { display: flex; justify-content: space-around; padding: 3mm; background: transparent; border: 1.5px solid #d4a017; border-radius: 2px; }
-  .ms-result-item { display: flex; align-items: center; gap: 2mm; }
-  .ms-result-label { font-size: 10pt; font-weight: 600; color: #555; }
-  .ms-result-value { font-size: 12pt; font-weight: bold; color: #1a1a1a; }
-  .ms-grade-badge { display: inline-block; width: 8mm; height: 8mm; line-height: 8mm; text-align: center; background: #d4a017; color: #fff; border-radius: 50%; font-size: 11pt; }
-  .ms-pass { color: #1a6b1a; font-size: 14pt; } .ms-fail { color: #c0392b; font-size: 14pt; }
-
-  /* Stamp (LEFT) + Signature (RIGHT) */
-  .ms-stamp-sig { display: flex; justify-content: space-between; align-items: flex-start; padding: 4mm 15mm 3mm; margin-top: auto; }
-  .ms-stamp-block { display: flex; flex-direction: column; align-items: center; width: 55mm; }
-  .ms-stamp-label { font-size: 8pt; color: #555; margin-bottom: 2mm; font-weight: 600; }
-  .ms-stamp-img { width: 30mm; height: 30mm; object-fit: contain; }
-  .ms-sig-block { display: flex; flex-direction: column; align-items: center; width: 55mm; }
-  .ms-sig-label { font-size: 8pt; color: #555; margin-bottom: 2mm; font-weight: 600; }
-  .ms-sig-text { width: 32mm; height: 18mm; }
-  .ms-sig-line { border-top: 1px solid #333; margin-top: 8mm; padding-top: 1mm; font-size: 8pt; color: #555; width: 40mm; text-align: center; }
-
-  /* Bottom Bar */
-  .ms-bottom-bar { display: flex; justify-content: space-around; background: #1a1a1a; color: #fff; padding: 2.5mm 6mm; font-size: 8pt; }
-  .ms-bottom-item { text-align: center; }
-  .ms-bottom-label { color: #ffd700; font-size: 6.5pt; text-transform: uppercase; }
-  .ms-bottom-value { color: #fff; font-weight: bold; font-family: 'Courier New', monospace; font-size: 9pt; }
-</style>
-</head>
-<body>
-  <div class="ms-page">
-    <div class="ms-border">
-
-      <!-- Orange Header -->
-      <div class="ms-header">
-        <h1 class="ms-institution">The Optimistic Academy</h1>
-        <p class="ms-contact">DHANAULA, PUNJAB, 148105 &nbsp;|&nbsp; PHONE NO: 9217521029 &nbsp;|&nbsp; EMAIL: THEOPTIMISTICACADEMY@GMAIL.COM</p>
-        <div class="ms-badges">
-          <span class="ms-badge ms-badge-iso">ISO 9001:2015 CERTIFIED INSTITUTION FOR QUALITY &amp; EXCELLENCE</span>
-          <span class="ms-badge ms-badge-msme">AN MSME REGISTERED CENTER COMMITTED TO STANDARDIZED EDUCATION AND GROWTH</span>
-        </div>
-      </div>
-
-      <!-- Marksheet Title -->
-      <div class="ms-title-bar">
-        <span class="ms-title">MARKSHEET</span>
-      </div>
-
-      <!-- QR / Logo / Photo -->
-      <div class="ms-qr-logo-photo">
-        <div class="ms-qr-box">
-          <img src="${qrSrc}" alt="QR" class="ms-qr-img" />
-          <p class="ms-qr-label">Scan to Verify</p>
-        </div>
-        <div class="ms-logo-center">
-          <img src="${logoSrc}" alt="Logo" class="ms-logo-img" />
-          <p class="ms-logo-text">The Optimistic Academy</p>
-        </div>
-        <div class="ms-photo-box">
-          ${data.image
-            ? `<img src="${data.image}" alt="Student" class="ms-photo-img" />`
-            : `<div class="ms-photo-placeholder">${initials}</div>`
-          }
-        </div>
-      </div>
-
-      <!-- Student Details -->
-      <div class="ms-student-grid">
-        <div>
-          <div class="ms-field"><span class="ms-field-label">Name of Student:</span><span class="ms-field-value">${data.studentName}</span></div>
-          <div class="ms-field"><span class="ms-field-label">Enrollment No.:</span><span class="ms-field-value">${data.accountNo}</span></div>
-          <div class="ms-field"><span class="ms-field-label">Duration Of Course:</span><span class="ms-field-value">Months: ${Math.round(data.duration / 30)}</span></div>
-        </div>
-        <div>
-          <div class="ms-field"><span class="ms-field-label">Father's Name:</span><span class="ms-field-value">${data.fatherName}</span></div>
-          <div class="ms-field"><span class="ms-field-label">Certificate No.:</span><span class="ms-field-value">${data.certificateNo}</span></div>
-          <div class="ms-field"><span class="ms-field-label">Issue Date:</span><span class="ms-field-value">${data.issueDate}</span></div>
-        </div>
-        <div>
-          <div class="ms-field"><span class="ms-field-label">Date Of Birth:</span><span class="ms-field-value">${data.dob || '-'}</span></div>
-          <div class="ms-field"><span class="ms-field-label">Admission Date:</span><span class="ms-field-value">${data.admissionDate}</span></div>
-          <div class="ms-field"><span class="ms-field-label">Session:</span><span class="ms-field-value">${data.session || '2025-2026'}</span></div>
-        </div>
-      </div>
-
-      <!-- Center Details -->
-      <div class="ms-center-details">
-        <p><strong>Center Name :</strong> The Optimistic Academy</p>
-        <p><strong>Address :</strong> Near Leaf Store, Bangehar Patti Road, Dhanaula, Punjab, 148105</p>
-        <p><strong>Course Name:</strong> ${data.courseName}</p>
-      </div>
-
-      <!-- Marks Table -->
-      <div class="ms-table-section">
-        <h3 class="ms-table-title">Statement Of Marks</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>S.No</th><th>Subject</th>
-              <th colspan="2">Theory</th><th colspan="2">Practical</th><th>Total</th>
-            </tr>
-            <tr>
-              <th></th><th></th>
-              <th style="font-size:7pt;">Total</th><th style="font-size:7pt;">Obt.</th>
-              <th style="font-size:7pt;">Total</th><th style="font-size:7pt;">Obt.</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>${subjectRows}</tbody>
-          <tfoot>
-            <tr class="ms-total-row">
-              <td colspan="5" class="ms-grand-label">GRAND TOTAL</td>
-              <td>${maxTotal}</td>
-              <td>${grandTotal}</td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-
-      <!-- Result -->
-      <div class="ms-result-section">
-        <div class="ms-result-box">
-          <div class="ms-result-item"><span class="ms-result-label">Percentage:</span><span class="ms-result-value">${percentage}%</span></div>
-          <div class="ms-result-item"><span class="ms-result-label">Grade:</span><span class="ms-result-value ms-grade-badge">${grade}</span></div>
-          <div class="ms-result-item"><span class="ms-result-label">Result:</span><span class="ms-result-value ${result === 'PASS' ? 'ms-pass' : 'ms-fail'}">${result}</span></div>
-        </div>
-      </div>
-
-      <!-- Stamp LEFT + Signature RIGHT -->
-      <div class="ms-stamp-sig">
-        <div class="ms-stamp-block">
-          <p class="ms-stamp-label">Center Stamp</p>
-          <img src="${stampSrc}" alt="Stamp" class="ms-stamp-img" />
-        </div>
-        <div class="ms-sig-block">
-          <p class="ms-sig-label">Center Signature</p>
-          <div class="ms-sig-text"></div>
-          <div class="ms-sig-line">Authorised Signatory</div>
-        </div>
-      </div>
-
-      <!-- Bottom Bar -->
-      <div class="ms-bottom-bar">
-        <div class="ms-bottom-item">
-          <div class="ms-bottom-label">Enrollment No.</div>
-          <div class="ms-bottom-value">${data.accountNo}</div>
-        </div>
-        <div class="ms-bottom-item">
-          <div class="ms-bottom-label">Certificate No.</div>
-          <div class="ms-bottom-value">${data.certificateNo}</div>
-        </div>
-        <div class="ms-bottom-item">
-          <div class="ms-bottom-label">Issue Date</div>
-          <div class="ms-bottom-value">${data.issueDate}</div>
-        </div>
-      </div>
-
-    </div>
-  </div>
-</body>
-</html>`
-}
-
-/**
- * Open a new window with the given HTML and print it.
- * Waits for ALL images to load before triggering print.
- */
-export function printHTML(html: string) {
-  const printWindow = window.open('', '_blank', 'width=900,height=700')
-  if (!printWindow) {
-    alert('Please allow popups to print the certificate.')
-    return
-  }
-  printWindow.document.open()
-  printWindow.document.write(html)
-  printWindow.document.close()
-
-  // Wait for all images (QR code, logos, stamp, photo) to load before printing
-  const waitForImages = () => {
-    const imgs = Array.from(printWindow.document.querySelectorAll('img'))
-    if (imgs.length === 0) {
-      // No images, print immediately
-      setTimeout(() => {
-        printWindow.focus()
-        printWindow.print()
-        setTimeout(() => printWindow.close(), 500)
-      }, 500)
-      return
-    }
-
-    let loadedCount = 0
-    const total = imgs.length
-
-    const checkDone = () => {
-      loadedCount++
-      if (loadedCount >= total) {
-        // All images loaded (or failed), now print
-        setTimeout(() => {
-          printWindow.focus()
-          printWindow.print()
-          setTimeout(() => printWindow.close(), 500)
-        }, 300)
-      }
-    }
-
-    imgs.forEach((img) => {
-      if (img.complete && img.naturalWidth > 0) {
-        // Already loaded
-        checkDone()
-      } else {
-        img.addEventListener('load', checkDone, { once: true })
-        img.addEventListener('error', checkDone, { once: true })
-      }
-    })
-
-    // Safety timeout: print after 3 seconds regardless
-    setTimeout(() => {
-      if (loadedCount < total) {
-        printWindow.focus()
-        printWindow.print()
-        setTimeout(() => printWindow.close(), 500)
-      }
-    }, 3000)
-  }
-
-  printWindow.onload = () => {
-    setTimeout(waitForImages, 200)
-  }
+@page{size:A4 portrait;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}body{margin:0;font-family:Arial,sans-serif}.page{width:210mm;min-height:297mm;padding:4mm;background:url('${bgSrc}') center/100% 100% no-repeat}.border{min-height:289mm;border:2px solid #1a1a1a;background:rgba(255,255,255,.9);display:flex;flex-direction:column}.header{background:linear-gradient(180deg,#e8650f,#d54a08);padding:4mm 6mm 3mm;text-align:center;color:#fff}.header h1{font-size:24pt;color:#ffd700;margin:0}.header p{font-size:8pt;margin:1.5mm 0 2mm}.badge{font-size:7pt;background:#6c1d2f;padding:1mm 4mm;font-weight:600}.title{text-align:center;padding:2mm;border-bottom:1px solid #e8c44a;font-size:16pt;font-weight:bold;color:#c0392b;letter-spacing:4px}.top{display:flex;align-items:center;justify-content:space-between;padding:3mm 6mm}.qr{width:22mm;height:22mm}.photo{width:28mm;height:35mm;border:1.5px solid #c0392b;overflow:hidden;display:flex;align-items:center;justify-content:center}.photo img{width:100%;height:100%;object-fit:cover}.details{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3mm;padding:3mm 6mm;border-top:1px solid #e8c44a;border-bottom:1px solid #e8c44a;font-size:9pt}.details b{font-size:7.5pt;color:#555}.details div div{margin-bottom:1.5mm}.center{text-align:center;font-size:9pt;padding:2mm 6mm}.marks{padding:0 6mm 3mm}.marks h3{text-align:center;text-decoration:underline;font-size:11pt}.marks table{width:100%;border-collapse:collapse;font-size:8pt}.marks th,.marks td{border:1px solid #222;padding:1.6mm 1.5mm;text-align:center}.marks th{font-weight:bold}.marks .total{font-weight:bold;background:#fff2dc}.result{display:grid;grid-template-columns:repeat(4,1fr);padding:3mm 6mm;border-top:1px solid #e8c44a;border-bottom:1px solid #e8c44a;text-align:center;font-size:8pt}.result strong{display:block;font-size:12pt;margin-top:1mm}.sign{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;padding:12mm 10mm 8mm;font-size:8pt}.line{border-top:1px solid #333;padding-top:2mm;text-align:center}.auth{font-weight:bold;font-size:10pt;margin-bottom:8mm;text-align:center}.auth .line{font-size:8pt;font-weight:normal}
+</style></head><body><div class="page"><div class="border">
+<div class="header"><h1>The Optimistic Academy</h1><p>DHANAULA, PUNJAB, 148105 | PHONE: 9217521029 | EMAIL: THEOPTIMISTICACADEMY@GMAIL.COM</p><span class="badge">ISO 9001:2015 CERTIFIED INSTITUTION</span></div>
+<div class="title">MARKSHEET</div>
+<div class="top"><div><img class="qr" src="${qrSrc}" alt="QR"><div style="font-size:6.5pt;color:#555;text-align:center">Scan to Verify</div></div><img src="${logoSrc}" style="width:24mm;height:24mm;object-fit:contain" alt="Logo"><div class="photo">${data.image ? `<img src="${data.image}" alt="Student">` : `<b>${initials}</b>`}</div></div>
+<div class="details"><div><b>Name of Student:</b><div>${data.studentName}</div><b>Enrollment No.:</b><div>${data.accountNo}</div><b>Duration:</b><div>${Math.round(data.duration / 30)} Months</div></div><div><b>Father's Name:</b><div>${data.fatherName}</div><b>Certificate No.:</b><div>${data.certificateNo}</div><b>Issue Date:</b><div>${data.issueDate}</div></div><div><b>Date Of Birth:</b><div>${data.dob || '-'}</div><b>Admission Date:</b><div>${data.admissionDate}</div><b>Session:</b><div>${data.session || `${new Date().getFullYear()}-${new Date().getFullYear()+1}`}</div></div></div>
+<div class="center"><p><b>Center Name:</b> The Optimistic Academy</p><p><b>Address:</b> Near Leaf Store, Bangehar Patti Road, Dhanaula, Punjab, 148105</p><p><b>Course Name:</b> ${data.courseName}</p></div>
+<div class="marks"><h3>Statement Of Marks</h3><table><thead><tr><th>S.No</th><th style="text-align:left">Module (Subjects)</th><th colspan="2">Theory</th><th colspan="2">Practical</th><th colspan="2">Total</th></tr><tr><th></th><th></th><th>Max</th><th>Obt.</th><th>Max</th><th>Obt.</th><th>Max</th><th>Obt.</th></tr></thead><tbody>${rows}<tr class="total"><td colspan="2">GRAND TOTAL</td><td>${totals.theoryTotal}</td><td>${totals.theoryObtained}</td><td>${totals.practicalTotal}</td><td>${totals.practicalObtained}</td><td>${totals.total}</td><td>${totals.obtained}</td></tr></tbody></table></div>
+<div class="result"><div>Percentage<strong>${totals.percentage.toFixed(2)}%</strong></div><div>Grade<strong>${grade}</strong></div><div>Result<strong>${result}</strong></div><div>Obtained<strong>${totals.obtained}/${totals.total}</strong></div></div>
+<div class="sign"><div class="line" style="width:45mm">Student Signature</div><div class="auth">AUTHORIZED SIGNATORY<div class="line" style="width:55mm">The Optimistic Academy</div></div></div>
+</div></div></body></html>`
 }
 
 /**

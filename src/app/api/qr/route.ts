@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
       return new Response('Missing data parameter', { status: 400 })
     }
 
-    const buffer = await QRCode.toBuffer(decodeURIComponent(data), {
+    const buffer = await QRCode.toBuffer(data, {
       width: size,
       margin: 1,
       errorCorrectionLevel: 'M',

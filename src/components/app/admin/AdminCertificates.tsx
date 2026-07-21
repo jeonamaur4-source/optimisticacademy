@@ -55,10 +55,12 @@ import {
   ChevronRight,
   Hash,
   FileText,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { CertificateDocument } from '@/components/app/CertificateDocument'
 import { MarksheetDocument } from '@/components/app/MarksheetDocument'
 import { generateCertificateHTML, generateMarksheetHTML, printHTML } from '@/lib/printUtils'
+import { buildModuleMarks, calculateMarksheetTotals, type ModuleMarks, parseModules } from '@/lib/resultMarks'
 
 type Certificate = {
   id: string
@@ -124,7 +126,13 @@ export default function AdminCertificates() {
   const [viewCert, setViewCert] = useState<Certificate | null>(null)
   const [viewMode, setViewMode] = useState<'certificate' | 'marksheet'>('certificate')
   const [studentData, setStudentData] = useState<any>(null)
-  const [examResults, setExamResults] = useState<any[]>([])  // ✅ NEW: Store exam results for marksheet
+
+  const [marksOpen, setMarksOpen] = useState(false)
+  const [marksCert, setMarksCert] = useState<Certificate | null>(null)
+  const [marksResultId, setMarksResultId] = useState<string | null>(null)
+  const [marksModules, setMarksModules] = useState<{ name: string; subjects: string[] }[]>([])
+  const [moduleMarks, setModuleMarks] = useState<ModuleMarks>({})
+  const [marksSaving, setMarksSaving] = useState(false)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -187,17 +195,49 @@ export default function AdminCertificates() {
     setViewOpen(true)
     // Fetch full student data for marksheet
     try {
-      const student = await api.getStudent(cert.studentId)
-      setStudentData(student)
+      const response = await api.getStudent(cert.studentId)
+      setStudentData((response as any).student || response)
     } catch {
       setStudentData(null)
     }
-    // ✅ NEW: Fetch actual exam results for this student
+  }
+
+  const openMarksEditor = async (cert: Certificate) => {
     try {
-      const results = await api.listExamResults({ studentId: cert.studentId })
-      setExamResults((results as any)?.results || [])
-    } catch {
-      setExamResults([])
+      const [studentRes, resultsRes] = await Promise.all([
+        api.getStudent(cert.studentId),
+        api.listExamResults({ studentId: cert.studentId }),
+      ])
+      const student = (studentRes as any).student || studentRes
+      const course = student?.enrollments?.find((e: any) => e.courseId === cert.courseId)?.course || cert.course
+      const modules = parseModules(course?.modules)
+      const results = (resultsRes as any).results || []
+      const result = results.find((r: any) => r.exam?.courseId === cert.courseId || r.exam?.course?.id === cert.courseId)
+      setMarksCert(cert)
+      setMarksResultId(result?.id || null)
+      setMarksModules(modules)
+      setModuleMarks(buildModuleMarks(modules, result))
+      setMarksOpen(true)
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to load marks')
+    }
+  }
+
+  const saveMarks = async () => {
+    if (!marksResultId) {
+      toast.error('No exam result found for this course')
+      return
+    }
+    setMarksSaving(true)
+    try {
+      await api.updateExamResultMarks(marksResultId, { moduleMarks })
+      toast.success('Theory and practical marks updated')
+      setMarksOpen(false)
+      loadData()
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to update marks')
+    } finally {
+      setMarksSaving(false)
     }
   }
 
@@ -278,22 +318,6 @@ export default function AdminCertificates() {
       })
       printHTML(html)
     } else {
-      // ✅ FIX: Convert exam results to subjectMarks format
-      // ✅ FIXED: Use correct field names from database (score not marks!)
-      const subjectMarksFromExam = examResults.map((result: any) => {
-        const totalMarks = result.exam?.totalMarks || 100
-        const obtainedMarks = result.score ?? 0
-        // Split into theory (60%) and practical (40%) for display
-        return {
-          name: result.exam?.title || result.exam?.course?.courseName || 'Subject',
-          theoryTotal: 60,
-          theoryObtained: Math.round(obtainedMarks * 0.6),
-          practicalTotal: 40,
-          practicalObtained: Math.round(obtainedMarks * 0.4),
-          totalObtained: obtainedMarks,
-        }
-      })
-
       const html = generateMarksheetHTML({
         studentName: viewCert.student?.studentName || '',
         fatherName: studentData?.fatherName || '',
@@ -314,7 +338,16 @@ export default function AdminCertificates() {
             return []
           }
         })(),
-        subjectMarks: subjectMarksFromExam.length > 0 ? subjectMarksFromExam : undefined,  // ✅ NEW: Pass actual exam marks
+      })        result: studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
+        moduleMarks: buildModuleMarks(
+          (() => {
+            try {
+              const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
+              return c?.modules ? JSON.parse(c.modules) : []
+            } catch { return [] }
+          })(),
+          studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
+        ),
       })
       printHTML(html)
     }
@@ -481,6 +514,15 @@ export default function AdminCertificates() {
                             title="Edit"
                           >
                             <Pencil className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => openMarksEditor(cert)}
+                            className="h-8 w-8 p-0 text-purple-600 hover:bg-purple-50"
+                            title="Edit Theory / Practical Marks"
+                          >
+                            <SlidersHorizontal className="w-4 h-4" />
                           </Button>
                           <Button
                             size="sm"
@@ -705,6 +747,39 @@ export default function AdminCertificates() {
         </DialogContent>
       </Dialog>
 
+      {/* Module-wise marks editor */}
+      <Dialog open={marksOpen} onOpenChange={setMarksOpen}>
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>EDIT THEORY & PRACTICAL MARKS</DialogTitle>
+            <DialogDescription>Change the marks for each course module. The total, percentage, grade and result are recalculated automatically.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {marksModules.map((module) => {
+              const m = moduleMarks[module.name] || { theoryTotal: 0, theoryObtained: 0, practicalTotal: 0, practicalObtained: 0 }
+              const update = (key: keyof typeof m, value: string) => setModuleMarks((prev) => ({ ...prev, [module.name]: { ...m, [key]: Number(value) || 0 } }))
+              return <div key={module.name} className="rounded-lg border p-3">
+                <div className="font-semibold text-gray-800">{module.name}</div>
+                <div className="text-xs text-gray-500 mb-3">{module.subjects.join(', ')}</div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div><Label>Theory Max</Label><Input type="number" value={m.theoryTotal} onChange={(e) => update('theoryTotal', e.target.value)} /></div>
+                  <div><Label>Theory Obtained</Label><Input type="number" value={m.theoryObtained} onChange={(e) => update('theoryObtained', e.target.value)} /></div>
+                  <div><Label>Practical Max</Label><Input type="number" value={m.practicalTotal} onChange={(e) => update('practicalTotal', e.target.value)} /></div>
+                  <div><Label>Practical Obtained</Label><Input type="number" value={m.practicalObtained} onChange={(e) => update('practicalObtained', e.target.value)} /></div>
+                </div>
+              </div>
+            })}
+            <div className="rounded-lg bg-orange-50 p-3 text-sm">
+              {(() => { const t = calculateMarksheetTotals(moduleMarks); return <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-semibold"><span>Total: {t.total}</span><span>Obtained: {t.obtained}</span><span>{t.percentage.toFixed(2)}%</span><span>{t.grade} / {t.result}</span></div> })()}
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-3 border-t">
+            <Button variant="outline" onClick={() => setMarksOpen(false)}>CLOSE</Button>
+            <Button onClick={saveMarks} disabled={marksSaving} className="bg-purple-600 hover:bg-purple-700 text-white">{marksSaving ? 'SAVING...' : 'SAVE MARKS'}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* View / Print Dialog */}
       <Dialog open={viewOpen} onOpenChange={setViewOpen}>
         <DialogContent className="sm:max-w-4xl max-h-[95vh] overflow-y-auto print-ancestor">
@@ -787,19 +862,16 @@ export default function AdminCertificates() {
                             return []
                           }
                         })(),
-                        // ✅ FIXED: Pass actual exam marks with correct field names
-                        subjectMarks: examResults.length > 0 ? examResults.map((result: any) => {
-                          const totalMarks = result.exam?.totalMarks || 100
-                          const obtainedMarks = result.score ?? 0
-                          return {
-                            name: result.exam?.title || result.exam?.course?.courseName || 'Subject',
-                            theoryTotal: 60,
-                            theoryObtained: Math.round(obtainedMarks * 0.6),
-                            practicalTotal: 40,
-                            practicalObtained: Math.round(obtainedMarks * 0.4),
-                            totalObtained: obtainedMarks,
-                          }
-                        }) : undefined,
+                        result: studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
+                        moduleMarks: buildModuleMarks(
+                          (() => {
+                            try {
+                              const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
+                              return c?.modules ? JSON.parse(c.modules) : []
+                            } catch { return [] }
+                          })(),
+                          studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
+                        ),
                       }}
                     />
                   </div>
