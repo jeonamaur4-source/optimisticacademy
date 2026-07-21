@@ -1,111 +1,90 @@
-import { NextRequest } from 'next/server'
+﻿import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getSessionFromRequest } from '@/lib/auth'
 
-// POST /api/exam-results/update-marks - Admin only
-// Allows editing theory and practical marks per subject/module
+// GET /api/exam-results?studentId=&examId=
+export async function GET(req: NextRequest) {
+  try {
+    const session = await getSessionFromRequest(req)
+    if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+
+    const { searchParams } = new URL(req.url)
+    const studentId = searchParams.get('studentId')
+    const examId = searchParams.get('examId')
+
+    // Students can only view their own results
+    if (session.role === 'STUDENT' && studentId && session.studentId !== studentId) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    const where: { studentId?: string; examId?: string } = {}
+    if (studentId) where.studentId = studentId
+    if (examId) where.examId = examId
+
+    const results = await db.examResult.findMany({
+      where,
+      include: {
+        exam: { include: { course: true } },
+        student: {
+          select: {
+            id: true,
+            name: true,
+            accountNo: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: { takenAt: 'desc' },
+    })
+
+    return Response.json({ results })
+  } catch (err) {
+    console.error('GET /api/exam-results error:', err)
+    return Response.json({ error: 'Failed to fetch exam results' }, { status: 500 })
+    }
+}
+
+// POST /api/exam-results - Submit exam result
 export async function POST(req: NextRequest) {
   try {
     const session = await getSessionFromRequest(req)
-    if (!session) {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-    if (session.role !== 'ADMIN') {
-      return Response.json({ error: 'Forbidden - Admin access required' }, { status: 403 })
-    }
+    if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
     const body = await req.json()
-    const { studentId, courseId, marks } = body
+    const { examId, score, answers } = body
 
-    if (!studentId || !courseId || !marks || !Array.isArray(marks)) {
-      return Response.json(
-        { error: 'studentId, courseId, and marks array are required' },
-        { status: 400 }
-      )
+    if (!examId || score === undefined) {
+      return Response.json({ error: 'examId and score are required' }, { status: 400 })
     }
 
-    // Validate each mark entry
-    for (const mark of marks) {
-      if (!mark.subjectName) {
-        return Response.json({ error: 'Each mark must have a subjectName' }, { status: 400 })
-      }
-    }
-
-    // Get or create exams for this course based on subjects
-    const updatedResults: any[] = []
-
-    for (const mark of marks) {
-      // Find existing exam with matching title for this course
-      let exam = await db.exam.findFirst({
-        where: {
-          courseId,
-          title: mark.subjectName,
-        },
-      })
-
-      // If exam doesn't exist, create it
-      if (!exam) {
-        exam = await db.exam.create({
-          data: {
-            courseId,
-            title: mark.subjectName,
-            moduleName: mark.moduleName || '',
-            totalMarks: mark.theoryTotal + mark.practicalTotal || 100,
-            duration: 60, // Default duration in minutes
-            status: 'PUBLISHED',
-          },
-        })
-      }
-
-      // Find existing exam result for this student and exam
-      let result = await db.examResult.findFirst({
-        where: {
-          studentId,
-          examId: exam.id,
-        },
-      })
-
-      if (result) {
-        // Update existing result
-        result = await db.examResult.update({
-          where: { id: result.id },
-          data: {
-            score: mark.totalObtained,
-            status: 'COMPLETED',
-          },
-        })
-      } else {
-        // Create new result
-        result = await db.examResult.create({
-          data: {
-            studentId,
-            examId: exam.id,
-            score: mark.totalObtained,
-            status: 'COMPLETED',
-          },
-        })
-      }
-
-      updatedResults.push({
-        id: result.id,
-        subjectName: mark.subjectName,
-        moduleName: mark.moduleName,
-        theoryObtained: mark.theoryObtained,
-        practicalObtained: mark.practicalObtained,
-        totalObtained: mark.totalObtained,
-      })
-    }
-
-    return Response.json({
-      success: true,
-      message: `Successfully updated ${marks.length} subject(s)`,
-      results: updatedResults,
+    // Check if already submitted
+    const existing = await db.examResult.findFirst({
+      where: {
+        examId,
+        studentId: session.studentId,
+      },
     })
+
+    if (existing) {
+      return Response.json({ error: 'Exam already submitted' }, { status: 409 })
+    }
+
+    const result = await db.examResult.create({
+      data: {
+        examId,
+        studentId: session.studentId,
+        score,
+        status: score >= 40 ? 'PASSED' : 'FAILED',
+        answers: answers ? JSON.stringify(answers) : null,
+      },
+      include: {
+        exam: { include: { course: true } },
+      },
+    })
+
+    return Response.json({ result }, { status: 201 })
   } catch (err) {
-    console.error('POST /api/exam-results/update-marks error:', err)
-    return Response.json(
-      { error: 'Failed to update marks. Please try again.' },
-      { status: 500 }
-    )
+    console.error('POST /api/exam-results error:', err)
+    return Response.json({ error: 'Failed to submit exam result' }, { status: 500 })
   }
 }
