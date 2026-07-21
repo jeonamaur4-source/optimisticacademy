@@ -35,6 +35,66 @@ export async function GET(req: NextRequest) {
     const courseId = searchParams.get('courseId')
     const studentId = searchParams.get('studentId')
 
+    // ✅ FIXED: For students, get exams from their ENROLLED courses
+    if (session.role === 'STUDENT') {
+      const targetStudentId = studentId || session.studentId
+      
+      // Get student's enrollments to find their course IDs
+      const enrollments = await db.enrollment.findMany({
+        where: { studentId: targetStudentId },
+        select: { courseId: true }
+      })
+      
+      const enrolledCourseIds = enrollments.map(e => e.courseId)
+      
+      // Build where clause - only include courses student is enrolled in
+      const where: any = {}
+      if (enrolledCourseIds.length > 0) {
+        if (courseId) {
+          // If specific courseId requested, check if student is enrolled in it
+          if (enrolledCourseIds.includes(courseId)) {
+            where.courseId = courseId
+          } else {
+            // Student not enrolled in this specific course, return empty
+            return Response.json({ exams: [] })
+          }
+        } else {
+          // Return all exams for all enrolled courses
+          where.courseId = { in: enrolledCourseIds }
+        }
+      } else {
+        // No enrollments found - return empty array
+        return Response.json({ exams: [] })
+      }
+
+      const exams = await db.exam.findMany({
+        where,
+        include: { course: true },
+        orderBy: { createdAt: 'desc' },
+      })
+
+      // Sanitize questions for student (remove correct answers)
+      const sanitized = exams.map((exam) => ({
+        ...exam,
+        questions: sanitizeQuestionsForStudent(exam.questions),
+      }))
+
+      // Attach attempt info for this student
+      const attempts = await db.examResult.findMany({
+        where: { studentId: targetStudentId },
+        select: { examId: true, score: true, status: true, takenAt: true, id: true },
+      })
+      const attemptMap = new Map(attempts.map((a) => [a.examId, a]))
+
+      const final = sanitized.map((exam) => ({
+        ...exam,
+        attempt: attemptMap.get(exam.id) || null,
+      }))
+
+      return Response.json({ exams: final })
+    }
+
+    // For ADMIN/TEACHER - original behavior
     const where: { courseId?: string } = {}
     if (courseId) where.courseId = courseId
 
@@ -44,9 +104,8 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: 'desc' },
     })
 
-    // If student is requesting, omit correctAnswer from questions
     const isAdmin = session.role === 'ADMIN'
-    const targetStudentId = session.role === 'STUDENT' ? session.studentId : studentId
+    const targetStudentId = studentId
 
     let results: typeof exams = exams
     if (!isAdmin) {
@@ -60,7 +119,6 @@ export async function GET(req: NextRequest) {
           ? exam.questions
           : sanitizeQuestionsForStudent(exam.questions),
       }
-      // Attach student's previous attempts if requested
       return obj
     })
 

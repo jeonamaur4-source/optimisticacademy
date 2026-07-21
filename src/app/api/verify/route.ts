@@ -1,161 +1,245 @@
-﻿import { NextRequest } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 
+// GET /api/verify?accountNo=xxx&certificateNo=xxx
+// ✅ FIXED: Works with QR codes and manual entry
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
-    const accountNo = searchParams.get('accountNo') || searchParams.get('verify') || searchParams.get('enrollment')
-    const certificateNo = searchParams.get('certificateNo') || searchParams.get('cert')
+    const accountNo = searchParams.get('accountNo')
+    const certificateNo = searchParams.get('certificateNo')
+    const verify = searchParams.get('verify') // QR code param
+    const enrollment = searchParams.get('enrollment')
+    const enr = searchParams.get('enr')
 
-    if (!accountNo && !certificateNo) {
-      return Response.json({ error: 'Provide accountNo or certificateNo', success: false }, { status: 400 })
+    // Get the enrollment number from any available param
+    const enrollNumber = accountNo || verify || enrollment || enr || certificateNo
+
+    if (!enrollNumber) {
+      return NextResponse.json(
+        { error: 'Please provide accountNo or certificateNo' },
+        { status: 400 }
+      )
     }
 
-    let student = null
-    let certificateData = null
+    console.log('[VERIFY] Looking up:', { accountNo, verify, enrollment, enr, certificateNo, enrollNumber })
 
-    // SEARCH BY ACCOUNT NUMBER / ENROLLMENT
-    if (accountNo) {
-      student = await db.student.findFirst({
-        where: { 
-          OR: [
-            { accountNo: { equals: accountNo, mode: 'insensitive' } },
-            { email: { contains: accountNo, mode: 'insensitive' } },
-            { studentName: { contains: accountNo, mode: 'insensitive' } }
-          ]
-        },
-        include: {
-          user: { select: { id: true, email: true, name: true, role: true } },
-          enrollments: {
-            where: { status: 'ACTIVE' },
-            include: {
-              course: true  // Include course details
-            },
-            orderBy: { enrolledAt: 'desc' },
-            take: 1
+    // Strategy 1: Try finding by accountNo first (most common)
+    let student: any = null
+    
+    if (accountNo || verify || enrollment || enr) {
+      try {
+        student = await db.student.findUnique({
+          where: { accountNo: enrollNumber },
+          include: {
+            user: { select: { id: true, email: true, name: true } },
+            enrollments: {
+              include: {
+                course: true
+              }
+            }
           },
-          certificates: {
-            orderBy: { issueDate: 'desc' },
-            take: 5
-          },
-          examResults: {
-            include: { 
-              exam: { 
-                include: { course: true } 
-              } 
-            },
-            orderBy: { createdAt: 'desc' },
-            take: 10
-          }
-        }
-      })
+        })
+        console.log('[VERIFY] Student by accountNo:', !!student)
+      } catch (e: any) {
+        console.log('[ERROR] Finding by accountNo:', e.message)
+      }
     }
 
-    // SEARCH BY CERTIFICATE NUMBER
+    // Strategy 2: If not found by accountNo, try certificateNo
     if (!student && certificateNo) {
-      certificateData = await db.certificate.findFirst({
-        where: { 
+      try {
+        const certByNo = await db.certificate.findUnique({
+          where: { certificateNo },
+          include: {
+            student: {
+              include: {
+                user: { select: { id: true, email: true, name: true } },
+                enrollments: { include: { course: true } }
+              }
+            },
+            course: true
+          }
+        })
+        
+        if (certByNo) {
+          student = certByNo.student
+          console.log('[VERIFY] Student found via certificate')
+        }
+      } catch (e: any) {
+        console.log('[ERROR] Finding by certificateNo:', e.message)
+      }
+    }
+
+    // Strategy 3: Search certificates if still no student
+    if (!student) {
+      console.log('[VERIFY] Trying certificate search...')
+      
+      // Try to find any certificate matching the number
+      const certs = await db.certificate.findMany({
+        where: {
           OR: [
-            { certificateNo: { equals: certificateNo, mode: 'insensitive' } },
-            { certificateNo: { contains: certificateNo, mode: 'insensitive' } }
+            { certificateNo: enrollNumber },
+            { studentId: enrollNumber }
           ]
         },
         include: {
           student: {
             include: {
               user: { select: { id: true, email: true, name: true } },
-              enrollments: {
-                where: { status: 'ACTIVE' },
-                include: { course: true },
-                take: 1
-              },
-              examResults: {
-                include: { exam: { include: { course: true } } },
-                take: 10
-              }
+              enrollments: { include: { course: true } }
             }
           },
           course: true
-        }
+        },
+        take: 1
       })
 
-      if (certificateData) {
-        student = certificateData.student
+      if (certs.length > 0) {
+        student = certs[0].student
+        console.log('[VERIFY] Student found via certificate search')
       }
     }
 
-    // NOT FOUND
+    // Still no student? Return proper error
     if (!student) {
-      return Response.json({ 
-        error: 'No record found. Check enrollment/certificate number.', 
-        success: false 
-      }, { status: 404 })
+      console.log('[VERIFY] No student found for:', enrollNumber)
+      return NextResponse.json(
+        { 
+          error: 'Student/Certificate not found',
+          message: `No record found for: ${enrollNumber}`,
+          searchedWith: { accountNo, verify, enrollment, enr, certificateNo }
+        },
+        { status: 404 }
+      )
     }
 
-    // Get active enrollment & course
-    const activeEnrollment = student.enrollments?.[0]
-    const course = activeEnrollment?.course || null
+    console.log('[VERIFY] Found student:', student.accountNo, student.studentName)
+
+    // Now find certificate for this student
+    let certificate: any = null
     
-    // Get latest certificate
-    const latestCert = certificateData || student.certificates?.[0] || null
-
-    // Build modules list from course (if course has module info)
-    // Note: Your schema doesn't show a Module model, so we'll return empty array
-    // The frontend will show "Module details available after examination"
-    const modules = []
-
-    // BUILD RESPONSE WITH CORRECT FIELD NAMES!
-    const response = {
-      success: true,
-      student: {
-        id: student.id,
-        studentName: student.studentName,     // ✅ CORRECT FIELD
-        name: student.studentName,             // For compatibility
-        fatherName: student.fatherName,
-        email: student.email,
-        accountNo: student.accountNo,
-        dob: student.dob,
-        mobile: student.mobile,                 // ✅ CORRECT FIELD
-        admissionDate: student.admissionDate,
-        image: student.image
-      },
-      course: course ? {
-        id: course.id,
-        courseName: course.courseName,
-        duration: course.duration,
-        courseGroup: course.courseGroup
-      } : null,
-      certificate: latestCert ? {
-        id: latestCert.id,
-        certificateNo: latestCert.certificateNo,
-        grade: latestCert.grade,
-        status: latestCert.status,
-        issueDate: latestCert.issueDate
-      } : null,
-      modules: modules,  // Empty - no Module model in your schema
-      examResults: (student.examResults || []).map(result => ({
-        id: result.id,
-        score: result.score,
-        status: result.status,
-        exam: result.exam ? {
-          id: result.exam.id,
-          title: result.exam.title,
-          totalMarks: result.exam.totalMarks,
-          course: result.exam.course ? { 
-            courseName: result.exam.course.courseName 
-          } : null
-        } : null
-      })),
-      verifiedAt: new Date().toISOString()
+    // If we have a specific certificateNo, use it
+    if (certificateNo) {
+      certificate = await db.certificate.findFirst({
+        where: { 
+          studentId: student.id,
+          certificateNo 
+        },
+        include: { course: true },
+        orderBy: { createdAt: 'desc' }
+      })
     }
 
-    return Response.json(response)
+    // Otherwise get latest certificate
+    if (!certificate) {
+      certificate = await db.certificate.findFirst({
+        where: { studentId: student.id },
+        include: { course: true },
+        orderBy: { createdAt: 'desc' }
+      })
+    }
+
+    if (!certificate) {
+      // Return student info even without certificate
+      return NextResponse.json({
+        success: true,
+        hasCertificate: false,
+        student: formatStudent(student),
+        course: student.enrollments?.[0]?.course ? {
+          id: student.enrollments[0].course.id,
+          courseName: student.enrollments[0].course.courseName,
+          courseGroup: student.enrollments[0].course.courseGroup,
+          duration: student.enrollments[0].course.duration || 180
+        } : null,
+        examResults: [],
+        modules: [],
+        message: 'Student found but no certificate issued yet'
+      })
+    }
+
+    // Check if revoked
+    if (certificate.status === 'REVOKED') {
+      return NextResponse.json(
+        { error: 'This certificate has been revoked' },
+        { status: 410 }
+      )
+    }
+
+    // Get exam results with marks
+    const examResults = await db.examResult.findMany({
+      where: { studentId: student.id },
+      include: {
+        exam: {
+          include: { course: true }
+        }
+      },
+      orderBy: { takenAt: 'desc' }
+    })
+
+    // Parse modules from course
+    let modules: any[] = []
+    try {
+      if (certificate.course?.modules) {
+        modules = JSON.parse(certificate.course.modules)
+      }
+    } catch { /* ignore */ }
+
+    // Format response
+    return NextResponse.json({
+      success: true,
+      hasCertificate: true,
+      certificate: {
+        id: certificate.id,
+        certificateNo: certificate.certificateNo,
+        issueDate: certificate.issueDate,
+        grade: certificate.grade || 'A',
+        status: certificate.status || 'ISSUED',
+      },
+      student: formatStudent(student),
+      course: {
+        id: certificate.course?.id,
+        courseName: certificate.course?.courseName,
+        courseGroup: certificate.course?.courseGroup || '',
+        duration: certificate.course?.duration || 180,
+      },
+      examResults: examResults.map(r => ({
+        id: r.id,
+        score: r.score,
+        totalMarks: r.exam?.totalMarks || 100,
+        status: r.status,
+        takenAt: r.takenAt,
+        exam: {
+          id: r.exam?.id,
+          title: r.exam?.title,
+          moduleName: r.exam?.moduleName || '',
+          courseId: r.exam?.courseId,
+          course: r.exam?.course ? { courseName: r.exam.course.courseName } : null
+        }
+      })),
+      modules,
+      verifiedAt: new Date().toISOString()
+    })
 
   } catch (err: any) {
-    console.error('Verify API Error:', err)
-    return Response.json({ 
-      error: 'Verification failed: ' + err.message, 
-      success: false 
-    }, { status: 500 })
+    console.error('[VERIFY ERROR]:', err)
+    return NextResponse.json(
+      { error: 'Verification failed: ' + err.message },
+      { status: 500 }
+    )
+  }
+}
+
+// Helper to format student data consistently
+function formatStudent(student: any) {
+  return {
+    id: student.id,
+    studentName: student.studentName || student.name || 'Unknown',
+    fatherName: student.fatherName || '',
+    accountNo: student.accountNo,
+    email: student.email || student.user?.email || '',
+    dob: student.dob ? String(student.dob).slice(0, 10) : null,
+    admissionDate: student.admissionDate ? String(student.admissionDate).slice(0, 10) : null,
+    image: student.image || null,
   }
 }
