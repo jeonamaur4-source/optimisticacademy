@@ -311,7 +311,7 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   const verifyUrl = `${base}/?verify=${encodeURIComponent(data.certificateNo)}`
   const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
-  const moduleMarks = data.moduleMarks || buildModuleMarks(data.modules, data.result)
+  const moduleMarks = buildModuleMarks(data.moduleMarks || data.subjectMarks || data.result, data.modules)
   const totals = calculateMarksheetTotals(moduleMarks)
   const grade = totals.grade
   const result = totals.result

@@ -1,6 +1,7 @@
 'use client'
 
 import { forwardRef } from 'react'
+import { buildModuleMarks } from '@/lib/resultMarks'
 
 type SubjectMark = {
   name: string
@@ -27,6 +28,8 @@ type MarksheetData = {
   image?: string | null
   modules?: { name: string; subjects: string[] }[]
   subjectMarks?: SubjectMark[]
+  moduleMarks?: any
+  result?: any
 }
 
 export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetData }>(
@@ -36,7 +39,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
       certificateNo, accountNo, issueDate, admissionDate, dob, session = '2025-2026', image, modules, subjectMarks,
     } = data
 
-    // ✅ FIXED: Build proper subject rows with REAL marks from database
+    // ✅ FIXED: Build proper subject rows with REAL marks from database (always module-wise)
     const subjectRows: { 
       sno: number; 
       subject: string; 
@@ -48,31 +51,30 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
       percentage?: number;
     }[] = []
 
-    // PRIORITY 1: Use actual exam marks (subjectMarks)
-    if (subjectMarks && subjectMarks.length > 0) {
-      console.log('[MARKSHEET] Using subjectMarks:', subjectMarks)
+    const finalSubjectMarks = buildModuleMarks(modules, subjectMarks || data.moduleMarks || data.result)
+
+    if (finalSubjectMarks && finalSubjectMarks.length > 0) {
+      console.log('[MARKSHEET] Using finalSubjectMarks:', finalSubjectMarks)
       
-      subjectMarks.forEach((mark, i) => {
+      finalSubjectMarks.forEach((mark, i) => {
         const theoryObt = mark.theoryObtained ?? 0
         const theoryTotal = mark.theoryTotal ?? 60
         const practicalObt = mark.practicalObtained ?? 0
         const practicalTotal = mark.practicalTotal ?? 40
         const total = mark.totalObtained ?? (theoryObt + practicalObt)
         
-        // Format: "Subject Name (Module Name)"
-        const displayName = mark.moduleName 
-          ? `${mark.name} (${mark.moduleName})` 
-          : mark.name
+        const hasMarks = mark.theoryObtained !== undefined || mark.practicalObtained !== undefined;
+        const displayName = mark.name
         
         subjectRows.push({
           sno: i + 1,
           subject: displayName,
           theoryTotal: theoryTotal || 60,
-          theoryObt: theoryObt > 0 ? Math.round(theoryObt) : '-',
+          theoryObt: hasMarks ? Math.round(theoryObt) : '-',
           practicalTotal: practicalTotal || 40,
-          practicalObt: practicalObt > 0 ? Math.round(practicalObt) : '-',
-          total: total > 0 ? Math.round(total) : '-',
-          percentage: total > 0 ? (total / (theoryTotal + practicalTotal)) * 100 : 0,
+          practicalObt: hasMarks ? Math.round(practicalObt) : '-',
+          total: hasMarks ? Math.round(total) : '-',
+          percentage: hasMarks ? (total / (theoryTotal + practicalTotal)) * 100 : 0,
         })
       })
     }
