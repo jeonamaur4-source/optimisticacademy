@@ -338,15 +338,15 @@ export default function AdminCertificates() {
             return []
           }
         })(),
-        result: studentData?.examResults?.filter((r: any) => r.exam?.courseId === viewCert.courseId),
+        result: studentData?.examResults?.filter((r: any) => (r.exam?.courseId || r.exam?.course?.id) === (viewCert.course?.id || viewCert.courseId)),
         moduleMarks: buildModuleMarks(
           (() => {
             try {
-              const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
+              const c = studentData?.enrollments?.find((e: any) => (e.courseId || e.course?.id) === (viewCert.course?.id || viewCert.courseId))?.course
               return c?.modules ? JSON.parse(c.modules) : []
             } catch { return [] }
           })(),
-          studentData?.examResults?.filter((r: any) => r.exam?.courseId === viewCert.courseId),
+          studentData?.examResults?.filter((r: any) => (r.exam?.courseId || r.exam?.course?.id) === (viewCert.course?.id || viewCert.courseId)),
         ),
       })
       printHTML(html)
@@ -862,15 +862,15 @@ export default function AdminCertificates() {
                             return []
                           }
                         })(),
-                        result: studentData?.examResults?.filter((r: any) => r.exam?.courseId === viewCert.courseId),
+                        result: studentData?.examResults?.filter((r: any) => (r.exam?.courseId || r.exam?.course?.id) === (viewCert.course?.id || viewCert.courseId)),
                         moduleMarks: buildModuleMarks(
                           (() => {
                             try {
-                              const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
+                              const c = studentData?.enrollments?.find((e: any) => (e.courseId || e.course?.id) === (viewCert.course?.id || viewCert.courseId))?.course
                               return c?.modules ? JSON.parse(c.modules) : []
                             } catch { return [] }
                           })(),
-                          studentData?.examResults?.filter((r: any) => r.exam?.courseId === viewCert.courseId),
+                          studentData?.examResults?.filter((r: any) => (r.exam?.courseId || r.exam?.course?.id) === (viewCert.course?.id || viewCert.courseId)),
                         ),
                       }}
                     />

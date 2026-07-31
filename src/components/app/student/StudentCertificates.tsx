@@ -237,12 +237,12 @@ export default function StudentCertificates() {
                             return []
                           }
                         })(),
-                        result: studentData?.examResults?.filter((r: any) => r.exam?.courseId === viewCert.courseId),
+                        result: studentData?.examResults?.filter((r: any) => (r.exam?.courseId || r.exam?.course?.id) === (viewCert.course?.id || viewCert.courseId)),
                         moduleMarks: buildModuleMarks(
                           (() => {
                             try { return viewCert.course?.modules ? JSON.parse(viewCert.course.modules) : [] } catch { return [] }
                           })(),
-                          studentData?.examResults?.filter((r: any) => r.exam?.courseId === viewCert.courseId),
+                          studentData?.examResults?.filter((r: any) => (r.exam?.courseId || r.exam?.course?.id) === (viewCert.course?.id || viewCert.courseId)),
                         ),
                       }}
                     />
@@ -296,12 +296,12 @@ export default function StudentCertificates() {
                             return []
                           }
                         })(),
-                        result: studentData?.examResults?.filter((r: any) => r.exam?.courseId === viewCert.courseId),
+                        result: studentData?.examResults?.filter((r: any) => (r.exam?.courseId || r.exam?.course?.id) === (viewCert.course?.id || viewCert.courseId)),
                         moduleMarks: buildModuleMarks(
                           (() => {
                             try { return viewCert.course?.modules ? JSON.parse(viewCert.course.modules) : [] } catch { return [] }
                           })(),
-                          studentData?.examResults?.filter((r: any) => r.exam?.courseId === viewCert.courseId),
+                          studentData?.examResults?.filter((r: any) => (r.exam?.courseId || r.exam?.course?.id) === (viewCert.course?.id || viewCert.courseId)),
                         ),
                       }))
                     }

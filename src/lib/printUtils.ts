@@ -319,9 +319,13 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   const grade = totals.grade
   const result = totals.result
 
-  // ✅ FIXED: Use array lookup (m.moduleName === module.name) instead of invalid string indexing
+  // ✅ FIXED: Use extremely robust array lookup (by moduleName or name) instead of invalid string indexing
   const rows = data.modules.length > 0 ? data.modules.map((module, index) => {
-    const m = moduleMarks.find((mark: any) => mark.moduleName === module.name) || {
+    const m = moduleMarks.find((mark: any) =>
+      (mark.moduleName && module.name && mark.moduleName.trim().toLowerCase() === module.name.trim().toLowerCase()) ||
+      (mark.name && module.name && mark.name.trim().toLowerCase().includes(module.name.trim().toLowerCase())) ||
+      (mark.name && module.name && module.name.trim().toLowerCase().includes(mark.name.trim().toLowerCase()))
+    ) || {
       theoryTotal: 60,
       theoryObtained: '-',
       practicalTotal: 40,
