@@ -338,7 +338,7 @@ export default function AdminCertificates() {
             return []
           }
         })(),
-        result: studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
+        result: studentData?.examResults?.filter((r: any) => r.exam?.courseId === viewCert.courseId),
         moduleMarks: buildModuleMarks(
           (() => {
             try {
@@ -346,7 +346,7 @@ export default function AdminCertificates() {
               return c?.modules ? JSON.parse(c.modules) : []
             } catch { return [] }
           })(),
-          studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
+          studentData?.examResults?.filter((r: any) => r.exam?.courseId === viewCert.courseId),
         ),
       })
       printHTML(html)
@@ -862,7 +862,7 @@ export default function AdminCertificates() {
                             return []
                           }
                         })(),
-                        result: studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
+                        result: studentData?.examResults?.filter((r: any) => r.exam?.courseId === viewCert.courseId),
                         moduleMarks: buildModuleMarks(
                           (() => {
                             try {
@@ -870,7 +870,7 @@ export default function AdminCertificates() {
                               return c?.modules ? JSON.parse(c.modules) : []
                             } catch { return [] }
                           })(),
-                          studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
+                          studentData?.examResults?.filter((r: any) => r.exam?.courseId === viewCert.courseId),
                         ),
                       }}
                     />
