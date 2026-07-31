@@ -216,7 +216,18 @@ export default function AdminCertificates() {
       setMarksCert(cert)
       setMarksResultId(result?.id || null)
       setMarksModules(modules)
-      setModuleMarks(buildModuleMarks(modules, result))
+
+      const marksArray = buildModuleMarks(modules, result)
+      const marksDict: ModuleMarks = {}
+      marksArray.forEach((m) => {
+        marksDict[m.moduleName || m.name] = {
+          theoryTotal: m.theoryTotal ?? 60,
+          theoryObtained: m.theoryObtained ?? 0,
+          practicalTotal: m.practicalTotal ?? 40,
+          practicalObtained: m.practicalObtained ?? 0
+        }
+      })
+      setModuleMarks(marksDict)
       setMarksOpen(true)
     } catch (e: any) {
       toast.error(e.message || 'Failed to load marks')
