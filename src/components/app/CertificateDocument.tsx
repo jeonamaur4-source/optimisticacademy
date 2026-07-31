@@ -63,7 +63,7 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
               <p style={{ fontSize: '6.5pt', color: '#555', marginTop: '1mm' }}>Scan to Verify</p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <img src="/assets/logo-transparent.png" alt="Logo" style={{ width: '26mm', height: '26mm', objectFit: 'contain', position: 'relative', zIndex: 3 }} />
+              <img src="/assets/logo-final.png" alt="Logo" style={{ width: '26mm', height: '26mm', objectFit: 'contain', position: 'relative', zIndex: 3 }} />
               <p style={{ fontSize: '6pt', color: '#888', marginTop: '1mm' }}>The Optimistic Academy</p>
             </div>
             <div style={{ width: '28mm', height: '35mm', border: '1.5px solid #c0392b', borderRadius: '2px', overflow: 'hidden', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

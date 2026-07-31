@@ -228,7 +228,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             {/* Logo */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               <img
-                src="/assets/logo-transparent.png"
+                src="/assets/logo-final.png"
                 alt="Logo"
                 style={{ width: '28mm', height: '28mm', objectFit: 'contain' }}
               />

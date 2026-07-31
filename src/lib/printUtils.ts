@@ -3,7 +3,7 @@
 import type { CertificateData, MarksheetData } from './printTypes'
 import { buildModuleMarks, calculateMarksheetTotals } from './resultMarks'
 
-const LOGO_URL = '/assets/logo-transparent.png'
+const LOGO_URL = '/assets/logo-final.png'
 const STAMP_URL = '/assets/stamp.png'
 
 export type IDCardData = {
