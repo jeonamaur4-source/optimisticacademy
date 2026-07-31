@@ -3,7 +3,7 @@
 import type { CertificateData, MarksheetData } from './printTypes'
 import { buildModuleMarks, calculateMarksheetTotals } from './resultMarks'
 
-const LOGO_URL = '/assets/logo-final.png'
+const LOGO_URL = '/assets/logo.png'
 const STAMP_URL = '/assets/stamp.png'
 
 export type IDCardData = {
@@ -307,30 +307,50 @@ export function generateCertificateHTML(data: CertificateData): string {
 export function generateMarksheetHTML(data: MarksheetData): string {
   const base = getBaseUrl()
   const logoSrc = `${base}${LOGO_URL}`
+  const stampSrc = `${base}${STAMP_URL}`
   const bgSrc = `${base}/assets/cert-background.png`
   const verifyUrl = `${base}/?verify=${encodeURIComponent(data.certificateNo)}`
   const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
-  const moduleMarks = buildModuleMarks(data.moduleMarks || data.subjectMarks || data.result, data.modules)
+
+  // ✅ FIXED: Correct order of arguments (modules first, results second)
+  const moduleMarks = buildModuleMarks(data.modules, data.moduleMarks || data.subjectMarks || data.result)
   const totals = calculateMarksheetTotals(moduleMarks)
   const grade = totals.grade
   const result = totals.result
 
+  // ✅ FIXED: Use array lookup (m.moduleName === module.name) instead of invalid string indexing
   const rows = data.modules.length > 0 ? data.modules.map((module, index) => {
-    const m = moduleMarks[module.name] || { theoryTotal: 0, theoryObtained: 0, practicalTotal: 0, practicalObtained: 0 }
+    const m = moduleMarks.find((mark: any) => mark.moduleName === module.name) || {
+      theoryTotal: 60,
+      theoryObtained: '-',
+      practicalTotal: 40,
+      practicalObtained: '-',
+      totalObtained: '-'
+    }
+    const tObt = m.theoryObtained !== undefined && m.theoryObtained !== '-' ? m.theoryObtained : '-'
+    const pObt = m.practicalObtained !== undefined && m.practicalObtained !== '-' ? m.practicalObtained : '-'
+    const totalObt = (tObt !== '-' || pObt !== '-') ? ((tObt === '-' ? 0 : tObt) + (pObt === '-' ? 0 : pObt)) : '-'
+
     return `<tr>
       <td>${index + 1}</td>
-      <td style="text-align:left"><b>${module.name}</b>${module.subjects.length ? ` (${module.subjects.join(', ')})` : ''}</td>
-      <td>${m.theoryTotal}</td><td>${m.theoryObtained}</td>
-      <td>${m.practicalTotal}</td><td>${m.practicalObtained}</td>
-      <td>${m.theoryTotal + m.practicalTotal}</td><td>${m.theoryObtained + m.practicalObtained}</td>
+      <td style="text-align:left"><b>${module.name}</b>${module.subjects && module.subjects.length ? ` (${module.subjects.join(', ')})` : ''}</td>
+      <td>${m.theoryTotal ?? 60}</td><td>${tObt}</td>
+      <td>${m.practicalTotal ?? 40}</td><td>${pObt}</td>
+      <td>${(m.theoryTotal ?? 60) + (m.practicalTotal ?? 40)}</td><td>${totalObt}</td>
     </tr>`
   }).join('') : `<tr><td colspan="8">No modules defined</td></tr>`
 
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><title>Marksheet - ${data.studentName}</title>
 <style>
-@page{size:A4 portrait;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}body{margin:0;font-family:Arial,sans-serif}.page{width:210mm;min-height:297mm;padding:4mm;background:url('${bgSrc}') center/100% 100% no-repeat}.border{min-height:289mm;border:2px solid #1a1a1a;background:rgba(255,255,255,.9);display:flex;flex-direction:column}.header{background:linear-gradient(180deg,#e8650f,#d54a08);padding:4mm 6mm 3mm;text-align:center;color:#fff}.header h1{font-size:24pt;color:#ffd700;margin:0}.header p{font-size:8pt;margin:1.5mm 0 2mm}.badge{font-size:7pt;background:#6c1d2f;padding:1mm 4mm;font-weight:600}.title{text-align:center;padding:2mm;border-bottom:1px solid #e8c44a;font-size:16pt;font-weight:bold;color:#c0392b;letter-spacing:4px}.top{display:flex;align-items:center;justify-content:space-between;padding:3mm 6mm}.qr{width:22mm;height:22mm}.photo{width:28mm;height:35mm;border:1.5px solid #c0392b;overflow:hidden;display:flex;align-items:center;justify-content:center}.photo img{width:100%;height:100%;object-fit:cover}.details{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3mm;padding:3mm 6mm;border-top:1px solid #e8c44a;border-bottom:1px solid #e8c44a;font-size:9pt}.details b{font-size:7.5pt;color:#555}.details div div{margin-bottom:1.5mm}.center{text-align:center;font-size:9pt;padding:2mm 6mm}.marks{padding:0 6mm 3mm}.marks h3{text-align:center;text-decoration:underline;font-size:11pt}.marks table{width:100%;border-collapse:collapse;font-size:8pt}.marks th,.marks td{border:1px solid #222;padding:1.6mm 1.5mm;text-align:center}.marks th{font-weight:bold}.marks .total{font-weight:bold;background:#fff2dc}.result{display:grid;grid-template-columns:repeat(4,1fr);padding:3mm 6mm;border-top:1px solid #e8c44a;border-bottom:1px solid #e8c44a;text-align:center;font-size:8pt}.result strong{display:block;font-size:12pt;margin-top:1mm}.sign{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;padding:12mm 10mm 8mm;font-size:8pt}.line{border-top:1px solid #333;padding-top:2mm;text-align:center}.auth{font-weight:bold;font-size:10pt;margin-bottom:8mm;text-align:center}.auth .line{font-size:8pt;font-weight:normal}
+@page{size:A4 portrait;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}body{margin:0;font-family:Arial,sans-serif}.page{width:210mm;min-height:297mm;padding:4mm;background:url('${bgSrc}') center/100% 100% no-repeat}.border{min-height:289mm;border:2px solid #1a1a1a;background:transparent;display:flex;flex-direction:column}.header{background:linear-gradient(180deg,#e8650f,#d54a08);padding:4mm 6mm 3mm;text-align:center;color:#fff}.header h1{font-size:24pt;color:#ffd700;margin:0}.header p{font-size:8pt;margin:1.5mm 0 2mm}.badge{font-size:7pt;background:#6c1d2f;padding:1mm 4mm;font-weight:600}.title{text-align:center;padding:2mm;border-bottom:1px solid #e8c44a;font-size:16pt;font-weight:bold;color:#c0392b;letter-spacing:4px}.top{display:flex;align-items:center;justify-content:space-between;padding:3mm 6mm}.qr{width:22mm;height:22mm}.photo{width:28mm;height:35mm;border:1.5px solid #c0392b;overflow:hidden;display:flex;align-items:center;justify-content:center}.photo img{width:100%;height:100%;object-fit:cover}.details{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3mm;padding:3mm 6mm;border-top:1px solid #e8c44a;border-bottom:1px solid #e8c44a;font-size:9pt}.details b{font-size:7.5pt;color:#555}.details div div{margin-bottom:1.5mm}.center{text-align:center;font-size:9pt;padding:2mm 6mm}.marks{padding:0 6mm 3mm}.marks h3{text-align:center;text-decoration:underline;font-size:11pt}.marks table{width:100%;border-collapse:collapse;font-size:8pt}.marks th,.marks td{border:1px solid #222;padding:1.6mm 1.5mm;text-align:center}.marks th{font-weight:bold}.marks .total{font-weight:bold;background:#fff2dc}.result{display:grid;grid-template-columns:repeat(4,1fr);padding:3mm 6mm;border-top:1px solid #e8c44a;border-bottom:1px solid #e8c44a;text-align:center;font-size:8pt}.result strong{display:block;font-size:12pt;margin-top:1mm}.sign{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;padding:8mm 10mm 4mm;font-size:8pt}.line{border-top:1px solid #333;padding-top:2mm;text-align:center}
+@media print {
+  body, .page, .border {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
 </style></head><body><div class="page"><div class="border">
 <div class="header"><h1>The Optimistic Academy</h1><p>DHANAULA, PUNJAB, 148105 | PHONE: 9217521029 | EMAIL: THEOPTIMISTICACADEMY@GMAIL.COM</p><span class="badge">ISO 9001:2015 CERTIFIED INSTITUTION</span></div>
 <div class="title">MARKSHEET</div>
@@ -339,7 +359,24 @@ export function generateMarksheetHTML(data: MarksheetData): string {
 <div class="center"><p><b>Center Name:</b> The Optimistic Academy</p><p><b>Address:</b> Near Leaf Store, Bangehar Patti Road, Dhanaula, Punjab, 148105</p><p><b>Course Name:</b> ${data.courseName}</p></div>
 <div class="marks"><h3>Statement Of Marks</h3><table><thead><tr><th>S.No</th><th style="text-align:left">Module (Subjects)</th><th colspan="2">Theory</th><th colspan="2">Practical</th><th colspan="2">Total</th></tr><tr><th></th><th></th><th>Max</th><th>Obt.</th><th>Max</th><th>Obt.</th><th>Max</th><th>Obt.</th></tr></thead><tbody>${rows}<tr class="total"><td colspan="2">GRAND TOTAL</td><td>${totals.theoryTotal}</td><td>${totals.theoryObtained}</td><td>${totals.practicalTotal}</td><td>${totals.practicalObtained}</td><td>${totals.total}</td><td>${totals.obtained}</td></tr></tbody></table></div>
 <div class="result"><div>Percentage<strong>${totals.percentage.toFixed(2)}%</strong></div><div>Grade<strong>${grade}</strong></div><div>Result<strong>${result}</strong></div><div>Obtained<strong>${totals.obtained}/${totals.total}</strong></div></div>
-<div class="sign"><div class="line" style="width:45mm">Student Signature</div><div class="auth">AUTHORIZED SIGNATORY<div class="line" style="width:55mm">The Optimistic Academy</div></div></div>
+
+<!-- ✅ FIXED: Perfectly aligned 3-column footer with stamp & signature -->
+<div class="sign">
+  <div style="display:flex; flex-direction:column; align-items:center; width:55mm">
+    <div style="height:25mm"></div>
+    <div class="line" style="width:45mm">Student Signature</div>
+  </div>
+  <div style="display:flex; flex-direction:column; align-items:center; width:55mm">
+    <p style="font-size:8pt; color:#555; margin-bottom:1.5mm">Center Stamp</p>
+    <img src="${stampSrc}" alt="Stamp" style="width:30mm; height:30mm; object-fit:contain" />
+  </div>
+  <div style="display:flex; flex-direction:column; align-items:center; width:55mm">
+    <p style="font-size:8pt; color:#555; margin-bottom:1.5mm">Center Signature</p>
+    <div style="height:15mm"></div>
+    <div class="line" style="width:45mm">Authorised Signatory</div>
+  </div>
+</div>
+
 </div></div></body></html>`
 }
 

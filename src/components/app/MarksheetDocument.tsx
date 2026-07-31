@@ -224,21 +224,12 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             
             {/* Logo */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <div style={{ 
-                width: '28mm', 
-                height: '28mm', 
-                borderRadius: '50%', 
-                background: '#1a1a1a', 
-                display: 'flex', 
-                flexDirection: 'column', 
-                alignItems: 'center', 
-                justifyContent: 'center',
-                padding: '2mm'
-              }}>
-                <span style={{ fontSize: '10pt', fontWeight: 'bold', color: '#f0a500' }}>Optimistic</span>
-                <span style={{ fontSize: '7pt', color: '#fff' }}>ACADEMY</span>
-              </div>
-              <p style={{ fontSize: '6pt', color: '#888', marginTop: '1mm' }}>The Optimistic Academy</p>
+              <img
+                src="/assets/logo.png"
+                alt="Logo"
+                style={{ width: '28mm', height: '28mm', objectFit: 'contain' }}
+              />
+              <p style={{ fontSize: '6pt', color: '#888', marginTop: '1.5mm' }}>The Optimistic Academy</p>
             </div>
             
             {/* Student Photo */}
@@ -437,20 +428,13 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             padding: '4mm 20mm 3mm',
             marginTop: 'auto'
           }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
               <p style={{ fontSize: '8pt', color: '#555', marginBottom: '2mm' }}>Center Stamp</p>
-              <div style={{ 
-                width: '35mm', 
-                height: '35mm', 
-                border: '2px dashed #999',
-                borderRadius: '50%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                opacity: 0.6
-              }}>
-                <span style={{ fontSize: '7pt', color: '#999', textAlign: 'center' }}>STAMP</span>
-              </div>
+              <img
+                src="/assets/stamp.png"
+                alt="Stamp"
+                style={{ width: '35mm', height: '35mm', objectFit: 'contain' }}
+              />
             </div>
             
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
