@@ -39,7 +39,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
       certificateNo, accountNo, issueDate, admissionDate, dob, session = '2025-2026', image, modules, subjectMarks,
     } = data
 
-    // ✅ FIXED: Build proper subject rows with REAL marks from database (always module-wise)
+    // Build proper subject rows with REAL marks from database (always module-wise)
     const subjectRows: { 
       sno: number; 
       subject: string; 
@@ -48,7 +48,6 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
       practicalTotal: number;
       practicalObt: number | string;
       total: number | string;
-      percentage?: number;
     }[] = []
 
     const finalSubjectMarks = buildModuleMarks(modules, subjectMarks || data.moduleMarks || data.result)
@@ -74,7 +73,6 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
           practicalTotal: practicalTotal || 40,
           practicalObt: hasMarks ? Math.round(practicalObt) : '-',
           total: hasMarks ? Math.round(total) : '-',
-          percentage: hasMarks ? (total / (theoryTotal + practicalTotal)) * 100 : 0,
         })
       })
     }
@@ -129,8 +127,13 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
     }
 
     // Calculate totals
+    const theoryTotalMax = subjectRows.reduce((sum, r) => sum + r.theoryTotal, 0)
+    const theoryObtainedTotal = subjectRows.reduce((sum, r) => sum + (typeof r.theoryObt === 'number' ? r.theoryObt : 0), 0)
+    const practicalTotalMax = subjectRows.reduce((sum, r) => sum + r.practicalTotal, 0)
+    const practicalObtainedTotal = subjectRows.reduce((sum, r) => sum + (typeof r.practicalObt === 'number' ? r.practicalObt : 0), 0)
+    const maxTotal = theoryTotalMax + practicalTotalMax
     const grandTotal = subjectRows.reduce((sum, r) => sum + (typeof r.total === 'number' ? r.total : 0), 0)
-    const maxTotal = subjectRows.reduce((sum, r) => sum + (r.theoryTotal + r.practicalTotal), 0) || 100
+
     const percentage = maxTotal > 0 && grandTotal > 0 ? Math.round((grandTotal / maxTotal) * 100) : 0
     const grade = grandTotal > 0 ? (
       percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B+' : percentage >= 60 ? 'B' : percentage >= 50 ? 'C' : 'D'
@@ -225,7 +228,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             {/* Logo */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               <img
-                src="/assets/logo.png"
+                src="/assets/logo-transparent.png"
                 alt="Logo"
                 style={{ width: '28mm', height: '28mm', objectFit: 'contain' }}
               />
@@ -316,7 +319,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             <p><strong>Course Name:</strong> {courseName}</p>
           </div>
 
-          {/* Statement Of Marks Table - ✅ FIXED FORMAT */}
+          {/* Statement Of Marks Table */}
           <div style={{ padding: '0 6mm 2mm', flex: 1 }}>
             <h3 style={{ 
               fontSize: '11pt', 
@@ -335,19 +338,20 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
               <thead>
                 <tr style={{ background: '#f0f0f0' }}>
                   <th style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold' }}>S.No</th>
-                  <th style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold' }}>Subject</th>
+                  <th style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold', textAlign: 'left' }}>Subject</th>
                   <th colSpan={2} style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold', textAlign: 'center' }}>Theory</th>
                   <th colSpan={2} style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold', textAlign: 'center' }}>Practical</th>
-                  <th style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold', textAlign: 'center' }}>Total</th>
+                  <th colSpan={2} style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold', textAlign: 'center' }}>Total</th>
                 </tr>
                 <tr style={{ background: '#f8f8f8', fontSize: '7pt' }}>
                   <th style={{ border: '1px solid #333', padding: '1mm' }}></th>
                   <th style={{ border: '1px solid #333', padding: '1mm' }}></th>
-                  <th style={{ border: '1px solid #333', padding: '1mm' }}>Total</th>
+                  <th style={{ border: '1px solid #333', padding: '1mm' }}>Max</th>
                   <th style={{ border: '1px solid #333', padding: '1mm' }}>Obt.</th>
-                  <th style={{ border: '1px solid #333', padding: '1mm' }}>Total</th>
+                  <th style={{ border: '1px solid #333', padding: '1mm' }}>Max</th>
                   <th style={{ border: '1px solid #333', padding: '1mm' }}>Obt.</th>
-                  <th style={{ border: '1px solid #333', padding: '1mm' }}></th>
+                  <th style={{ border: '1px solid #333', padding: '1mm' }}>Max</th>
+                  <th style={{ border: '1px solid #333', padding: '1mm' }}>Obt.</th>
                 </tr>
               </thead>
               <tbody>
@@ -359,17 +363,28 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
                     <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontWeight: 'bold', color: '#1a6b1a' }}>{r.theoryObt}</td>
                     <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center' }}>{r.practicalTotal}</td>
                     <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontWeight: 'bold', color: '#1a6b1a' }}>{r.practicalObt}</td>
-                    <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontWeight: 'bold' }}>{r.total}</td>
+                    <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center' }}>{r.theoryTotal + r.practicalTotal}</td>
+                    <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontWeight: 'bold', color: '#1a6b1a' }}>{r.total}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr style={{ background: '#DAA520', color: '#000', fontWeight: 'bold' }}>
-                  <td colSpan={6} style={{ border: '1px solid #333', padding: '2mm', textAlign: 'right', fontSize: '10pt' }}>
+                  <td colSpan={2} style={{ border: '1px solid #333', padding: '2mm', textAlign: 'right', fontSize: '10pt' }}>
                     GRAND TOTAL
                   </td>
-                  <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt' }}>/ {maxTotal}</td>
-                  <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt', fontWeight: 'bold' }}>{grandTotal || '-'}</td>
+                  <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt' }}>{theoryTotalMax}</td>
+                  <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt', fontWeight: 'bold' }}>
+                    {grandTotal > 0 ? theoryObtainedTotal : '-'}
+                  </td>
+                  <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt' }}>{practicalTotalMax}</td>
+                  <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt', fontWeight: 'bold' }}>
+                    {grandTotal > 0 ? practicalObtainedTotal : '-'}
+                  </td>
+                  <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt' }}>{maxTotal}</td>
+                  <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt', fontWeight: 'bold' }}>
+                    {grandTotal > 0 ? grandTotal : '-'}
+                  </td>
                 </tr>
               </tfoot>
             </table>

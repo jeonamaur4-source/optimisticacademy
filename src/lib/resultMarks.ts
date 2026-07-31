@@ -63,26 +63,86 @@ export function buildModuleMarks(
         ? `${mod.name} (${subjects.join(', ')})`
         : mod.name
 
-      const r = findResultForModule(results, mod)
+      // 1. Try to find a direct module-specific match
+      let r = findResultForModule(results, mod)
+
+      // 2. If no module-specific result but results exist, fallback to the overall exam result
+      if (!r && results.length > 0) {
+        r = results[0]
+      }
+
       const theoryTotal = 60
       const practicalTotal = 40
 
       if (r) {
-        const score = r.score ?? 0
-        const totalMarks = r.exam?.totalMarks ?? 100
-        const theoryObtained = Math.round((score / totalMarks) * theoryTotal)
-        const practicalObtained = Math.round((score / totalMarks) * practicalTotal)
+        // Parse answers to check for manual marks or gradedAnswers
+        let parsedAnswers: any = null
+        try {
+          parsedAnswers = typeof r.answers === 'string' ? JSON.parse(r.answers) : r.answers
+        } catch {}
 
-        marks.push({
-          name: displayName,
-          moduleName: mod.name || '',
-          theoryTotal,
-          theoryObtained,
-          practicalTotal,
-          practicalObtained,
-          totalObtained: score
-        })
+        // Check if there are manual marks saved for this module
+        const manualMark = parsedAnswers?.manualMarks?.[mod.name]
+
+        if (manualMark) {
+          const tObt = typeof manualMark.theoryObtained === 'number' ? manualMark.theoryObtained : 0
+          const pObt = typeof manualMark.practicalObtained === 'number' ? manualMark.practicalObtained : 0
+          const totObt = typeof manualMark.totalObtained === 'number' ? manualMark.totalObtained : (tObt + pObt)
+
+          marks.push({
+            name: displayName,
+            moduleName: mod.name || '',
+            theoryTotal: manualMark.theoryTotal ?? theoryTotal,
+            theoryObtained: tObt,
+            practicalTotal: manualMark.practicalTotal ?? practicalTotal,
+            practicalObtained: pObt,
+            totalObtained: totObt
+          })
+        } else {
+          // No manual marks, let's check gradedAnswers for module-wise sum
+          const gradedAnswers = parsedAnswers?.gradedAnswers
+          let theoryObtained = 0
+          let practicalObtained = 0
+          let totalObtained = 0
+          let matched = false
+
+          if (Array.isArray(gradedAnswers) && gradedAnswers.length > 0) {
+            // Find questions belonging to this module
+            const modAnswers = gradedAnswers.filter((ans: any) =>
+              String(ans.moduleName || '').trim().toLowerCase() === mod.name.trim().toLowerCase()
+            )
+
+            if (modAnswers.length > 0) {
+              matched = true
+              const modScore = modAnswers.reduce((sum: number, ans: any) => sum + (ans.marksAwarded || 0), 0)
+              const modTotal = modAnswers.reduce((sum: number, ans: any) => sum + (ans.maxMarks || 0), 0) || 1
+              totalObtained = modScore
+              theoryObtained = Math.round((modScore / modTotal) * theoryTotal)
+              practicalObtained = Math.round((modScore / modTotal) * practicalTotal)
+            }
+          }
+
+          // Proportional fallback from overall exam score if not matched by questions
+          if (!matched) {
+            const score = r.score ?? 0
+            const totalMarks = r.exam?.totalMarks ?? 100
+            totalObtained = Math.round((score / totalMarks) * (theoryTotal + practicalTotal))
+            theoryObtained = Math.round((score / totalMarks) * theoryTotal)
+            practicalObtained = Math.round((score / totalMarks) * practicalTotal)
+          }
+
+          marks.push({
+            name: displayName,
+            moduleName: mod.name || '',
+            theoryTotal,
+            theoryObtained,
+            practicalTotal,
+            practicalObtained,
+            totalObtained
+          })
+        }
       } else {
+        // No exam result at all
         marks.push({
           name: displayName,
           moduleName: mod.name || '',
