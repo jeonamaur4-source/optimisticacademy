@@ -110,7 +110,7 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '3mm 15mm 3mm', background: 'transparent', position: 'relative', zIndex: 2 }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '55mm' }}>
               <p style={{ fontSize: '7.5pt', color: '#444', marginBottom: '1.5mm', fontWeight: 600 }}>Center Stamp</p>
-              <img src="/assets/stamp.png" alt="Stamp" style={{ width: '28mm', height: '28mm', objectFit: 'contain', position: 'relative', zIndex: 3 }} />
+              <img src="/assets/stamp.png" alt="Stamp" style={{ width: '35mm', height: '35mm', objectFit: 'contain', position: 'relative', zIndex: 3 }} />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '55mm' }}>
               <p style={{ fontSize: '7.5pt', color: '#444', marginBottom: '1.5mm', fontWeight: 600 }}>Center Signature</p>
