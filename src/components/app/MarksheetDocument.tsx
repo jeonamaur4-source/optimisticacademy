@@ -60,7 +60,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
         const theoryTotal = mark.theoryTotal ?? 60
         const practicalObt = mark.practicalObtained ?? 0
         const practicalTotal = mark.practicalTotal ?? 40
-        const total = mark.totalObtained ?? (theoryObt + practicalObt)
+        const total = theoryObt + practicalObt
         
         const hasMarks = mark.theoryObtained !== undefined || mark.practicalObtained !== undefined;
         const displayName = mark.name

@@ -189,17 +189,19 @@ export default function AdminCertificates() {
     setEditOpen(true)
   }
 
-  const openView = async (cert: Certificate) => {
+  const openView = (cert: Certificate) => {
     setViewCert(cert)
     setViewMode('certificate')
     setViewOpen(true)
-    // Fetch full student data for marksheet
-    try {
-      const response = await api.getStudent(cert.studentId)
-      setStudentData((response as any).student || response)
-    } catch {
-      setStudentData(null)
-    }
+    // Fetch full student data for marksheet asynchronously without blocking the UI thread
+    setTimeout(async () => {
+      try {
+        const response = await api.getStudent(cert.studentId)
+        setStudentData((response as any).student || response)
+      } catch {
+        setStudentData(null)
+      }
+    }, 0)
   }
 
   const openMarksEditor = async (cert: Certificate) => {

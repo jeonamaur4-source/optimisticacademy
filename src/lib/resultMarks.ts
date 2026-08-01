@@ -94,7 +94,7 @@ export function buildModuleMarks(
             theoryObtained: r.theoryObtained,
             practicalTotal: r.practicalTotal ?? practicalTotal,
             practicalObtained: r.practicalObtained,
-            totalObtained: r.totalObtained ?? ((r.theoryObtained || 0) + (r.practicalObtained || 0))
+            totalObtained: (r.theoryObtained ?? 0) + (r.practicalObtained ?? 0)
           })
           return
         }
