@@ -53,6 +53,16 @@ export function buildModuleMarks(
     }
   }
 
+  // If the provided results are already pre-computed SubjectMark objects, return them directly
+  if (results.length > 0 && (
+    results[0]?.theoryObtained !== undefined ||
+    results[0]?.practicalObtained !== undefined ||
+    results[0]?.totalObtained !== undefined ||
+    results[0]?.theoryTotal !== undefined
+  )) {
+    return results as SubjectMark[]
+  }
+
   // If we have course modules, build rows for each module
   if (modules && modules.length > 0) {
     modules.forEach((mod, modIndex) => {
@@ -75,6 +85,20 @@ export function buildModuleMarks(
       const practicalTotal = 40
 
       if (r) {
+        // If r is already a pre-computed SubjectMark with obtained marks, use them directly
+        if (r.theoryObtained !== undefined || r.practicalObtained !== undefined) {
+          marks.push({
+            name: displayName,
+            moduleName: mod.name || '',
+            theoryTotal: r.theoryTotal ?? theoryTotal,
+            theoryObtained: r.theoryObtained,
+            practicalTotal: r.practicalTotal ?? practicalTotal,
+            practicalObtained: r.practicalObtained,
+            totalObtained: r.totalObtained ?? ((r.theoryObtained || 0) + (r.practicalObtained || 0))
+          })
+          return
+        }
+
         // Parse answers to check for manual marks or gradedAnswers
         let parsedAnswers: any = null
         try {
@@ -205,10 +229,15 @@ export function calculateMarksheetTotals(subjectMarks: SubjectMark[] | Record<st
       const tMax = mark.theoryTotal ?? 60
       const pMax = mark.practicalTotal ?? 40
       theoryTotal += tMax
-      theoryObtained += typeof mark.theoryObtained === 'number' ? mark.theoryObtained : 0
-      practicalTotal += pMax
-      practicalObtained += typeof mark.practicalObtained === 'number' ? mark.practicalObtained : 0
-      obtained += typeof mark.totalObtained === 'number' ? mark.totalObtained : ((mark.theoryObtained || 0) + (mark.practicalObtained || 0))
+
+      const tObt = typeof mark.theoryObtained === 'number' ? mark.theoryObtained : (Number(mark.theoryObtained) || 0)
+      const pObt = typeof mark.practicalObtained === 'number' ? mark.practicalObtained : (Number(mark.practicalObtained) || 0)
+
+      theoryObtained += tObt
+      practicalObtained += pObt
+
+      const tot = typeof mark.totalObtained === 'number' ? mark.totalObtained : (Number(mark.totalObtained) || (tObt + pObt))
+      obtained += tot
       total += tMax + pMax
     })
   } else if (subjectMarks && typeof subjectMarks === 'object') {
@@ -216,10 +245,15 @@ export function calculateMarksheetTotals(subjectMarks: SubjectMark[] | Record<st
       const tMax = mark.theoryTotal ?? 60
       const pMax = mark.practicalTotal ?? 40
       theoryTotal += tMax
-      theoryObtained += typeof mark.theoryObtained === 'number' ? mark.theoryObtained : 0
-      practicalTotal += pMax
-      practicalObtained += typeof mark.practicalObtained === 'number' ? mark.practicalObtained : 0
-      obtained += typeof mark.totalObtained === 'number' ? mark.totalObtained : ((mark.theoryObtained || 0) + (mark.practicalObtained || 0))
+
+      const tObt = typeof mark.theoryObtained === 'number' ? mark.theoryObtained : (Number(mark.theoryObtained) || 0)
+      const pObt = typeof mark.practicalObtained === 'number' ? mark.practicalObtained : (Number(mark.practicalObtained) || 0)
+
+      theoryObtained += tObt
+      practicalObtained += pObt
+
+      const tot = typeof mark.totalObtained === 'number' ? mark.totalObtained : (Number(mark.totalObtained) || (tObt + pObt))
+      obtained += tot
       total += tMax + pMax
     })
   }
