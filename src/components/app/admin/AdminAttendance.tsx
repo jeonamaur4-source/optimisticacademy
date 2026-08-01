@@ -263,22 +263,19 @@ export default function AdminAttendance() {
     }
   }
 
-  const exportStudentAttendance = async () => {
-    if (!filterStudentId || filterStudentId === 'all') {
-      toast.error('Please select a student first')
+  const exportAttendance = () => {
+    if (records.length === 0) {
+      toast.error('No attendance records to export')
       return
     }
 
     try {
-      const res: any = await api.listAttendance({ studentId: filterStudentId })
-      const rows: AttendanceRecord[] = res.attendance || []
-      const student = students.find((s) => s.id === filterStudentId)
       const escapeCsv = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`
       const csv = [
         ['Student Name', 'Account No.', 'Date', 'Status', 'Notes'].map(escapeCsv).join(','),
-        ...rows.map((r) => [
-          student?.studentName || r.student?.studentName || '',
-          student?.accountNo || r.student?.accountNo || '',
+        ...records.map((r) => [
+          r.student?.studentName || '',
+          r.student?.accountNo || '',
           r.date,
           r.status,
           r.note || '',
@@ -289,10 +286,19 @@ export default function AdminAttendance() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `${(student?.studentName || 'student').replace(/[^a-z0-9]+/gi, '_')}_attendance.csv`
+
+      let filename = 'attendance_report.csv'
+      if (filterStudentId && filterStudentId !== 'all') {
+        const student = students.find((s) => s.id === filterStudentId)
+        filename = `${(student?.studentName || 'student').replace(/[^a-z0-9]+/gi, '_')}_attendance.csv`
+      } else if (filterDate) {
+        filename = `attendance_${filterDate}.csv`
+      }
+
+      a.download = filename
       a.click()
       URL.revokeObjectURL(url)
-      toast.success('Attendance Excel/CSV downloaded')
+      toast.success('Attendance Excel/CSV downloaded successfully')
     } catch (e: any) {
       toast.error(e.message || 'Failed to export attendance')
     }
@@ -421,12 +427,11 @@ export default function AdminAttendance() {
             </Button>
             <Button
               variant="outline"
-              onClick={exportStudentAttendance}
-              disabled={!filterStudentId || filterStudentId === 'all'}
-              className="sm:w-auto"
+              onClick={exportAttendance}
+              className="sm:w-auto text-emerald-600 border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700"
             >
               <Download className="w-4 h-4 mr-1" />
-              Export Student
+              Export Excel/CSV
             </Button>
           </div>
 

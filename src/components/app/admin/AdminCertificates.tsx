@@ -235,13 +235,14 @@ export default function AdminCertificates() {
   }
 
   const saveMarks = async () => {
-    if (!marksResultId) {
-      toast.error('No exam result found for this course')
-      return
-    }
     setMarksSaving(true)
     try {
-      await api.updateExamResultMarks(marksResultId, { moduleMarks })
+      const id = marksResultId || 'new'
+      await api.updateExamResultMarks(id, {
+        moduleMarks,
+        studentId: marksCert?.studentId,
+        courseId: marksCert?.courseId,
+      })
       toast.success('Theory and practical marks updated')
       setMarksOpen(false)
       loadData()

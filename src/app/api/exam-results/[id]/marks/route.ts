@@ -11,8 +11,59 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     const { id } = await params
     const body = await req.json()
-    const existing = await db.examResult.findUnique({ where: { id }, include: { exam: true } })
-    if (!existing) return Response.json({ error: 'Result not found' }, { status: 404 })
+    let existing = null
+    let examId = ''
+    let studentId = body.studentId
+    let courseId = body.courseId
+
+    if (id === 'new') {
+      if (!studentId || !courseId) {
+        return Response.json({ error: 'studentId and courseId are required for new results' }, { status: 400 })
+      }
+      // Find or create an Exam for this course
+      let exam = await db.exam.findFirst({
+        where: { courseId },
+        orderBy: { createdAt: 'desc' },
+      })
+      if (!exam) {
+        const course = await db.course.findUnique({ where: { id: courseId } })
+        if (!course) return Response.json({ error: 'Course not found' }, { status: 404 })
+        exam = await db.exam.create({
+          data: {
+            title: `${course.courseName} - Final Exam`,
+            courseId,
+            description: `Exam for ${course.courseName}`,
+            duration: 60,
+            totalMarks: 100,
+            questions: '[]',
+          }
+        })
+      }
+      examId = exam.id
+
+      // Find or create the ExamResult
+      existing = await db.examResult.findFirst({
+        where: { studentId, examId },
+        include: { exam: true }
+      })
+      if (!existing) {
+        existing = await db.examResult.create({
+          data: {
+            studentId,
+            examId,
+            score: 0,
+            status: 'PASS',
+            answers: '{}',
+          },
+          include: { exam: true }
+        })
+      }
+    } else {
+      existing = await db.examResult.findUnique({ where: { id }, include: { exam: true } })
+      if (!existing) return Response.json({ error: 'Result not found' }, { status: 404 })
+      studentId = existing.studentId
+      courseId = existing.exam.courseId
+    }
 
     let current: any = {}
     try { current = existing.answers ? JSON.parse(existing.answers) : {} } catch { current = {} }

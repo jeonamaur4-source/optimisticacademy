@@ -25,8 +25,8 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
     } = data
 
     const verifyUrl = typeof window !== 'undefined'
-      ? `${window.location.origin}/?verify=${certificateNo}`
-      : `/?verify=${certificateNo}`
+      ? `${window.location.origin}/verify?verify=${certificateNo}`
+      : `/verify?verify=${certificateNo}`
     const initials = studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
     return (

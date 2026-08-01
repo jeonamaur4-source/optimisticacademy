@@ -81,8 +81,20 @@ export function buildModuleMarks(
           parsedAnswers = typeof r.answers === 'string' ? JSON.parse(r.answers) : r.answers
         } catch {}
 
-        // Check if there are manual marks saved for this module
-        const manualMark = parsedAnswers?.manualMarks?.[mod.name]
+        // Check if there are manual marks saved for this module with high tolerance for key mismatches
+        const manualMark = parsedAnswers?.manualMarks?.[mod.name] ||
+                           parsedAnswers?.manualMarks?.[displayName] ||
+                           (() => {
+                             if (!parsedAnswers?.manualMarks) return null
+                             const keys = Object.keys(parsedAnswers.manualMarks)
+                             const modNameNorm = mod.name.trim().toLowerCase()
+                             const dispNameNorm = displayName.trim().toLowerCase()
+                             const foundKey = keys.find(k => {
+                               const kNorm = k.trim().toLowerCase()
+                               return kNorm === modNameNorm || kNorm === dispNameNorm || kNorm.includes(modNameNorm) || modNameNorm.includes(kNorm)
+                             })
+                             return foundKey ? parsedAnswers.manualMarks[foundKey] : null
+                           })()
 
         if (manualMark) {
           const tObt = typeof manualMark.theoryObtained === 'number' ? manualMark.theoryObtained : 0

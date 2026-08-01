@@ -69,32 +69,29 @@ export async function POST(
       },
     })
 
-    // Issue one certificate automatically once every exam for the course is passed.
-    const courseExams = await db.exam.findMany({ where: { courseId: exam.courseId }, select: { id: true, totalMarks: true } })
-    const courseResults = await db.examResult.findMany({ where: { studentId, examId: { in: courseExams.map((e) => e.id) } } })
-    const allPassed = courseExams.length > 0 && courseExams.every((e) => courseResults.some((r) => r.examId === e.id && r.status === 'PASS'))
+    // Issue certificate automatically as soon as the exam is completed.
     let certificate = null
-    if (allPassed) {
-      const existing = await db.certificate.findFirst({ where: { studentId, courseId: exam.courseId } })
-      if (existing) certificate = existing
-      else {
-        const percentage = courseResults.reduce((sum, r) => sum + r.score, 0) / Math.max(1, courseExams.reduce((sum, e) => sum + e.totalMarks, 0)) * 100
-        let certificateNo = generateCertificateNo()
-        for (let i = 0; i < 10; i++) {
-          if (!(await db.certificate.findUnique({ where: { certificateNo } }))) break
-          certificateNo = generateCertificateNo()
-        }
-        certificate = await db.certificate.create({
-          data: {
-            studentId,
-            courseId: exam.courseId,
-            certificateNo,
-            issueDate: new Date().toISOString().slice(0, 10),
-            grade: gradeFromPercentage(percentage),
-            template: 'default',
-          },
-        })
+    const existing = await db.certificate.findFirst({ where: { studentId, courseId: exam.courseId } })
+    if (existing) {
+      certificate = existing
+    } else {
+      const totalMarks = exam.totalMarks || 100
+      const percentage = (score / totalMarks) * 100
+      let certificateNo = generateCertificateNo()
+      for (let i = 0; i < 10; i++) {
+        if (!(await db.certificate.findUnique({ where: { certificateNo } }))) break
+        certificateNo = generateCertificateNo()
       }
+      certificate = await db.certificate.create({
+        data: {
+          studentId,
+          courseId: exam.courseId,
+          certificateNo,
+          issueDate: new Date().toISOString().slice(0, 10),
+          grade: gradeFromPercentage(percentage),
+          template: 'default',
+        },
+      })
     }
 
     return Response.json({ result, score, status, totalMarks: exam.totalMarks, passThreshold: exam.totalMarks * 0.4, gradedAnswers, certificate })

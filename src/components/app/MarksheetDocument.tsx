@@ -140,6 +140,8 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
     ) : '-'
     const result = grandTotal > 0 ? (percentage >= 40 ? 'PASS' : 'FAIL') : '-'
     const initials = studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
+    const origin = typeof window !== 'undefined' ? window.location.origin : ''
+    const verifyUrl = `${origin}/verify?accountNo=${accountNo}`
 
     console.log('[MARKSHEET] Calculated:', { grandTotal, maxTotal, percentage, grade, result })
 
@@ -218,7 +220,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             {/* QR Code - Links to verification page */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '28mm' }}>
               <img 
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(`https://your-domain.com/verify?accountNo=${accountNo}`)}`} 
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(verifyUrl)}`}
                 alt="QR" 
                 style={{ width: '24mm', height: '24mm', border: '1px solid #ccc' }} 
               />

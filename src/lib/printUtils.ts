@@ -40,7 +40,7 @@ export function generateCertificateHTML(data: CertificateData): string {
   const stampSrc = `${base}${STAMP_URL}`
   const bgSrc = `${base}/assets/cert-background.png`
   const logosBannerSrc = `${base}/assets/cert-logos-clean.png`
-  const verifyUrl = `${base}/?verify=${data.certificateNo}`
+  const verifyUrl = `${base}/verify?verify=${data.certificateNo}`
   const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
@@ -309,7 +309,7 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   const logoSrc = `${base}${LOGO_URL}`
   const stampSrc = `${base}${STAMP_URL}`
   const bgSrc = `${base}/assets/cert-background.png`
-  const verifyUrl = `${base}/?verify=${encodeURIComponent(data.certificateNo)}`
+  const verifyUrl = `${base}/verify?accountNo=${data.accountNo}`
   const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
@@ -387,7 +387,7 @@ export function generateIDCardHTML(data: IDCardData): string {
   const base = getBaseUrl()
   const logoSrc = `${base}${LOGO_URL}`
   // QR contains the full verification URL so scanners open the verify page
-  const verifyUrl = `${base}/?verify=${data.accountNo}`
+  const verifyUrl = `${base}/verify?accountNo=${data.accountNo}`
   const qrSrc = qrUrl(verifyUrl)
   const initials = data.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
