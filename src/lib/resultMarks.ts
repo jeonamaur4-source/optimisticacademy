@@ -123,7 +123,7 @@ export function buildModuleMarks(
         if (manualMark) {
           const tObt = typeof manualMark.theoryObtained === 'number' ? manualMark.theoryObtained : 0
           const pObt = typeof manualMark.practicalObtained === 'number' ? manualMark.practicalObtained : 0
-          const totObt = typeof manualMark.totalObtained === 'number' ? manualMark.totalObtained : (tObt + pObt)
+          const totObt = tObt + pObt
 
           marks.push({
             name: displayName,
@@ -152,9 +152,9 @@ export function buildModuleMarks(
               matched = true
               const modScore = modAnswers.reduce((sum: number, ans: any) => sum + (ans.marksAwarded || 0), 0)
               const modTotal = modAnswers.reduce((sum: number, ans: any) => sum + (ans.maxMarks || 0), 0) || 1
-              totalObtained = modScore
               theoryObtained = Math.round((modScore / modTotal) * theoryTotal)
               practicalObtained = Math.round((modScore / modTotal) * practicalTotal)
+              totalObtained = theoryObtained + practicalObtained
             }
           }
 
@@ -162,9 +162,9 @@ export function buildModuleMarks(
           if (!matched) {
             const score = r.score ?? 0
             const totalMarks = r.exam?.totalMarks ?? 100
-            totalObtained = Math.round((score / totalMarks) * (theoryTotal + practicalTotal))
             theoryObtained = Math.round((score / totalMarks) * theoryTotal)
             practicalObtained = Math.round((score / totalMarks) * practicalTotal)
+            totalObtained = theoryObtained + practicalObtained
           }
 
           marks.push({
@@ -205,7 +205,7 @@ export function buildModuleMarks(
         theoryObtained,
         practicalTotal,
         practicalObtained,
-        totalObtained: score
+        totalObtained: theoryObtained + practicalObtained
       })
     })
   }
@@ -236,7 +236,7 @@ export function calculateMarksheetTotals(subjectMarks: SubjectMark[] | Record<st
       theoryObtained += tObt
       practicalObtained += pObt
 
-      const tot = typeof mark.totalObtained === 'number' ? mark.totalObtained : (Number(mark.totalObtained) || (tObt + pObt))
+      const tot = tObt + pObt
       obtained += tot
       total += tMax + pMax
     })
@@ -252,7 +252,7 @@ export function calculateMarksheetTotals(subjectMarks: SubjectMark[] | Record<st
       theoryObtained += tObt
       practicalObtained += pObt
 
-      const tot = typeof mark.totalObtained === 'number' ? mark.totalObtained : (Number(mark.totalObtained) || (tObt + pObt))
+      const tot = tObt + pObt
       obtained += tot
       total += tMax + pMax
     })
