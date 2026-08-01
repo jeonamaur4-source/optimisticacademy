@@ -1,6 +1,7 @@
 'use client'
 
 import { forwardRef } from 'react'
+import { buildModuleMarks } from '@/lib/resultMarks'
 
 type SubjectMark = {
   name: string
@@ -27,6 +28,8 @@ type MarksheetData = {
   image?: string | null
   modules?: { name: string; subjects: string[] }[]
   subjectMarks?: SubjectMark[]
+  moduleMarks?: any
+  result?: any
 }
 
 export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetData }>(
@@ -36,7 +39,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
       certificateNo, accountNo, issueDate, admissionDate, dob, session = '2025-2026', image, modules, subjectMarks,
     } = data
 
-    // Build subject rows - EXACT FORMAT LIKE SCREENSHOT
+    // Build proper subject rows with REAL marks from database (always module-wise)
     const subjectRows: { 
       sno: number; 
       subject: string; 
@@ -44,41 +47,45 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
       theoryObt: number | string;
       practicalTotal: number;
       practicalObt: number | string;
-      total: number | string
+      total: number | string;
     }[] = []
 
-    if (subjectMarks && subjectMarks.length > 0) {
-      // Use actual exam marks from database
-      subjectMarks.forEach((mark, i) => {
+    const finalSubjectMarks = buildModuleMarks(modules, subjectMarks || data.moduleMarks || data.result)
+
+    if (finalSubjectMarks && finalSubjectMarks.length > 0) {
+      console.log('[MARKSHEET] Using finalSubjectMarks:', finalSubjectMarks)
+
+      finalSubjectMarks.forEach((mark, i) => {
         const theoryObt = mark.theoryObtained ?? 0
         const theoryTotal = mark.theoryTotal ?? 60
         const practicalObt = mark.practicalObtained ?? 0
         const practicalTotal = mark.practicalTotal ?? 40
         const total = mark.totalObtained ?? (theoryObt + practicalObt)
         
-        // Format: "Subject Name (Module Details)" - EXACTLY LIKE SCREENSHOT
-        const displayName = mark.moduleName 
-          ? `${mark.name} (${mark.moduleName})` 
-          : mark.name
+        const hasMarks = mark.theoryObtained !== undefined || mark.practicalObtained !== undefined;
+        const displayName = mark.name
         
         subjectRows.push({
           sno: i + 1,
           subject: displayName,
-          theoryTotal,
-          theoryObt: theoryObt > 0 ? theoryObt : '-',
-          practicalTotal,
-          practicalObt: practicalObt > 0 ? practicalObt : '-',
-          total: total > 0 ? total : '-',
+          theoryTotal: theoryTotal || 60,
+          theoryObt: hasMarks ? Math.round(theoryObt) : '-',
+          practicalTotal: practicalTotal || 40,
+          practicalObt: hasMarks ? Math.round(practicalObt) : '-',
+          total: hasMarks ? Math.round(total) : '-',
         })
       })
-    } else if (modules && modules.length > 0) {
-      // Show ALL module subjects with module name in brackets - LIKE SCREENSHOT
+    }
+    // PRIORITY 2: Use module structure (from course)
+    else if (modules && modules.length > 0) {
+      console.log('[MARKSHEET] Using modules:', modules)
+
       let sno = 1
       modules.forEach((mod) => {
         if (mod.subjects && mod.subjects.length > 0) {
           mod.subjects.forEach((sub) => {
-            // Format: "Subject (Module)" - EXACT SCREENSHOT FORMAT
-            const displayName = `${sub} (${mod.name})`
+            // Format: "Subject (Module)"
+            const displayName = typeof sub === 'string' ? `${sub} (${mod.name})` : sub
             subjectRows.push({
               sno: sno++,
               subject: displayName,
@@ -97,29 +104,36 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
         subjectRows.push({
           sno: 1,
           subject: `${courseName} - Final Examination`,
-          theoryTotal: 60,
+          theoryTotal: 100,
           theoryObt: '-',
-          practicalTotal: 40,
+          practicalTotal: 0,
           practicalObt: '-',
           total: '-',
         })
       }
-    } else {
-      // Final fallback
+    }
+    // PRIORITY 3: Final fallback
+    else {
+      console.log('[MARKSHEET] Using fallback')
       subjectRows.push({
         sno: 1,
         subject: `${courseName} - Final Examination`,
-        theoryTotal: 60,
+        theoryTotal: 100,
         theoryObt: '-',
-        practicalTotal: 40,
+        practicalTotal: 0,
         practicalObt: '-',
         total: '-',
       })
     }
 
-    // Calculate totals (only count numeric values)
+    // Calculate totals
+    const theoryTotalMax = subjectRows.reduce((sum, r) => sum + r.theoryTotal, 0)
+    const theoryObtainedTotal = subjectRows.reduce((sum, r) => sum + (typeof r.theoryObt === 'number' ? r.theoryObt : 0), 0)
+    const practicalTotalMax = subjectRows.reduce((sum, r) => sum + r.practicalTotal, 0)
+    const practicalObtainedTotal = subjectRows.reduce((sum, r) => sum + (typeof r.practicalObt === 'number' ? r.practicalObt : 0), 0)
+    const maxTotal = theoryTotalMax + practicalTotalMax
     const grandTotal = subjectRows.reduce((sum, r) => sum + (typeof r.total === 'number' ? r.total : 0), 0)
-    const maxTotal = subjectRows.reduce((sum, r) => sum + r.theoryTotal + r.practicalTotal, 0) || 100
+
     const percentage = maxTotal > 0 && grandTotal > 0 ? Math.round((grandTotal / maxTotal) * 100) : 0
     const grade = grandTotal > 0 ? (
       percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B+' : percentage >= 60 ? 'B' : percentage >= 50 ? 'C' : 'D'
@@ -128,6 +142,8 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
     const initials = studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
     const origin = typeof window !== 'undefined' ? window.location.origin : ''
     const verifyUrl = `${origin}/verify?accountNo=${accountNo}`
+
+    console.log('[MARKSHEET] Calculated:', { grandTotal, maxTotal, percentage, grade, result })
 
     return (
       <div ref={ref} className="print-area" style={{ 
@@ -151,7 +167,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
           zIndex: 1 
         }}>
 
-          {/* Orange Header - EXACT LIKE SCREENSHOT */}
+          {/* Orange Header */}
           <div style={{ 
             background: 'linear-gradient(180deg, #e8650f, #d54a08)', 
             padding: '4mm 6mm 3mm', 
@@ -178,7 +194,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             </div>
           </div>
 
-          {/* MARKSHEET Title - EXACT LIKE SCREENSHOT */}
+          {/* MARKSHEET Title */}
           <div style={{ 
             background: 'transparent', 
             textAlign: 'center', 
@@ -193,7 +209,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             }}>MARKSHEET</span>
           </div>
 
-          {/* QR / Logo / Photo Row - EXACT LIKE SCREENSHOT */}
+          {/* QR / Logo / Photo Row */}
           <div style={{ 
             display: 'flex', 
             alignItems: 'center', 
@@ -201,7 +217,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             padding: '3mm 6mm', 
             background: 'transparent' 
           }}>
-            {/* QR Code */}
+            {/* QR Code - Links to verification page */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '28mm' }}>
               <img 
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(verifyUrl)}`}
@@ -211,23 +227,14 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
               <p style={{ fontSize: '6pt', color: '#666', marginTop: '1mm' }}>Scan to Verify</p>
             </div>
             
-            {/* Logo - Center */}
+            {/* Logo */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <div style={{ 
-                width: '28mm', 
-                height: '28mm', 
-                borderRadius: '50%', 
-                background: '#1a1a1a', 
-                display: 'flex', 
-                flexDirection: 'column', 
-                alignItems: 'center', 
-                justifyContent: 'center',
-                padding: '2mm'
-              }}>
-                <span style={{ fontSize: '10pt', fontWeight: 'bold', color: '#f0a500' }}>Optimistic</span>
-                <span style={{ fontSize: '7pt', color: '#fff' }}>ACADEMY</span>
-              </div>
-              <p style={{ fontSize: '6pt', color: '#888', marginTop: '1mm' }}>The Optimistic Academy</p>
+              <img
+                src="/assets/logo-final.png"
+                alt="Logo"
+                style={{ width: '28mm', height: '28mm', objectFit: 'contain' }}
+              />
+              <p style={{ fontSize: '6pt', color: '#888', marginTop: '1.5mm' }}>The Optimistic Academy</p>
             </div>
             
             {/* Student Photo */}
@@ -249,7 +256,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             </div>
           </div>
 
-          {/* Student Details - EXACT LAYOUT LIKE SCREENSHOT */}
+          {/* Student Details */}
           <div style={{ 
             padding: '2mm 6mm', 
             fontSize: '8pt',
@@ -300,7 +307,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             </div>
           </div>
 
-          {/* Center Details - EXACT LIKE SCREENSHOT */}
+          {/* Center Details */}
           <div style={{ 
             padding: '2mm 6mm', 
             textAlign: 'center', 
@@ -314,7 +321,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             <p><strong>Course Name:</strong> {courseName}</p>
           </div>
 
-          {/* Statement Of Marks Table - EXACT FORMAT LIKE SCREENSHOT */}
+          {/* Statement Of Marks Table */}
           <div style={{ padding: '0 6mm 2mm', flex: 1 }}>
             <h3 style={{ 
               fontSize: '11pt', 
@@ -333,19 +340,20 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
               <thead>
                 <tr style={{ background: '#f0f0f0' }}>
                   <th style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold' }}>S.No</th>
-                  <th style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold' }}>Subject</th>
+                  <th style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold', textAlign: 'left' }}>Subject</th>
                   <th colSpan={2} style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold', textAlign: 'center' }}>Theory</th>
                   <th colSpan={2} style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold', textAlign: 'center' }}>Practical</th>
-                  <th style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold', textAlign: 'center' }}>Total</th>
+                  <th colSpan={2} style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold', textAlign: 'center' }}>Total</th>
                 </tr>
                 <tr style={{ background: '#f8f8f8', fontSize: '7pt' }}>
                   <th style={{ border: '1px solid #333', padding: '1mm' }}></th>
                   <th style={{ border: '1px solid #333', padding: '1mm' }}></th>
-                  <th style={{ border: '1px solid #333', padding: '1mm' }}>Total</th>
+                  <th style={{ border: '1px solid #333', padding: '1mm' }}>Max</th>
                   <th style={{ border: '1px solid #333', padding: '1mm' }}>Obt.</th>
-                  <th style={{ border: '1px solid #333', padding: '1mm' }}>Total</th>
+                  <th style={{ border: '1px solid #333', padding: '1mm' }}>Max</th>
                   <th style={{ border: '1px solid #333', padding: '1mm' }}>Obt.</th>
-                  <th style={{ border: '1px solid #333', padding: '1mm' }}></th>
+                  <th style={{ border: '1px solid #333', padding: '1mm' }}>Max</th>
+                  <th style={{ border: '1px solid #333', padding: '1mm' }}>Obt.</th>
                 </tr>
               </thead>
               <tbody>
@@ -357,23 +365,34 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
                     <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontWeight: 'bold', color: '#1a6b1a' }}>{r.theoryObt}</td>
                     <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center' }}>{r.practicalTotal}</td>
                     <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontWeight: 'bold', color: '#1a6b1a' }}>{r.practicalObt}</td>
-                    <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontWeight: 'bold' }}>{r.total}</td>
+                    <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center' }}>{r.theoryTotal + r.practicalTotal}</td>
+                    <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontWeight: 'bold', color: '#1a6b1a' }}>{r.total}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr style={{ background: '#DAA520', color: '#000', fontWeight: 'bold' }}>
-                  <td colSpan={6} style={{ border: '1px solid #333', padding: '2mm', textAlign: 'right', fontSize: '10pt' }}>
+                  <td colSpan={2} style={{ border: '1px solid #333', padding: '2mm', textAlign: 'right', fontSize: '10pt' }}>
                     GRAND TOTAL
                   </td>
+                  <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt' }}>{theoryTotalMax}</td>
+                  <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt', fontWeight: 'bold' }}>
+                    {grandTotal > 0 ? theoryObtainedTotal : '-'}
+                  </td>
+                  <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt' }}>{practicalTotalMax}</td>
+                  <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt', fontWeight: 'bold' }}>
+                    {grandTotal > 0 ? practicalObtainedTotal : '-'}
+                  </td>
                   <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt' }}>{maxTotal}</td>
-                  <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt', fontWeight: 'bold' }}>{grandTotal || '-'}</td>
+                  <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt', fontWeight: 'bold' }}>
+                    {grandTotal > 0 ? grandTotal : '-'}
+                  </td>
                 </tr>
               </tfoot>
             </table>
           </div>
 
-          {/* Result Section - EXACT LIKE SCREENSHOT */}
+          {/* Result Section */}
           <div style={{ 
             padding: '2mm 6mm', 
             display: 'flex', 
@@ -418,7 +437,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             </div>
           </div>
 
-          {/* Stamp & Signature - EXACT LIKE SCREENSHOT */}
+          {/* Stamp & Signature */}
           <div style={{ 
             display: 'flex', 
             justifyContent: 'space-between', 
@@ -426,24 +445,15 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             padding: '4mm 20mm 3mm',
             marginTop: 'auto'
           }}>
-            {/* Left - Stamp */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
               <p style={{ fontSize: '8pt', color: '#555', marginBottom: '2mm' }}>Center Stamp</p>
-              <div style={{ 
-                width: '35mm', 
-                height: '35mm', 
-                border: '2px dashed #999',
-                borderRadius: '50%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                opacity: 0.6
-              }}>
-                <span style={{ fontSize: '7pt', color: '#999', textAlign: 'center' }}>STAMP</span>
-              </div>
+              <img
+                src="/assets/stamp.png"
+                alt="Stamp"
+                style={{ width: '35mm', height: '35mm', objectFit: 'contain' }}
+              />
             </div>
             
-            {/* Right - Signature */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               <p style={{ fontSize: '8pt', color: '#555', marginBottom: '2mm' }}>Center Signature</p>
               <div style={{ width: '45mm', height: '20mm' }}></div>
@@ -460,7 +470,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             </div>
           </div>
 
-          {/* Bottom Bar - EXACT LIKE SCREENSHOT */}
+          {/* Bottom Bar */}
           <div style={{ 
             display: 'flex', 
             justifyContent: 'space-around', 
