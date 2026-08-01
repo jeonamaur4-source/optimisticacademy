@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 export const metadata: Metadata = {
   title: "The Optimistic Academy Dhanaula - Computer Education & Training",
@@ -29,6 +30,7 @@ export default function RootLayout({
         {children}
         <Toaster />
         <SonnerToaster position="top-right" richColors />
+        <SpeedInsights />
       </body>
     </html>
   );
