@@ -229,6 +229,7 @@ export function calculateMarksheetTotals(subjectMarks: SubjectMark[] | Record<st
       const tMax = mark.theoryTotal ?? 60
       const pMax = mark.practicalTotal ?? 40
       theoryTotal += tMax
+      practicalTotal += pMax
 
       const tObt = typeof mark.theoryObtained === 'number' ? mark.theoryObtained : (Number(mark.theoryObtained) || 0)
       const pObt = typeof mark.practicalObtained === 'number' ? mark.practicalObtained : (Number(mark.practicalObtained) || 0)
@@ -245,6 +246,7 @@ export function calculateMarksheetTotals(subjectMarks: SubjectMark[] | Record<st
       const tMax = mark.theoryTotal ?? 60
       const pMax = mark.practicalTotal ?? 40
       theoryTotal += tMax
+      practicalTotal += pMax
 
       const tObt = typeof mark.theoryObtained === 'number' ? mark.theoryObtained : (Number(mark.theoryObtained) || 0)
       const pObt = typeof mark.practicalObtained === 'number' ? mark.practicalObtained : (Number(mark.practicalObtained) || 0)
