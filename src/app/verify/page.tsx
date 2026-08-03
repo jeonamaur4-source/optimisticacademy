@@ -53,8 +53,14 @@ function VerifyContent() {
   const [error, setError] = useState('')
   const [viewMode, setViewMode] = useState<'info' | 'certificate' | 'marksheet'>('info')
 
-  // Auto-verify removed: let the user scan, land on the verification page,
-  // and click the "VERIFY CERTIFICATE" button with the prefilled enrollment number.
+  // Auto-verify when URL has params (e.g. from QR code scan)
+  useEffect(() => {
+    if (urlEnrollment && urlEnrollment.trim()) {
+      console.log('[VERIFY] Auto-verifying:', urlEnrollment)
+      setVerifying(true)
+      autoVerify(urlEnrollment.trim())
+    }
+  }, [urlEnrollment])
 
   const autoVerify = async (enr: string) => {
     try {
