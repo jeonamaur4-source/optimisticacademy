@@ -507,17 +507,12 @@ export default function AdminLiveSessions() {
                 onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })}
               />
             </div>
-            <div>
-              <Label htmlFor="ls-link">Meeting Link (Google Meet / Zoom / YouTube)</Label>
-              <Input
-                id="ls-link"
-                value={form.meetingLink}
-                onChange={(e) => setForm({ ...form, meetingLink: e.target.value })}
-                placeholder="https://meet.google.com/xxx-xxxx-xxx"
-              />
-              <p className="text-xs text-gray-400 mt-1">
-                Paste your Google Meet / Zoom / YouTube Live link here. Students will click
-                &quot;Join Session&quot; to open it in a new tab when you go LIVE.
+            <div className="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-lg p-3 text-xs text-emerald-800">
+              <strong>✓ Free Integrated Live Room Attached Automatically</strong>
+              <p className="mt-1 text-emerald-700">
+                A secure, private on-page live room is automatically configured for this session.
+                Neither you nor the students will have to open Google Meet, Zoom, or any other external app.
+                Everything runs directly inside your academy website.
               </p>
             </div>
           </div>

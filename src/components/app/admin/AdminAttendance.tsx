@@ -136,7 +136,8 @@ export default function AdminAttendance() {
   const [loading, setLoading] = useState(true)
 
   // Filters
-  const [filterDate, setFilterDate] = useState<string>(todayStr())
+  const [filterStartDate, setFilterStartDate] = useState<string>(todayStr())
+  const [filterEndDate, setFilterEndDate] = useState<string>(todayStr())
   const [filterStudentId, setFilterStudentId] = useState<string>('all')
 
   // Bulk-mark dialog
@@ -162,9 +163,12 @@ export default function AdminAttendance() {
       const [studentsRes] = await Promise.all([api.listStudents({ limit: 1000 })])
       setStudents((studentsRes as any).students || [])
 
-      // Attendance filtered by selected date/student
-      const params: { date?: string; studentId?: string } = {}
-      if (filterDate) params.date = filterDate
+      // Attendance filtered by selected date-range/student
+      const params: { startDate?: string; endDate?: string; studentId?: string } = {}
+      if (filterStartDate && filterEndDate) {
+        params.startDate = filterStartDate
+        params.endDate = filterEndDate
+      }
       if (filterStudentId && filterStudentId !== 'all') params.studentId = filterStudentId
       const attRes = await api.listAttendance(params)
       setRecords((attRes as any).attendance || [])
@@ -173,7 +177,7 @@ export default function AdminAttendance() {
     } finally {
       setLoading(false)
     }
-  }, [filterDate, filterStudentId])
+  }, [filterStartDate, filterEndDate, filterStudentId])
 
   useEffect(() => {
     loadData()
@@ -290,9 +294,9 @@ export default function AdminAttendance() {
       let filename = 'attendance_report.csv'
       if (filterStudentId && filterStudentId !== 'all') {
         const student = students.find((s) => s.id === filterStudentId)
-        filename = `${(student?.studentName || 'student').replace(/[^a-z0-9]+/gi, '_')}_attendance.csv`
-      } else if (filterDate) {
-        filename = `attendance_${filterDate}.csv`
+        filename = `${(student?.studentName || 'student').replace(/[^a-z0-9]+/gi, '_')}_attendance_${filterStartDate}_to_${filterEndDate}.csv`
+      } else if (filterStartDate && filterEndDate) {
+        filename = `attendance_report_${filterStartDate}_to_${filterEndDate}.csv`
       }
 
       a.download = filename
@@ -385,13 +389,25 @@ export default function AdminAttendance() {
           {/* Filters */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 mb-4">
             <div className="flex-1">
-              <Label className="text-xs text-gray-500 mb-1 block">Date</Label>
+              <Label className="text-xs text-gray-500 mb-1 block">Start Date</Label>
               <div className="relative">
                 <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                 <Input
                   type="date"
-                  value={filterDate}
-                  onChange={(e) => setFilterDate(e.target.value)}
+                  value={filterStartDate}
+                  onChange={(e) => setFilterStartDate(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
+            </div>
+            <div className="flex-1">
+              <Label className="text-xs text-gray-500 mb-1 block">End Date</Label>
+              <div className="relative">
+                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                <Input
+                  type="date"
+                  value={filterEndDate}
+                  onChange={(e) => setFilterEndDate(e.target.value)}
                   className="pl-9"
                 />
               </div>

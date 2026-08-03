@@ -162,10 +162,12 @@ export const api = {
     apiFetch(`/api/live-sessions/${id}`, { method: 'DELETE' }),
 
   // Attendance
-  listAttendance: (params: { studentId?: string; date?: string } = {}) => {
+  listAttendance: (params: { studentId?: string; date?: string; startDate?: string; endDate?: string } = {}) => {
     const q = new URLSearchParams()
     if (params.studentId) q.set('studentId', params.studentId)
     if (params.date) q.set('date', params.date)
+    if (params.startDate) q.set('startDate', params.startDate)
+    if (params.endDate) q.set('endDate', params.endDate)
     return apiFetch<any[]>(`/api/attendance?${q.toString()}`)
   },
   createAttendance: (data: any) =>
