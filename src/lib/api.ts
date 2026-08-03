@@ -109,6 +109,8 @@ export const api = {
   },
   updateExamResultMarks: (id: string, data: any) =>
     apiFetch(`/api/exam-results/${id}/marks`, { method: 'PUT', body: JSON.stringify(data) }),
+  updateExamMarks: (data: any) =>
+    apiFetch('/api/exam-results/update-marks', { method: 'POST', body: JSON.stringify(data) }),
 
   // Certificates
   listCertificates: (params: { studentId?: string } = {}) => {

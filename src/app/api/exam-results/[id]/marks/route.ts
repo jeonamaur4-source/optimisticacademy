@@ -83,7 +83,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     }
 
     const updated = await db.examResult.update({
-      where: { id },
+      where: { id: existing.id },
       data: {
         score: Math.max(0, Math.round(score)),
         status,

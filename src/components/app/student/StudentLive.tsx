@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { api } from '@/lib/api'
+import { useAppStore } from '@/lib/store'
 import { PageHeader } from '@/components/app/AppShell'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -20,6 +21,7 @@ import {
   Clock,
   Loader2,
   Radio,
+  PhoneOff,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -90,8 +92,12 @@ function Countdown({ scheduledAt }: { scheduledAt: string }) {
 }
 
 export default function StudentLive() {
+  const { user } = useAppStore()
+  const username = user?.name || 'Student'
   const [sessions, setSessions] = useState<LiveSession[]>([])
   const [loading, setLoading] = useState(true)
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null)
+  const [activeTitle, setActiveTitle] = useState<string | null>(null)
 
   const loadSessions = useCallback(() => {
     setLoading(true)
@@ -127,6 +133,37 @@ export default function StudentLive() {
   const upcoming = sessions.filter((s) => s.status === 'SCHEDULED')
   const live = sessions.filter((s) => s.status === 'LIVE')
   const ended = sessions.filter((s) => s.status === 'ENDED')
+
+  if (activeRoomId) {
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+          <div>
+            <h2 className="text-xl font-bold text-gray-800">{activeTitle}</h2>
+            <p className="text-xs text-gray-500">Live Class in Progress</p>
+          </div>
+          <Button
+            onClick={() => {
+              setActiveRoomId(null)
+              setActiveTitle(null)
+            }}
+            variant="destructive"
+            className="bg-red-600 hover:bg-red-700 font-semibold"
+          >
+            <PhoneOff className="w-4 h-4 mr-1.5" />
+            Exit Class
+          </Button>
+        </div>
+        <div className="relative aspect-video w-full rounded-xl overflow-hidden shadow-lg border border-gray-200 bg-gray-950 min-h-[550px]">
+          <iframe
+            src={`https://meet.jit.si/OptimisticAcademy_${activeRoomId}#userInfo.displayName="${encodeURIComponent(username)}"`}
+            allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write; clipboard-read"
+            className="absolute inset-0 w-full h-full border-none"
+          />
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div>
@@ -182,9 +219,8 @@ export default function StudentLive() {
                     key={s.id}
                     session={s}
                     onJoin={() => {
-                      // Open Jitsi Meet room - same room as admin
-                      const jitsiUrl = `https://meet.jit.si/OptimisticAcademy_${s.roomId}`
-                      window.open(jitsiUrl, '_blank', 'noopener,noreferrer')
+                      setActiveRoomId(s.roomId)
+                      setActiveTitle(s.title)
                     }}
                   />
                 ))}
