@@ -246,8 +246,69 @@ function getAIResponse(query: string, lang: 'en' | 'hi' | 'pb'): string {
     return "Python is an incredibly popular, high-level programming language:\n\n• It is highly readable and extremely simple to write, making it great for beginners.\n• It is extensively used in Web Development, Artificial Intelligence (AI), Machine Learning, and Data Science.\n• For example, to print something on screen, you simply write `print(\"Hello\")`."
   }
 
-  // 4. Excel / Spreadsheet
+  // 4. Excel / Spreadsheet with specific options checks
   if (q.includes('excel') || q.includes('spreadsheet') || q.includes('ਐਕਸਲ') || q.includes('एक्सेल')) {
+    if (q.includes('vlookup') || q.includes('hlookup') || q.includes('ਲੁਕਅੱਪ') || q.includes('लुुकअप') || q.includes('lookup')) {
+      if (lang === 'pb') {
+        return "ਵੀਲੁਕਅੱਪ (VLOOKUP) ਐਕਸਲ ਦਾ ਇੱਕ ਬਹੁਤ ਹੀ ਮਹੱਤਵਪੂਰਨ ਫਾਰਮੂਲਾ ਹੈ। ਇਹ ਕਿਸੇ ਵੱਡੀ ਸਾਰਣੀ (Table) ਦੇ ਪਹਿਲੇ ਕਾਲਮ ਵਿੱਚੋਂ ਕੋਈ ਖਾਸ ਮੁੱਲ (Value) ਲੱਭਣ ਅਤੇ ਉਸੇ ਰੋਅ (Row) ਦੇ ਕਿਸੇ ਹੋਰ ਕਾਲਮ ਵਿੱਚੋਂ ਸਬੰਧਤ ਜਾਣਕਾਰੀ ਪ੍ਰਾਪਤ ਕਰਨ ਲਈ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ।"
+      }
+      if (lang === 'hi') {
+        return "वीलुकअप (VLOOKUP) एक्सेल का एक अत्यंत महत्वपूर्ण सूत्र है। इसका उपयोग किसी बड़ी तालिका (Table) के पहले कॉलम में किसी विशिष्ट मान (Value) को खोजने और उसी पंक्ति (Row) के किसी अन्य कॉलम से संबंधित डेटा प्राप्त करने के लिए किया जाता है।"
+      }
+      return "VLOOKUP (Vertical Lookup) is a powerful Excel function used to search for a value in the first column of a table and return a corresponding value from another column in the same row."
+    }
+
+    if (q.includes('pivot') || q.includes('ਪਿਵਟ') || q.includes('पिवट')) {
+      if (lang === 'pb') {
+        return "ਪਿਵਟ ਟੇਬਲ (Pivot Table) ਐਕਸਲ ਦਾ ਇੱਕ ਬਹੁਤ ਹੀ ਸ਼ਕਤੀਸ਼ਾਲੀ ਟੂਲ ਹੈ। ਇਹ ਵੱਡੇ ਅਤੇ ਗੁੰਝਲਦਾਰ ਡਾਟਾ ਨੂੰ ਸਕਿੰਟਾਂ ਵਿੱਚ ਸੰਖੇਪ (Summarize) ਕਰਨ, ਉਸਦਾ ਵਿਸ਼ਲੇਸ਼ਣ ਕਰਨ ਅਤੇ ਰਿਪੋਰਟਾਂ ਤਿਆਰ ਕਰਨ ਲਈ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ।"
+      }
+      if (lang === 'hi') {
+        return "पिवट टेबल (Pivot Table) एक्सेल का एक बहुत ही शक्तिशाली टूल है। इसका उपयोग बड़ी और जटिल डेटा सूचियों को कुछ ही सेकंड में संक्षेप (Summarize) करने, उसका विश्लेषण करने और रिपोर्ट बनाने के लिए किया जाता है।"
+      }
+      return "A Pivot Table is an interactive Excel tool that lets you quickly summarize, analyze, and extract insights from large datasets with drag-and-drop ease."
+    }
+
+    if (q.includes('conditional') || q.includes('ਕੰਡੀਸ਼ਨਲ') || q.includes('कंडीशनल') || q.includes('formatting') || q.includes('ਫਾਰਮੈਟਿੰਗ') || q.includes('फॉर्मेटिंग')) {
+      if (lang === 'pb') {
+        return "ਕੰਡੀਸ਼ਨਲ ਫਾਰਮੈਟਿੰਗ (Conditional Formatting) ਦੀ ਵਰਤੋਂ ਸੈੱਲਾਂ (Cells) ਦੇ ਮੁੱਲਾਂ ਦੇ ਆਧਾਰ 'ਤੇ ਉਹਨਾਂ ਦਾ ਰੰਗ ਜਾਂ ਸਟਾਈਲ ਆਪਣੇ ਆਪ ਬਦਲਣ ਲਈ ਕੀਤੀ ਜਾਂਦੀ ਹੈ, ਤਾਂ ਜੋ ਮਹੱਤਵਪੂਰਨ ਡਾਟਾ ਨੂੰ ਹਾਈਲਾਈਟ ਕੀਤਾ ਜਾ ਸਕੇ।"
+      }
+      if (lang === 'hi') {
+        return "कंडीशनल फॉर्मेटिंग (Conditional Formatting) का उपयोग सेल (Cells) के मानों के आधार पर उनका रंग या स्टाइल स्वचालित रूप से बदलने के लिए किया जाता है, जिससे महत्वपूर्ण डेटा को आसानी से हाइलाइट किया जा सके।"
+      }
+      return "Conditional Formatting in Excel automatically applies styling (like colors, data bars, or icons) to cells based on their values, making it easy to highlight key trends."
+    }
+
+    if (q.includes('macro') || q.includes('vba') || q.includes('ਮੈਕਰੋ') || q.includes('मैक्रो')) {
+      if (lang === 'pb') {
+        return "ਮੈਕਰੋਜ਼ (Macros) ਦੀ ਵਰਤੋਂ ਐਕਸਲ ਵਿੱਚ ਵਾਰ-ਵਾਰ ਕੀਤੇ ਜਾਣ ਵਾਲੇ ਕੰਮਾਂ ਨੂੰ ਆਟੋਮੈਟਿਕ (ਸਵੈਚਾਲਿਤ) ਕਰਨ ਲਈ ਕੀਤੀ ਜਾਂਦੀ ਹੈ। ਵੀ.ਬੀ.ਏ (VBA - Visual Basic for Applications) ਉਹ ਪ੍ਰੋਗਰਾਮਿੰਗ ਭਾਸ਼ਾ ਹੈ ਜਿਸਦੀ ਵਰਤੋਂ ਕਸਟਮ ਮੈਕਰੋ ਲਿਖਣ ਲਈ ਕੀਤੀ ਜਾਂਦੀ ਹੈ।"
+      }
+      if (lang === 'hi') {
+        return "मैक्रोज़ (Macros) का उपयोग एक्सेल में बार-बार किए जाने वाले कार्यों को स्वचालित (automated) करने के लिए किया जाता है। वीबीए (VBA - Visual Basic for Applications) वह प्रोग्रामिंग भाषा है जिसका उपयोग कस्टम मैक्रोज़ लिखने के लिए किया जाता है।"
+      }
+      return "Macros in Excel are used to automate repetitive tasks by recording actions. VBA (Visual Basic for Applications) is the programming language used to write custom macros."
+    }
+
+    if (q.includes('chart') || q.includes('graph') || q.includes('ਚਾਰਟ') || q.includes('ਗ੍ਰਾਫ') || q.includes('चार्ट') || q.includes('ग्राफ')) {
+      if (lang === 'pb') {
+        return "ਐਕਸਲ ਚਾਰਟਸ (Charts) ਡਾਟਾ ਨੂੰ ਗ੍ਰਾਫਿਕਲ ਰੂਪ ਵਿੱਚ ਦਿਖਾਉਣ ਲਈ ਵਰਤੇ ਜਾਂਦੇ ਹਨ। ਮੁੱਖ ਚਾਰਟਾਂ ਵਿੱਚ ਬਾਰ ਚਾਰਟ, ਲਾਈਨ ਚਾਰਟ, ਕਾਲਮ ਚਾਰਟ ਅਤੇ ਪਾਈ ਚਾਰਟ ਸ਼ਾਮਲ ਹਨ ਜੋ ਡਾਟਾ ਨੂੰ ਸਮਝਣਾ ਆਸਾਨ ਬਣਾਉਂਦੇ ਹਨ।"
+      }
+      if (lang === 'hi') {
+        return "एक्सेल चार्ट्स (Charts) डेटा को ग्राफिकल रूप में प्रदर्शित करने के लिए उपयोग किए जाते हैं। प्रमुख चार्टों में बार चार्ट, लाइन चार्ट, कॉलम चार्ट और पाई चार्ट शामिल हैं, जो डेटा को आसानी से समझने योग्य बनाते हैं।"
+      }
+      return "Excel Charts are visual representations of data. Common charts include Bar charts, Column charts, Line charts, and Pie charts to illustrate trends and proportions."
+    }
+
+    if (q.includes('formula') || q.includes('function') || q.includes('ਫਾਰਮੂਲਾ') || q.includes('ਫੰਕਸ਼ਨ') || q.includes('सूत्र') || q.includes('फ़ंक्शन') || q.includes('sum') || q.includes('average') || q.includes('if')) {
+      if (lang === 'pb') {
+        return "ਐਕਸਲ ਦੇ ਫਾਰਮੂਲੇ ਹਮੇਸ਼ਾ '=' ਦੇ ਨਿਸ਼ਾਨ ਨਾਲ ਸ਼ੁਰੂ ਹੁੰਦੇ ਹਨ। SUM ਫਾਰਮੂਲਾ ਨੰਬਰਾਂ ਨੂੰ ਜੋੜਨ ਲਈ, AVERAGE ਔਸਤ ਕੱਢਣ ਲਈ, ਅਤੇ IF ਫਾਰਮੂਲਾ ਕਿਸੇ ਸ਼ਰਤ (Condition) ਦੇ ਆਧਾਰ 'ਤੇ ਫੈਸਲਾ ਲੈਣ ਲਈ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ।"
+      }
+      if (lang === 'hi') {
+        return "एक्सेल के सूत्र हमेशा '=' के निशान से शुरू होते हैं। SUM सूत्र नंबरों को जोड़ने के लिए, AVERAGE औसत निकालने के लिए, और IF सूत्र किसी शर्त (Condition) के आधार पर निर्णय लेने के लिए उपयोग किया जाता है।"
+      }
+      return "Excel Formulas start with an '=' sign. Core functions include SUM (adds numbers), AVERAGE (calculates mean), and IF (conditional logic that returns one value if true and another if false)."
+    }
+
+    // Default Excel response
     if (lang === 'pb') {
       return "ਮਾਈਕ੍ਰੋਸਾਫਟ ਐਕਸਲ (MS Excel) ਇੱਕ ਸ਼ਕਤੀਸ਼ਾਲੀ ਸਪ੍ਰੈਡਸ਼ੀਟ ਸਾਫਟਵੇਅਰ ਹੈ:\n\n• ਇਸਦੀ ਵਰਤੋਂ ਡਾਟਾ ਨੂੰ ਰੋਅ (Rows) ਅਤੇ ਕਾਲਮਾਂ (Columns) ਵਿੱਚ ਸੰਭਾਲਣ ਲਈ ਕੀਤੀ ਜਾਂਦੀ ਹੈ।\n• ਇਹ ਗਣਿਤਕ ਗਣਨਾਵਾਂ, ਬਜਟ ਬਣਾਉਣ, ਅਤੇ ਡਾਟਾ ਵਿਸ਼ਲੇਸ਼ਣ ਲਈ ਸਭ ਤੋਂ ਵਧੀਆ ਟੂਲ ਹੈ।\n• ਇਸ ਵਿੱਚ ਮਹੱਤਵਪੂਰਨ ਫਾਰਮੂਲੇ ਜਿਵੇਂ SUM (ਜੋੜ), AVERAGE (ਔਸਤ) ਅਤੇ VLOOKUP ਵਰਤੇ ਜਾਂਦੇ ਹਨ।"
     }

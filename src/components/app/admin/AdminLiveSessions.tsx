@@ -220,18 +220,20 @@ export default function AdminLiveSessions() {
   }
 
   const handleSubmit = async () => {
-    if (!form.title.trim() || !form.hostName.trim() || !form.scheduledAt) {
+    const titleVal = (form.title || '').trim()
+    const hostVal = (form.hostName || '').trim()
+    if (!titleVal || !hostVal || !form.scheduledAt) {
       toast.error('Title, host name, and scheduled time are required')
       return
     }
     setSubmitting(true)
     try {
       const payload = {
-        title: form.title.trim(),
-        description: form.description.trim() || undefined,
-        hostName: form.hostName.trim(),
+        title: titleVal,
+        description: (form.description || '').trim() || undefined,
+        hostName: hostVal,
         scheduledAt: new Date(form.scheduledAt).toISOString(),
-        meetingLink: form.meetingLink.trim() || undefined,
+        meetingLink: (form.meetingLink || '').trim() || undefined,
       }
       if (editingId) {
         await api.updateLiveSession(editingId, payload)
