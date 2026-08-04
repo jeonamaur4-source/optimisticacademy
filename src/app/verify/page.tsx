@@ -20,6 +20,8 @@ import {
   Loader2,
   QrCode,
 } from 'lucide-react'
+import { CertificateDocument } from '@/components/app/CertificateDocument'
+import { MarksheetDocument } from '@/components/app/MarksheetDocument'
 
 type VerifiedData = {
   success: boolean
@@ -400,121 +402,44 @@ function VerifyContent() {
 
             {/* CERTIFICATE VIEW */}
             {viewMode === 'certificate' && verified.hasCertificate !== false && (
-              <div className="bg-white rounded-xl shadow-2xl p-6 overflow-x-auto border-2 border-gray-200">
-                <div className="p-8 bg-gradient-to-br from-orange-50 to-yellow-50 border-2 border-orange-200 rounded-lg">
-                  <div className="text-center space-y-4">
-                    <h2 className="text-3xl font-bold text-orange-800">🎓 Certificate of Completion</h2>
-                    <p className="text-lg text-gray-700">This is to certify that</p>
-                    <p className="text-2xl font-bold text-orange-900">{verified.student?.studentName}</p>
-                    <p className="text-gray-600">S/o, D/o <strong>{verified.student?.fatherName}</strong></p>
-                    <p className="text-gray-600">has successfully completed the course</p>
-                    <p className="text-xl font-semibold text-orange-800">{verified.course?.courseName}</p>
-                    
-                    <div className="flex justify-center gap-8 mt-6">
-                      <div className="text-center">
-                        <p className="text-sm text-gray-500">Certificate No.</p>
-                        <p className="font-mono font-bold text-lg">{verified.certificate?.certificateNo}</p>
-                      </div>
-                      <div className="text-center">
-                        <p className="text-sm text-gray-500">Issue Date</p>
-                        <p className="font-bold">{formatDate(verified.certificate?.issueDate)}</p>
-                      </div>
-                      <div className="text-center">
-                        <p className="text-sm text-gray-500">Grade</p>
-                        <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-yellow-500 text-black font-bold text-lg">
-                          {verified.certificate?.grade || 'A'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+              <div className="bg-white rounded-xl shadow-2xl p-6 overflow-x-auto border-2 border-gray-200 flex justify-center">
+                <div style={{ transform: 'scale(0.95)', transformOrigin: 'top center' }} className="max-w-full">
+                  <CertificateDocument data={{
+                    studentName: verified.student?.studentName || '',
+                    fatherName: verified.student?.fatherName || '',
+                    courseName: verified.course?.courseName || '',
+                    courseGroup: verified.course?.courseGroup || '',
+                    duration: verified.course?.duration || 180,
+                    grade: verified.certificate?.grade || 'A',
+                    certificateNo: verified.certificate?.certificateNo || '',
+                    accountNo: verified.student?.accountNo || '',
+                    issueDate: verified.certificate?.issueDate || '',
+                    image: verified.student?.image || null,
+                  }} />
                 </div>
               </div>
             )}
 
             {/* MARKSHEET VIEW */}
             {viewMode === 'marksheet' && verified.hasCertificate !== false && (
-              <div className="bg-white rounded-xl shadow-2xl p-6 overflow-x-auto border-2 border-gray-200">
-                <div className="p-8">
-                  <h2 className="text-2xl font-bold text-center text-orange-800 mb-6">📊 Marksheet</h2>
-                  
-                  {/* Student Summary */}
-                  <div className="bg-gradient-to-r from-orange-50 to-yellow-50 border-2 border-orange-200 rounded-lg p-6 mb-6">
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-                      <div><p className="text-xs text-gray-500">Student Name</p><p className="font-bold text-orange-800">{verified.student?.studentName}</p></div>
-                      <div><p className="text-xs text-gray-500">Enrollment No</p><p className="font-mono font-bold">{verified.student?.accountNo}</p></div>
-                      <div><p className="text-xs text-gray-500">Course</p><p className="font-semibold">{verified.course?.courseName}</p></div>
-                      <div><p className="text-xs text-gray-500">Status</p><Badge className="bg-green-100 text-green-800">VERIFIED</Badge></div>
-                    </div>
-                  </div>
-
-                  {/* Marks Table */}
-                  {(verified.modules && verified.modules.length > 0) && (
-                    <div className="overflow-x-auto mb-6">
-                      <table className="w-full border-collapse border border-gray-300">
-                        <thead>
-                          <tr className="bg-orange-600 text-white">
-                            <th className="border border-orange-400 p-3 text-left">#</th>
-                            <th className="border border-orange-400 p-3 text-left">Subject (Module)</th>
-                            <th className="border border-orange-400 p-3 text-center">Theory</th>
-                            <th className="border border-orange-400 p-3 text-center">Practical</th>
-                            <th className="border border-orange-400 p-3 text-center">Total</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {verified.modules.map((mod: any, idx: number) =>
-                            mod.subjects?.map((sub: string, sIdx: number) => (
-                              <tr key={`${idx}-${sIdx}`} className={idx % 2 === 0 ? 'bg-orange-50' : 'bg-white'}>
-                                <td className="border border-gray-300 p-3">{idx + 1}.{sIdx + 1}</td>
-                                <td className="border border-gray-300 p-3 font-medium">{sub} ({mod.name})</td>
-                                <td className="border border-gray-300 p-3 text-center">-</td>
-                                <td className="border border-gray-300 p-3 text-center">-</td>
-                                <td className="border border-gray-300 p-3 text-center font-bold">-</td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-
-                  {/* Exam Results Table */}
-                  {verified.examResults && verified.examResults.length > 0 && (
-                    <div className="overflow-x-auto">
-                      <h3 className="font-bold text-lg mb-3 text-emerald-700">📝 Exam Scores</h3>
-                      <table className="w-full border-collapse border border-gray-300">
-                        <thead>
-                          <tr className="bg-emerald-600 text-white">
-                            <th className="border border-emerald-400 p-3 text-left">Exam / Subject</th>
-                            <th className="border border-emerald-400 p-3 text-center">Score</th>
-                            <th className="border border-emerald-400 p-3 text-center">Total</th>
-                            <th className="border border-emerald-400 p-3 text-center">Percentage</th>
-                            <th className="border border-emerald-400 p-3 text-center">Result</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {verified.examResults.map((result: any, idx: number) => {
-                            const pct = result.totalMarks > 0 ? ((result.score || 0) / result.totalMarks) * 100 : 0
-                            return (
-                              <tr key={idx} className={idx % 2 === 0 ? 'bg-emerald-50' : 'bg-white'}>
-                                <td className="border border-gray-300 p-3">
-                                  {result.exam?.title || `Exam ${idx + 1}`}
-                                  {result.exam?.moduleName && <span className="text-gray-500 text-sm ml-2">({result.exam.moduleName})</span>}
-                                </td>
-                                <td className="border border-gray-300 p-3 text-center font-bold">{result.score ?? 0}</td>
-                                <td className="border border-gray-300 p-3 text-center">{result.totalMarks ?? 100}</td>
-                                <td className="border border-gray-300 p-3 text-center font-semibold">{Math.round(pct)}%</td>
-                                <td className="border border-gray-300 p-3 text-center">
-                                  <Badge className={pct >= 40 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}>
-                                    {pct >= 40 ? 'PASS' : 'FAIL'}
-                                  </Badge>
-                                </td>
-                              </tr>
-                            )
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+              <div className="bg-white rounded-xl shadow-2xl p-6 overflow-x-auto border-2 border-gray-200 flex justify-center">
+                <div style={{ transform: 'scale(0.95)', transformOrigin: 'top center' }} className="max-w-full">
+                  <MarksheetDocument data={{
+                    studentName: verified.student?.studentName || '',
+                    fatherName: verified.student?.fatherName || '',
+                    courseName: verified.course?.courseName || '',
+                    courseGroup: verified.course?.courseGroup || '',
+                    duration: verified.course?.duration || 180,
+                    certificateNo: verified.certificate?.certificateNo || '',
+                    accountNo: verified.student?.accountNo || '',
+                    issueDate: verified.certificate?.issueDate || '',
+                    admissionDate: verified.student?.admissionDate || '',
+                    dob: verified.student?.dob || '',
+                    session: verified.student?.session || '2025-2026',
+                    image: verified.student?.image || null,
+                    modules: verified.modules || [],
+                    subjectMarks: verified.examResults || [],
+                  }} />
                 </div>
               </div>
             )}

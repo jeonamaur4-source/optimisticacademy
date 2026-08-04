@@ -197,6 +197,7 @@ export async function GET(req: NextRequest) {
         totalMarks: r.exam?.totalMarks || 100,
         status: r.status,
         takenAt: r.takenAt,
+        answers: r.answers,
         exam: {
           id: r.exam?.id,
           title: r.exam?.title,
