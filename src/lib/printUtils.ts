@@ -17,10 +17,7 @@ export type IDCardData = {
 }
 
 function getBaseUrl() {
-  if (typeof window !== 'undefined') {
-    return window.location.origin
-  }
-  return ''
+  return 'https://optimisticacademy.vercel.app'
 }
 
 // Generate QR code URL - using reliable external API

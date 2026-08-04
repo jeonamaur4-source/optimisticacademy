@@ -140,8 +140,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
     ) : '-'
     const result = grandTotal > 0 ? (percentage >= 40 ? 'PASS' : 'FAIL') : '-'
     const initials = studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
-    const origin = typeof window !== 'undefined' ? window.location.origin : ''
-    const verifyUrl = `${origin}/verify?accountNo=${accountNo}`
+    const verifyUrl = `https://optimisticacademy.vercel.app/verify?accountNo=${accountNo}`
 
     console.log('[MARKSHEET] Calculated:', { grandTotal, maxTotal, percentage, grade, result })
 
