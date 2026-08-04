@@ -80,6 +80,14 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       status = resultFromPercentage(totals.percentage)
       percentage = totals.percentage
       current.manualMarks = moduleMarks
+
+      // Synchronize the Exam's totalMarks to match the marksheet total maximum marks
+      if (totals.total > 0) {
+        await db.exam.update({
+          where: { id: existing.examId },
+          data: { totalMarks: totals.total }
+        })
+      }
     }
 
     const updated = await db.examResult.update({
