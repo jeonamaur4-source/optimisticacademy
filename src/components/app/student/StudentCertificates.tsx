@@ -25,7 +25,7 @@ import {
 import { CertificateDocument } from '@/components/app/CertificateDocument'
 import { MarksheetDocument } from '@/components/app/MarksheetDocument'
 import { generateCertificateHTML, generateMarksheetHTML, printHTML } from '@/lib/printUtils'
-import { buildModuleMarks } from '@/lib/resultMarks'
+import { buildModuleMarks, calculateMarksheetTotals } from '@/lib/resultMarks'
 import { toast } from 'sonner'
 
 type Certificate = {
@@ -45,6 +45,21 @@ export default function StudentCertificates() {
   const [viewCert, setViewCert] = useState<Certificate | null>(null)
   const [viewMode, setViewMode] = useState<'certificate' | 'marksheet'>('certificate')
   const [studentData, setStudentData] = useState<any>(null)
+
+  const calculatedGrade = (() => {
+    if (!viewCert) return 'A'
+    const courseModules = (() => {
+      try {
+        return viewCert.course?.modules ? JSON.parse(viewCert.course.modules) : []
+      } catch {
+        return []
+      }
+    })()
+    const results = studentData?.examResults?.filter((r: any) => (r.exam?.courseId || r.exam?.course?.id) === (viewCert.course?.id || viewCert.courseId))
+    const finalMarks = buildModuleMarks(courseModules, results)
+    const totals = calculateMarksheetTotals(finalMarks)
+    return totals.obtained > 0 ? totals.grade : viewCert.grade
+  })()
 
   useEffect(() => {
     if (!user?.studentId) return
@@ -201,7 +216,7 @@ export default function StudentCertificates() {
                         courseName: viewCert.course?.courseName || '',
                         courseGroup: viewCert.course?.courseGroup || '',
                         duration: viewCert.course?.duration || 180,
-                        grade: viewCert.grade,
+                        grade: calculatedGrade,
                         certificateNo: viewCert.certificateNo,
                         accountNo: viewCert.student?.accountNo || '',
                         issueDate: viewCert.issueDate,
@@ -268,7 +283,7 @@ export default function StudentCertificates() {
                         courseName: viewCert.course?.courseName || '',
                         courseGroup: viewCert.course?.courseGroup || '',
                         duration: viewCert.course?.duration || 180,
-                        grade: viewCert.grade,
+                        grade: calculatedGrade,
                         certificateNo: viewCert.certificateNo,
                         accountNo: viewCert.student?.accountNo || '',
                         issueDate: viewCert.issueDate,

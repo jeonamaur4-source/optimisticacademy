@@ -169,6 +169,23 @@ export default function AdminCertificates() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize)
 
+  const calculatedGrade = (() => {
+    if (!viewCert) return 'A'
+    const matchedEnrollmentCourse = studentData?.enrollments?.find((e: any) => (e.courseId || e.course?.id) === (viewCert.course?.id || viewCert.courseId))?.course
+    const courseModules = (() => {
+      try {
+        const modulesStr = viewCert.course?.modules || matchedEnrollmentCourse?.modules
+        return modulesStr ? JSON.parse(modulesStr) : []
+      } catch {
+        return []
+      }
+    })()
+    const results = studentData?.examResults?.filter((r: any) => (r.exam?.courseId || r.exam?.course?.id) === (viewCert.course?.id || viewCert.courseId))
+    const finalMarks = buildModuleMarks(courseModules, results)
+    const totals = calculateMarksheetTotals(finalMarks)
+    return totals.obtained > 0 ? totals.grade : viewCert.grade
+  })()
+
   const openCreate = () => {
     setForm({
       studentId: students[0]?.id || '',
@@ -334,7 +351,7 @@ export default function AdminCertificates() {
         courseName: viewCert.course?.courseName || '',
         courseGroup,
         duration,
-        grade: viewCert.grade,
+        grade: calculatedGrade,
         certificateNo: viewCert.certificateNo,
         accountNo: viewCert.student?.accountNo || '',
         issueDate: viewCert.issueDate,
@@ -838,7 +855,7 @@ export default function AdminCertificates() {
                         courseName: viewCert.course?.courseName || '',
                         courseGroup: viewCert.course?.courseGroup || studentData?.enrollments?.find((e: any) => (e.courseId || e.course?.id) === (viewCert.course?.id || viewCert.courseId))?.course?.courseGroup || '',
                         duration: viewCert.course?.duration || studentData?.enrollments?.find((e: any) => (e.courseId || e.course?.id) === (viewCert.course?.id || viewCert.courseId))?.course?.duration || 180,
-                        grade: viewCert.grade,
+                        grade: calculatedGrade,
                         certificateNo: viewCert.certificateNo,
                         accountNo: viewCert.student?.accountNo || '',
                         issueDate: viewCert.issueDate,

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { CertificateDocument } from '@/components/app/CertificateDocument'
 import { MarksheetDocument } from '@/components/app/MarksheetDocument'
+import { buildModuleMarks, calculateMarksheetTotals } from '@/lib/resultMarks'
 
 type VerifiedData = {
   success: boolean
@@ -54,6 +55,13 @@ function VerifyContent() {
   const [verified, setVerified] = useState<VerifiedData | null>(null)
   const [error, setError] = useState('')
   const [viewMode, setViewMode] = useState<'info' | 'certificate' | 'marksheet'>('info')
+
+  const calculatedGrade = (() => {
+    if (!verified) return 'A'
+    const finalMarks = buildModuleMarks(verified.modules || [], verified.examResults || [])
+    const totals = calculateMarksheetTotals(finalMarks)
+    return totals.obtained > 0 ? totals.grade : (verified.certificate?.grade || 'A')
+  })()
 
   // Auto-verify when URL has params (e.g. from QR code scan)
   useEffect(() => {
@@ -330,7 +338,7 @@ function VerifyContent() {
                               {verified.certificate?.status || 'ISSUED'}
                             </Badge>
                             <Badge className="bg-purple-100 text-purple-800 text-sm px-4 py-1">
-                              Grade: {verified.certificate?.grade || 'A'}
+                              Grade: {calculatedGrade}
                             </Badge>
                           </div>
                         </>
@@ -410,7 +418,7 @@ function VerifyContent() {
                     courseName: verified.course?.courseName || '',
                     courseGroup: verified.course?.courseGroup || '',
                     duration: verified.course?.duration || 180,
-                    grade: verified.certificate?.grade || 'A',
+                    grade: calculatedGrade,
                     certificateNo: verified.certificate?.certificateNo || '',
                     accountNo: verified.student?.accountNo || '',
                     issueDate: verified.certificate?.issueDate || '',

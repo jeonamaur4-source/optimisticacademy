@@ -72,13 +72,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const moduleMarks = body.moduleMarks || body.manualMarks
     let score = body.score !== undefined ? Number(body.score) : existing.score
     let status = body.status || existing.status
-    let percentage = existing.exam.totalMarks > 0 ? (existing.score / existing.exam.totalMarks) * 100 : 0
+    let examTotalMarks = existing.exam.totalMarks || 100
 
     if (moduleMarks && typeof moduleMarks === 'object') {
       const totals = calculateMarksheetTotals(moduleMarks)
       score = totals.obtained
       status = resultFromPercentage(totals.percentage)
-      percentage = totals.percentage
+      examTotalMarks = totals.total
       current.manualMarks = moduleMarks
 
       // Synchronize the Exam's totalMarks to match the marksheet total maximum marks
@@ -89,6 +89,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         })
       }
     }
+
+    const percentage = examTotalMarks > 0 ? (score / examTotalMarks) * 100 : 0
 
     const updated = await db.examResult.update({
       where: { id: existing.id },
