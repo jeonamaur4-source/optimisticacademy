@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 
+export const dynamic = 'force-dynamic'
+
 // GET /api/verify?accountNo=xxx&certificateNo=xxx
 // ✅ FIXED: Works with QR codes and manual entry
 export async function GET(req: NextRequest) {

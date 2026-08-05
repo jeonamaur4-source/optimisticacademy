@@ -2,6 +2,8 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getSessionFromRequest, hashPassword } from '@/lib/auth'
 
+export const dynamic = 'force-dynamic'
+
 // GET /api/students/[id]
 export async function GET(
   req: NextRequest,

@@ -82,12 +82,12 @@ function VerifyContent() {
       
       // Primary: Use accountNo param
       try {
-        const res = await fetch(`/api/verify?accountNo=${encodeURIComponent(enr)}`)
+        const res = await fetch(`/api/verify?accountNo=${encodeURIComponent(enr)}`, { cache: 'no-store' })
         data = await res.json()
         
         if (!res.ok && !data.success) {
           // Fallback: Try as certificateNo
-          const res2 = await fetch(`/api/verify?certificateNo=${encodeURIComponent(enr)}`)
+          const res2 = await fetch(`/api/verify?certificateNo=${encodeURIComponent(enr)}`, { cache: 'no-store' })
           data = await res2.json()
         }
       } catch (e) {

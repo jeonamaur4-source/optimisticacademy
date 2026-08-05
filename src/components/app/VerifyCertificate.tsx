@@ -44,7 +44,7 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
       const url = isCert
         ? `/api/verify?cert=${encodeURIComponent(value)}`
         : `/api/verify?enroll=${encodeURIComponent(value)}`
-      const res = await fetch(url)
+      const res = await fetch(url, { cache: 'no-store' })
       const data = await res.json()
       setResult(data)
     } catch {

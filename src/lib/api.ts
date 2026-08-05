@@ -22,6 +22,7 @@ export async function apiFetch<T = any>(
     const res = await fetch(url, {
       ...options,
       signal: controller.signal,
+      cache: 'no-store',
       headers: {
         'Content-Type': 'application/json',
         ...(options?.headers || {}),
