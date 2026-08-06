@@ -58,7 +58,9 @@ function VerifyContent() {
 
   const calculatedGrade = (() => {
     if (!verified) return 'A'
-    const finalMarks = buildModuleMarks(verified.modules || [], verified.examResults || [])
+    const courseId = verified.course?.id
+    const filteredResults = verified.examResults?.filter((r: any) => r.exam?.courseId === courseId || r.exam?.course?.id === courseId) || []
+    const finalMarks = buildModuleMarks(verified.modules || [], filteredResults)
     const totals = calculateMarksheetTotals(finalMarks)
     return totals.obtained > 0 ? totals.grade : (verified.certificate?.grade || 'A')
   })()
@@ -102,6 +104,11 @@ function VerifyContent() {
         toast.error(`❌ ${data.error || 'Not found'}`)
       } else if (data.success) {
         setVerified(data)
+        if (data.hasCertificate !== false) {
+          setViewMode('marksheet')
+        } else {
+          setViewMode('info')
+        }
         toast.success(`✓ Verified: ${data.student?.studentName || 'Certificate Found'}`)
       }
 
@@ -446,7 +453,10 @@ function VerifyContent() {
                     session: verified.student?.session || '2025-2026',
                     image: verified.student?.image || null,
                     modules: verified.modules || [],
-                    subjectMarks: verified.examResults || [],
+                    subjectMarks: buildModuleMarks(
+                      verified.modules || [],
+                      verified.examResults?.filter((r: any) => r.exam?.courseId === verified.course?.id || r.exam?.course?.id === verified.course?.id) || []
+                    ),
                   }} />
                 </div>
               </div>
