@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useAppStore } from '@/lib/store'
 import { api } from '@/lib/api'
+import AIAssistantWidget from '@/components/app/student/AIAssistantWidget'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -203,6 +204,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </main>
       </div>
+      {!isAdmin && <AIAssistantWidget />}
     </div>
   )
 }
