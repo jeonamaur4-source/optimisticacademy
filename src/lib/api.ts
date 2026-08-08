@@ -191,7 +191,7 @@ export const api = {
     apiFetch(`/api/fee-receipts/${id}`, { method: 'DELETE' }),
 
   // Practice Tests
-  getPracticeTest: () => apiFetch<any>('/api/practice-test'),
+  getPracticeTest: () => apiFetch<any>(`/api/practice-test?t=${Date.now()}`),
   submitPracticeTest: (data: { questions: any[]; answers: Record<string, number> }) =>
     apiFetch<any>('/api/practice-test/submit', {
       method: 'POST',

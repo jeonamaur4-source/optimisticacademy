@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useAppStore } from '@/lib/store'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -233,22 +233,28 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   )
 }
 
-// AdsTerra Native Banner component helper
-function AdsterraBanner({ id = 'container-c8abea37315031dc44f21e27c3d89159' }: { id?: string }) {
+// AdsTerra Native Banner component helper using useRef to prevent script loading race conditions
+function AdsterraBanner() {
+  const ref = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
-    const existing = document.querySelector('script[src*="pl30744363"]')
-    if (!existing) {
+    if (ref.current && !ref.current.hasAttribute('data-ad-loaded')) {
+      ref.current.setAttribute('data-ad-loaded', 'true')
       const script = document.createElement('script')
       script.async = true
       script.setAttribute('data-cfasync', 'false')
       script.src = 'https://pl30744363.effectivecpmnetwork.com/c8abea37315031dc44f21e27c3d89159/invoke.js'
-      document.body.appendChild(script)
+      ref.current.appendChild(script)
     }
   }, [])
 
   return (
-    <div className="w-full mt-2 flex justify-center">
-      <div id={id} className="min-h-[50px] w-full bg-transparent"></div>
+    <div className="w-full mt-2 flex justify-center min-h-[50px]">
+      <div
+        ref={ref}
+        id="container-c8abea37315031dc44f21e27c3d89159"
+        className="w-full bg-transparent"
+      ></div>
     </div>
   )
 }
