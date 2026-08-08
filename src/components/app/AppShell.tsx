@@ -40,6 +40,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, view, setView, logout, sidebarOpen, setSidebarOpen } = useAppStore()
   const [loggingOut, setLoggingOut] = useState(false)
 
+  // Load AdsTerra Social Bar globally on mount
+  useEffect(() => {
+    const existing = document.querySelector('script[src*="pl30744298"]')
+    if (!existing) {
+      const script = document.createElement('script')
+      script.src = 'https://pl30744298.effectivecpmnetwork.com/62/35/98/623598a2250674945d100ce78a24c25a.js'
+      document.body.appendChild(script)
+    }
+  }, [])
+
   const isAdmin = user?.role === 'ADMIN'
 
   const adminNav: NavItem[] = [
@@ -159,6 +169,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               )
             })}
           </nav>
+          {/* Adsterra Native Banner under Navigation Pane */}
+          <div className="px-3 py-2 border-t border-white/10">
+            <AdsterraBanner />
+          </div>
           <div className="px-3 py-2 border-t border-white/10">
             <div className="px-2 py-2 rounded-md bg-gradient-to-br from-orange-500 to-amber-600 text-white">
               <div className="text-xs font-medium opacity-90">The Optimistic Academy</div>
@@ -194,18 +208,47 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   )
                 })}
               </nav>
+              {/* Adsterra Native Banner under Mobile Sidebar Navigation */}
+              <div className="px-3 py-2 border-t border-white/10">
+                <AdsterraBanner />
+              </div>
             </aside>
           </>
         )}
 
         {/* Main Content */}
-        <main className="flex-1 lg:ml-60 p-4 sm:p-6 min-w-0">
-          <div className="max-w-7xl mx-auto">
+        <main className="flex-1 lg:ml-60 p-4 sm:p-6 min-w-0 flex flex-col justify-between min-h-[calc(100vh-3.5rem)]">
+          <div className="max-w-7xl mx-auto w-full flex-1">
             {children}
           </div>
+          {/* Adsterra Native Banner in Page Footer */}
+          <footer className="mt-8 border-t border-gray-200 pt-4 text-center">
+            <AdsterraBanner />
+            <p className="text-xs text-gray-400 mt-2">&copy; {new Date().getFullYear()} The Optimistic Academy. All rights reserved.</p>
+          </footer>
         </main>
         {user?.role === 'STUDENT' && <AIAssistant />}
       </div>
+    </div>
+  )
+}
+
+// AdsTerra Native Banner component helper
+function AdsterraBanner({ id = 'container-c8abea37315031dc44f21e27c3d89159' }: { id?: string }) {
+  useEffect(() => {
+    const existing = document.querySelector('script[src*="pl30744363"]')
+    if (!existing) {
+      const script = document.createElement('script')
+      script.async = true
+      script.setAttribute('data-cfasync', 'false')
+      script.src = 'https://pl30744363.effectivecpmnetwork.com/c8abea37315031dc44f21e27c3d89159/invoke.js'
+      document.body.appendChild(script)
+    }
+  }, [])
+
+  return (
+    <div className="w-full mt-2 flex justify-center">
+      <div id={id} className="min-h-[50px] w-full bg-transparent"></div>
     </div>
   )
 }
