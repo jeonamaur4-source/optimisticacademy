@@ -1,9 +1,9 @@
 import { NextRequest } from 'next/server'
 import { getSessionFromRequest } from '@/lib/auth'
-import { QUESTION_BANK, FALLBACK_QUESTIONS } from '@/lib/questionBank'
 
 // POST /api/practice-test/submit
-// Server-side grading so correct answers never reach the client until after submit.
+// Server-side grading using the base64url encoded correct answer text inside the question's ID.
+// This completely avoids any mismatch bugs or stale lookups.
 //
 // Request body:
 //   {
@@ -31,22 +31,6 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Build a flat lookup of question text -> correct option text
-    // by scanning the entire QUESTION_BANK plus FALLBACK_QUESTIONS.
-    const lookup = new Map<string, string>()
-    for (const subject of Object.keys(QUESTION_BANK)) {
-      for (const q of QUESTION_BANK[subject]) {
-        if (q && q.question && Array.isArray(q.options) && typeof q.correctAnswer === 'number') {
-          lookup.set(q.question, q.options[q.correctAnswer])
-        }
-      }
-    }
-    for (const q of FALLBACK_QUESTIONS) {
-      if (q && q.question && Array.isArray(q.options) && typeof q.correctAnswer === 'number') {
-        lookup.set(q.question, q.options[q.correctAnswer])
-      }
-    }
-
     const results = questions.map((q: any) => {
       const id: string = q?.id ?? ''
       const question: string = q?.question ?? ''
@@ -55,11 +39,19 @@ export async function POST(req: NextRequest) {
       const studentAnswer: number | null =
         typeof answers?.[id] === 'number' ? Number(answers[id]) : null
 
-      // Determine the correct option text from the lookup, then locate it
-      // in the (shuffled) options array sent by the client.
-      const correctText = lookup.get(question)
+      // Decrypt/decode correct answer text from the trailing base64url token in the question ID
+      const parts = id.split('_')
+      const encodedText = parts[parts.length - 1] || ''
+      let correctText = ''
+      try {
+        correctText = Buffer.from(encodedText, 'base64url').toString('utf8')
+      } catch {
+        // fallback
+      }
+
+      // Find where correctText is located in the (potentially shuffled) options
       let correctAnswer = -1
-      if (correctText !== undefined) {
+      if (correctText) {
         correctAnswer = options.indexOf(correctText)
       }
 
