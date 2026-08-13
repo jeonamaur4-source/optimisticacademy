@@ -434,7 +434,8 @@ export default function AdminAttendance() {
             <Button
               variant="outline"
               onClick={() => {
-                setFilterDate(todayStr())
+                setFilterStartDate(todayStr())
+                setFilterEndDate(todayStr())
                 setFilterStudentId('all')
               }}
               className="sm:w-auto"
