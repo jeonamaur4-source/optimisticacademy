@@ -1,9 +1,10 @@
 import { NextRequest } from 'next/server'
 import { getSessionFromRequest } from '@/lib/auth'
+import { decodeAnswerHex } from '@/lib/questionBank'
 
 // POST /api/practice-test/submit
-// Server-side grading using the base64url encoded correct answer text inside the question's ID.
-// This completely avoids any mismatch bugs or stale lookups.
+// Server-side grading using hex-encoded correct answer text inside the question's ID (_ANS_[hex]).
+// This completely avoids any mismatch bugs, unknown encoding errors, or stale lookups.
 //
 // Request body:
 //   {
@@ -39,20 +40,20 @@ export async function POST(req: NextRequest) {
       const studentAnswer: number | null =
         typeof answers?.[id] === 'number' ? Number(answers[id]) : null
 
-      // Decrypt/decode correct answer text from the trailing base64url token in the question ID
-      const parts = id.split('_')
-      const encodedText = parts[parts.length - 1] || ''
+      // Extract hex string after _ANS_ from question ID
+      const match = id.match(/_ANS_([0-9a-fA-F]+)$/)
       let correctText = ''
-      try {
-        correctText = Buffer.from(encodedText, 'base64url').toString('utf8')
-      } catch {
-        // fallback
+      if (match && match[1]) {
+        correctText = decodeAnswerHex(match[1])
       }
 
-      // Find where correctText is located in the (potentially shuffled) options
+      // Match correctText against options array (case-insensitive & trimmed)
       let correctAnswer = -1
       if (correctText) {
-        correctAnswer = options.indexOf(correctText)
+        const normCorrect = correctText.trim().toLowerCase()
+        correctAnswer = options.findIndex(
+          (opt) => String(opt || '').trim().toLowerCase() === normCorrect,
+        )
       }
 
       const isCorrect =
