@@ -441,27 +441,27 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             display: 'flex', 
             justifyContent: 'space-between', 
             alignItems: 'flex-end', 
-            padding: '4mm 20mm 3mm',
+            padding: '2mm 15mm 2mm',
             marginTop: 'auto'
           }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
-              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '2mm' }}>Center Stamp</p>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '50mm' }}>
+              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '1mm' }}>Center Stamp</p>
               <img
                 src="/assets/stamp.png"
                 alt="Stamp"
-                style={{ width: '35mm', height: '35mm', objectFit: 'contain' }}
+                style={{ width: '28mm', height: '28mm', objectFit: 'contain' }}
               />
             </div>
             
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '2mm' }}>Center Signature</p>
-              <div style={{ width: '45mm', height: '20mm' }}></div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '50mm' }}>
+              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '1mm' }}>Center Signature</p>
+              <div style={{ width: '40mm', height: '14mm' }}></div>
               <div style={{ 
                 borderTop: '1px solid #333', 
                 paddingTop: '1mm', 
                 fontSize: '8pt', 
                 color: '#555', 
-                width: '50mm', 
+                width: '45mm',
                 textAlign: 'center' 
               }}>
                 Authorised Signatory

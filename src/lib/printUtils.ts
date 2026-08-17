@@ -264,15 +264,15 @@ export function generateCertificateHTML(data: CertificateData): string {
       </div>
 
       <!-- Stamp (LEFT) + Signature (RIGHT) -->
-      <div class="cert-stamp-sig">
-        <div class="cert-stamp-block">
-          <p class="cert-stamp-label">Center Stamp</p>
-          <img src="${stampSrc}" alt="Stamp" class="cert-stamp-img" />
+      <div class="cert-stamp-sig" style="display:flex; justify-content:space-between; align-items:flex-end; padding:2mm 15mm 2mm; margin-top:auto; flex-shrink:0; background:transparent">
+        <div class="cert-stamp-block" style="display:flex; flex-direction:column; align-items:center; width:50mm">
+          <p class="cert-stamp-label" style="font-size:7.5pt; color:#444; margin-bottom:1mm; font-weight:600">Center Stamp</p>
+          <img src="${stampSrc}" alt="Stamp" class="cert-stamp-img" style="width:28mm; height:28mm; object-fit:contain; position:relative; z-index:3" />
         </div>
-        <div class="cert-sig-block">
-          <p class="cert-sig-label">Center Signature</p>
-          <div class="cert-sig-img"></div>
-          <div class="cert-sig-line">Authorised Signatory</div>
+        <div class="cert-sig-block" style="display:flex; flex-direction:column; align-items:center; width:50mm">
+          <p class="cert-sig-label" style="font-size:7.5pt; color:#444; margin-bottom:1mm; font-weight:600">Center Signature</p>
+          <div class="cert-sig-img" style="width:40mm; height:14mm"></div>
+          <div class="cert-sig-line" style="border-top:1px solid #333; padding-top:1mm; font-size:7.5pt; color:#444; width:45mm; text-align:center; font-weight:600">Authorised Signatory</div>
         </div>
       </div>
 
@@ -362,15 +362,15 @@ export function generateMarksheetHTML(data: MarksheetData): string {
 <div class="result"><div>Percentage<strong>${totals.percentage.toFixed(2)}%</strong></div><div>Grade<strong>${grade}</strong></div><div>Result<strong>${result}</strong></div><div>Obtained<strong>${totals.obtained}/${totals.total}</strong></div></div>
 
 <!-- ✅ FIXED: Perfectly aligned 2-column footer with stamp on LEFT & signature on RIGHT -->
-<div class="sign" style="display:flex; justify-content:space-between; align-items:flex-end; padding:4mm 20mm 3mm; margin-top:auto">
-  <div style="display:flex; flex-direction:column; align-items:center; width:55mm">
-    <p style="font-size:8pt; color:#555; margin-bottom:2mm">Center Stamp</p>
-    <img src="${stampSrc}" alt="Stamp" style="width:35mm; height:35mm; object-fit:contain" />
+<div class="sign" style="display:flex; justify-content:space-between; align-items:flex-end; padding:2mm 15mm 2mm; margin-top:auto">
+  <div style="display:flex; flex-direction:column; align-items:center; width:50mm">
+    <p style="font-size:8pt; color:#555; margin-bottom:1mm">Center Stamp</p>
+    <img src="${stampSrc}" alt="Stamp" style="width:28mm; height:28mm; object-fit:contain" />
   </div>
-  <div style="display:flex; flex-direction:column; align-items:center; width:55mm">
-    <p style="font-size:8pt; color:#555; margin-bottom:2mm">Center Signature</p>
-    <div style="height:20mm"></div>
-    <div class="line" style="width:50mm">Authorised Signatory</div>
+  <div style="display:flex; flex-direction:column; align-items:center; width:50mm">
+    <p style="font-size:8pt; color:#555; margin-bottom:1mm">Center Signature</p>
+    <div style="width:40mm; height:14mm"></div>
+    <div class="line" style="border-top:1px solid #333; padding-top:1mm; font-size:8pt; color:#555; width:45mm; text-align:center">Authorised Signatory</div>
   </div>
 </div>
 
