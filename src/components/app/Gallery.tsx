@@ -31,9 +31,7 @@ export default function Gallery() {
     { src: '/gallery/IMG_20260716_171651.jpg', title: 'Group Learning & Guidance', desc: 'Instructor guidance during computer practical tasks.' },
     { src: '/gallery/IMG_20260728_103052.jpg', title: 'Practical Lab Environment', desc: 'Clean, professional learning environment equipped with modern computers.' },
     { src: '/gallery/IMG_20260811_155913.jpg', title: 'Academic Session', desc: 'Regular classes and guidance sessions at Dhanaula center.' },
-    { src: '/gallery/IMG-20260813-WA0002.jpg', title: 'Student Certificate Celebration', desc: 'Celebrating course completion and successful certification.' },
     { src: '/gallery/IMG-20260816-WA0001.jpg', title: 'Academy Facilities', desc: 'Premier computer education infrastructure in Dhanaula.' },
-    { src: '/gallery/3ff257b78b69d44757a6f24b4cf64ccc_output.jpeg', title: 'Center Gallery Highlights', desc: 'Highlights from practical training and academy events.' },
   ]
 
   const handlePrev = (e: React.MouseEvent) => {
