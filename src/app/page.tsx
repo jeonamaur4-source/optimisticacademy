@@ -29,6 +29,7 @@ import StudentLive from '@/components/app/student/StudentLive'
 import StudentPracticeTest from '@/components/app/student/StudentPracticeTest'
 import StudentFeeReceipts from '@/components/app/student/StudentFeeReceipts'
 import VerifyCertificate from '@/components/app/VerifyCertificate'
+import Gallery from '@/components/app/Gallery'
 import { Loader2, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
@@ -245,6 +246,11 @@ export default function Home() {
         </div>
       </div>
     )
+  }
+
+  // Gallery mode (accessible without login or when logged in)
+  if (view === 'gallery') {
+    return <Gallery />
   }
 
   // Verify mode (accessible without login - for QR code verification)

@@ -41,7 +41,6 @@ export default function Landing() {
   const courses = [
     { name: 'Diploma in Computer Basic Application', duration: '6 Months', fee: '₹5,000', modules: ['Computer Basics', 'MS-Office', 'Internet', 'E-Learning'] },
     { name: 'Diploma in Accounting', duration: '6 Months', fee: '₹6,000', modules: ['Tally Prime', 'GST', 'Financial Accounting', 'Taxation'] },
-    { name: 'Diploma in Graphic Designing', duration: '3 Months', fee: '₹4,000', modules: ['Photoshop', 'Illustrator', 'CorelDRAW', 'Branding'] },
     { name: 'Web Development Course', duration: '4 Months', fee: '₹8,000', modules: ['HTML/CSS', 'JavaScript', 'React', 'Node.js'] },
   ]
 
@@ -63,6 +62,12 @@ export default function Landing() {
           <nav className="hidden md:flex items-center gap-6">
             <a href="#features" className="text-sm font-medium text-gray-600 hover:text-orange-600 transition-colors">Features</a>
             <a href="#courses" className="text-sm font-medium text-gray-600 hover:text-orange-600 transition-colors">Courses</a>
+            <button
+              onClick={() => setView('gallery')}
+              className="text-sm font-medium text-gray-600 hover:text-orange-600 transition-colors"
+            >
+              Gallery
+            </button>
             <a href="#about" className="text-sm font-medium text-gray-600 hover:text-orange-600 transition-colors">About</a>
             <a href="#contact" className="text-sm font-medium text-gray-600 hover:text-orange-600 transition-colors">Contact</a>
             <button
@@ -105,6 +110,12 @@ export default function Landing() {
           <div className="md:hidden border-t border-orange-100 bg-white px-4 py-3 space-y-2">
             <a href="#features" onClick={() => setMobileMenu(false)} className="block py-2 text-sm font-medium text-gray-600">Features</a>
             <a href="#courses" onClick={() => setMobileMenu(false)} className="block py-2 text-sm font-medium text-gray-600">Courses</a>
+            <button
+              onClick={() => { setMobileMenu(false); setView('gallery'); }}
+              className="block w-full text-left py-2 text-sm font-medium text-gray-600"
+            >
+              Gallery
+            </button>
             <a href="#about" onClick={() => setMobileMenu(false)} className="block py-2 text-sm font-medium text-gray-600">About</a>
             <a href="#contact" onClick={() => setMobileMenu(false)} className="block py-2 text-sm font-medium text-gray-600">Contact</a>
           </div>
