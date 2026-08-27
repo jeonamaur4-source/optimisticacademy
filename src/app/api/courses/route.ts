@@ -2,12 +2,11 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getSessionFromRequest } from '@/lib/auth'
 
-// GET /api/courses - any authenticated user
+export const dynamic = 'force-dynamic'
+
+// GET /api/courses - public access for landing page & users
 export async function GET(req: NextRequest) {
   try {
-    const session = await getSessionFromRequest(req)
-    if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
-
     const courses = await db.course.findMany({
       orderBy: { courseName: 'asc' },
       include: {

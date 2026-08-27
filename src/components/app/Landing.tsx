@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useAppStore } from '@/lib/store'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -38,11 +38,60 @@ export default function Landing() {
     { icon: Calendar, title: 'Important Dates', color: 'bg-yellow-500', desc: 'Stay updated with exam dates, holidays, and academy events' },
   ]
 
-  const courses = [
-    { name: 'Diploma in Computer Basic Application', duration: '6 Months', fee: '₹5,000', modules: ['Computer Basics', 'MS-Office', 'Internet', 'E-Learning'] },
-    { name: 'Diploma in Accounting', duration: '6 Months', fee: '₹6,000', modules: ['Tally Prime', 'GST', 'Financial Accounting', 'Taxation'] },
-    { name: 'Web Development Course', duration: '4 Months', fee: '₹8,000', modules: ['HTML/CSS', 'JavaScript', 'React', 'Node.js'] },
-  ]
+  const [courses, setCourses] = useState<any[]>([])
+  const [loadingCourses, setLoadingCourses] = useState(true)
+
+  useEffect(() => {
+    let isMounted = true
+    fetch('/api/courses', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (isMounted && data.courses && Array.isArray(data.courses)) {
+          setCourses(data.courses)
+        }
+      })
+      .catch((err) => console.error('Failed to load dynamic courses:', err))
+      .finally(() => {
+        if (isMounted) setLoadingCourses(false)
+      })
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  function parseCourseModules(modulesStr: any): string[] {
+    if (!modulesStr) return []
+    if (Array.isArray(modulesStr)) {
+      return modulesStr.map((m) => (typeof m === 'string' ? m : m.name || JSON.stringify(m)))
+    }
+    try {
+      const parsed = JSON.parse(modulesStr)
+      if (Array.isArray(parsed)) {
+        return parsed.map((m: any) => {
+          if (typeof m === 'string') return m
+          if (m && typeof m === 'object' && m.name) {
+            if (Array.isArray(m.subjects) && m.subjects.length > 0) {
+              return `${m.name} (${m.subjects.join(', ')})`
+            }
+            return m.name
+          }
+          return String(m)
+        })
+      }
+    } catch {
+      // fallback
+    }
+    return [String(modulesStr)]
+  }
+
+  function formatDuration(durationDays: number): string {
+    if (!durationDays) return 'N/A'
+    if (durationDays % 30 === 0) {
+      const months = Math.round(durationDays / 30)
+      return `${months} Month${months > 1 ? 's' : ''}`
+    }
+    return `${durationDays} Days`
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-orange-50 via-amber-50 to-white">
@@ -247,41 +296,55 @@ export default function Landing() {
             </p>
           </div>
 
-          <div className="grid sm:grid-cols-2 gap-6">
-            {courses.map((c, i) => (
-              <Card key={i} className="border-0 shadow-md hover:shadow-xl transition-all overflow-hidden">
-                <div className="h-2 bg-gradient-to-r from-orange-500 to-amber-600" />
-                <CardContent className="p-6">
-                  <div className="flex items-start justify-between mb-4">
-                    <h3 className="text-xl font-bold text-gray-800 pr-4">{c.name}</h3>
-                    <span className="px-3 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-bold whitespace-nowrap">
-                      {c.duration}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-2 mb-4">
-                    {c.modules.map((m, j) => (
-                      <span key={j} className="px-2.5 py-1 rounded-md bg-gray-100 text-gray-700 text-xs font-medium">
-                        {m}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="flex items-center justify-between pt-4 border-t border-gray-100">
+          {loadingCourses ? (
+            <div className="text-center py-8 text-gray-500 font-medium">Loading courses...</div>
+          ) : courses.length === 0 ? (
+            <div className="text-center py-8 text-gray-500 font-medium">No courses available at the moment.</div>
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {courses.map((c, i) => {
+                const moduleList = parseCourseModules(c.modules)
+                const durationText = typeof c.duration === 'number' ? formatDuration(c.duration) : (c.duration || '')
+                const feeText = typeof c.totalFee === 'number' ? `₹${c.totalFee.toLocaleString('en-IN')}` : (c.fee || '₹0')
+
+                return (
+                  <Card key={c.id || i} className="border-0 shadow-md hover:shadow-xl transition-all overflow-hidden flex flex-col justify-between">
                     <div>
-                      <span className="text-xs text-gray-500">Course Fee</span>
-                      <div className="text-2xl font-bold text-orange-600">{c.fee}</div>
+                      <div className="h-2 bg-gradient-to-r from-orange-500 to-amber-600" />
+                      <CardContent className="p-6">
+                        <div className="flex items-start justify-between mb-4">
+                          <h3 className="text-xl font-bold text-gray-800 pr-4">{c.courseName || c.name}</h3>
+                          <span className="px-3 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-bold whitespace-nowrap">
+                            {durationText}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-2 mb-4">
+                          {moduleList.map((m, j) => (
+                            <span key={j} className="px-2.5 py-1 rounded-md bg-gray-100 text-gray-700 text-xs font-medium">
+                              {m}
+                            </span>
+                          ))}
+                        </div>
+                      </CardContent>
                     </div>
-                    <Button
-                      onClick={() => setView('login')}
-                      size="sm"
-                      className="bg-orange-500 hover:bg-orange-600 text-white"
-                    >
-                      Enroll Now
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                    <div className="px-6 pb-6 pt-2 border-t border-gray-100 flex items-center justify-between mt-auto">
+                      <div>
+                        <span className="text-xs text-gray-500">Course Fee</span>
+                        <div className="text-2xl font-bold text-orange-600">{feeText}</div>
+                      </div>
+                      <Button
+                        onClick={() => setView('login')}
+                        size="sm"
+                        className="bg-orange-500 hover:bg-orange-600 text-white"
+                      >
+                        Enroll Now
+                      </Button>
+                    </div>
+                  </Card>
+                )
+              })}
+            </div>
+          )}
         </div>
       </section>
 
