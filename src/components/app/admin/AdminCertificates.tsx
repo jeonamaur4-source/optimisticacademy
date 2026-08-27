@@ -169,6 +169,23 @@ export default function AdminCertificates() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize)
 
+  const calculatedGrade = (() => {
+    if (!viewCert) return 'A'
+    const matchedEnrollmentCourse = studentData?.enrollments?.find((e: any) => (e.courseId || e.course?.id) === (viewCert.course?.id || viewCert.courseId))?.course
+    const courseModules = (() => {
+      try {
+        const modulesStr = viewCert.course?.modules || matchedEnrollmentCourse?.modules
+        return modulesStr ? JSON.parse(modulesStr) : []
+      } catch {
+        return []
+      }
+    })()
+    const results = studentData?.examResults?.filter((r: any) => (r.exam?.courseId || r.exam?.course?.id) === (viewCert.course?.id || viewCert.courseId))
+    const finalMarks = buildModuleMarks(courseModules, results)
+    const totals = calculateMarksheetTotals(finalMarks)
+    return totals.obtained > 0 ? totals.grade : viewCert.grade
+  })()
+
   const openCreate = () => {
     setForm({
       studentId: students[0]?.id || '',
@@ -189,17 +206,19 @@ export default function AdminCertificates() {
     setEditOpen(true)
   }
 
-  const openView = async (cert: Certificate) => {
+  const openView = (cert: Certificate) => {
     setViewCert(cert)
     setViewMode('certificate')
     setViewOpen(true)
-    // Fetch full student data for marksheet
-    try {
-      const response = await api.getStudent(cert.studentId)
-      setStudentData((response as any).student || response)
-    } catch {
-      setStudentData(null)
-    }
+    // Fetch full student data for marksheet asynchronously without blocking the UI thread
+    setTimeout(async () => {
+      try {
+        const response = await api.getStudent(cert.studentId)
+        setStudentData((response as any).student || response)
+      } catch {
+        setStudentData(null)
+      }
+    }, 0)
   }
 
   const openMarksEditor = async (cert: Certificate) => {
@@ -216,7 +235,18 @@ export default function AdminCertificates() {
       setMarksCert(cert)
       setMarksResultId(result?.id || null)
       setMarksModules(modules)
-      setModuleMarks(buildModuleMarks(modules, result))
+
+      const marksArray = buildModuleMarks(modules, result)
+      const marksDict: ModuleMarks = {}
+      marksArray.forEach((m) => {
+        marksDict[m.moduleName || m.name] = {
+          theoryTotal: m.theoryTotal ?? 60,
+          theoryObtained: m.theoryObtained ?? 0,
+          practicalTotal: m.practicalTotal ?? 40,
+          practicalObtained: m.practicalObtained ?? 0
+        }
+      })
+      setModuleMarks(marksDict)
       setMarksOpen(true)
     } catch (e: any) {
       toast.error(e.message || 'Failed to load marks')
@@ -224,13 +254,14 @@ export default function AdminCertificates() {
   }
 
   const saveMarks = async () => {
-    if (!marksResultId) {
-      toast.error('No exam result found for this course')
-      return
-    }
     setMarksSaving(true)
     try {
-      await api.updateExamResultMarks(marksResultId, { moduleMarks })
+      const id = marksResultId || 'new'
+      await api.updateExamResultMarks(id, {
+        moduleMarks,
+        studentId: marksCert?.studentId,
+        courseId: marksCert?.courseId,
+      })
       toast.success('Theory and practical marks updated')
       setMarksOpen(false)
       loadData()
@@ -301,14 +332,26 @@ export default function AdminCertificates() {
 
   const handlePrint = () => {
     if (!viewCert) return
+    const matchedEnrollmentCourse = studentData?.enrollments?.find((e: any) => (e.courseId || e.course?.id) === (viewCert.course?.id || viewCert.courseId))?.course
+    const courseGroup = viewCert.course?.courseGroup || matchedEnrollmentCourse?.courseGroup || ''
+    const duration = viewCert.course?.duration || matchedEnrollmentCourse?.duration || 180
+    const courseModules = (() => {
+      try {
+        const modulesStr = viewCert.course?.modules || matchedEnrollmentCourse?.modules
+        return modulesStr ? JSON.parse(modulesStr) : []
+      } catch {
+        return []
+      }
+    })()
+
     if (viewMode === 'certificate') {
       const html = generateCertificateHTML({
         studentName: viewCert.student?.studentName || '',
         fatherName: studentData?.fatherName || '',
         courseName: viewCert.course?.courseName || '',
-        courseGroup: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.courseGroup || '',
-        duration: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.duration || 180,
-        grade: viewCert.grade,
+        courseGroup,
+        duration,
+        grade: calculatedGrade,
         certificateNo: viewCert.certificateNo,
         accountNo: viewCert.student?.accountNo || '',
         issueDate: viewCert.issueDate,
@@ -322,32 +365,19 @@ export default function AdminCertificates() {
         studentName: viewCert.student?.studentName || '',
         fatherName: studentData?.fatherName || '',
         courseName: viewCert.course?.courseName || '',
-        courseGroup: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.courseGroup || '',
-        duration: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.duration || 180,
+        courseGroup,
+        duration,
         certificateNo: viewCert.certificateNo,
         accountNo: viewCert.student?.accountNo || '',
         issueDate: viewCert.issueDate,
         admissionDate: studentData?.admissionDate || '',
         dob: studentData?.dob || '',
         image: studentData?.image,
-        modules: (() => {
-          try {
-            const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
-            return c?.modules ? JSON.parse(c.modules) : []
-          } catch {
-            return []
-          }
-        })(),
-      }),
-        result: studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
+        modules: courseModules,
+        result: studentData?.examResults?.filter((r: any) => (r.exam?.courseId || r.exam?.course?.id) === (viewCert.course?.id || viewCert.courseId)),
         moduleMarks: buildModuleMarks(
-          (() => {
-            try {
-              const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
-              return c?.modules ? JSON.parse(c.modules) : []
-            } catch { return [] }
-          })(),
-          studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
+          courseModules,
+          studentData?.examResults?.filter((r: any) => (r.exam?.courseId || r.exam?.course?.id) === (viewCert.course?.id || viewCert.courseId)),
         ),
       })
       printHTML(html)
@@ -823,9 +853,9 @@ export default function AdminCertificates() {
                         studentName: viewCert.student?.studentName || '',
                         fatherName: studentData?.fatherName || '',
                         courseName: viewCert.course?.courseName || '',
-                        courseGroup: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.courseGroup || '',
-                        duration: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.duration || 180,
-                        grade: viewCert.grade,
+                        courseGroup: viewCert.course?.courseGroup || studentData?.enrollments?.find((e: any) => (e.courseId || e.course?.id) === (viewCert.course?.id || viewCert.courseId))?.course?.courseGroup || '',
+                        duration: viewCert.course?.duration || studentData?.enrollments?.find((e: any) => (e.courseId || e.course?.id) === (viewCert.course?.id || viewCert.courseId))?.course?.duration || 180,
+                        grade: calculatedGrade,
                         certificateNo: viewCert.certificateNo,
                         accountNo: viewCert.student?.accountNo || '',
                         issueDate: viewCert.issueDate,
@@ -839,45 +869,46 @@ export default function AdminCertificates() {
               )}
 
               {/* Marksheet Document */}
-              {viewMode === 'marksheet' && studentData && (
-                <div className="bg-white rounded-lg overflow-hidden shadow-inner">
-                  <div className="overflow-x-auto">
-                    <MarksheetDocument
-                      data={{
-                        studentName: viewCert.student?.studentName || '',
-                        fatherName: studentData?.fatherName || '',
-                        courseName: viewCert.course?.courseName || '',
-                        courseGroup: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.courseGroup || '',
-                        duration: studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course?.duration || 180,
-                        certificateNo: viewCert.certificateNo,
-                        accountNo: viewCert.student?.accountNo || '',
-                        issueDate: viewCert.issueDate,
-                        admissionDate: studentData?.admissionDate || '',
-                        dob: studentData?.dob || '',
-                        image: studentData?.image,
-                        modules: (() => {
-                          try {
-                            const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
-                            return c?.modules ? JSON.parse(c.modules) : []
-                          } catch {
-                            return []
-                          }
-                        })(),
-                        result: studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
-                        moduleMarks: buildModuleMarks(
-                          (() => {
-                            try {
-                              const c = studentData?.enrollments?.find((e: any) => e.courseId === viewCert.courseId)?.course
-                              return c?.modules ? JSON.parse(c.modules) : []
-                            } catch { return [] }
-                          })(),
-                          studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
-                        ),
-                      }}
-                    />
+              {viewMode === 'marksheet' && studentData && (() => {
+                const matchedEnrollmentCourse = studentData?.enrollments?.find((e: any) => (e.courseId || e.course?.id) === (viewCert.course?.id || viewCert.courseId))?.course
+                const courseGroup = viewCert.course?.courseGroup || matchedEnrollmentCourse?.courseGroup || ''
+                const duration = viewCert.course?.duration || matchedEnrollmentCourse?.duration || 180
+                const courseModules = (() => {
+                  try {
+                    const modulesStr = viewCert.course?.modules || matchedEnrollmentCourse?.modules
+                    return modulesStr ? JSON.parse(modulesStr) : []
+                  } catch {
+                    return []
+                  }
+                })()
+                return (
+                  <div className="bg-white rounded-lg overflow-hidden shadow-inner">
+                    <div className="overflow-x-auto">
+                      <MarksheetDocument
+                        data={{
+                          studentName: viewCert.student?.studentName || '',
+                          fatherName: studentData?.fatherName || '',
+                          courseName: viewCert.course?.courseName || '',
+                          courseGroup,
+                          duration,
+                          certificateNo: viewCert.certificateNo,
+                          accountNo: viewCert.student?.accountNo || '',
+                          issueDate: viewCert.issueDate,
+                          admissionDate: studentData?.admissionDate || '',
+                          dob: studentData?.dob || '',
+                          image: studentData?.image,
+                          modules: courseModules,
+                          result: studentData?.examResults?.filter((r: any) => (r.exam?.courseId || r.exam?.course?.id) === (viewCert.course?.id || viewCert.courseId)),
+                          moduleMarks: buildModuleMarks(
+                            courseModules,
+                            studentData?.examResults?.filter((r: any) => (r.exam?.courseId || r.exam?.course?.id) === (viewCert.course?.id || viewCert.courseId)),
+                          ),
+                        }}
+                      />
+                    </div>
                   </div>
-                </div>
-              )}
+                )
+              })()}
 
               {/* Print button (hidden on print) */}
               <div className="flex justify-end gap-2 pt-3 border-t no-print">

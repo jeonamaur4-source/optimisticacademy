@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { getSessionFromRequest } from '@/lib/auth'
 import { generateQuestionsForSubjects } from '@/lib/questionBank'
 
+export const dynamic = 'force-dynamic'
+
 // GET /api/practice-test
 // Any authenticated user. Generates a random practice test with 10 questions.
 // - Students: questions pulled from subjects of their enrolled courses.

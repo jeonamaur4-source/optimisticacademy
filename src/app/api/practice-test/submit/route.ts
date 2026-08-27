@@ -1,9 +1,10 @@
 import { NextRequest } from 'next/server'
 import { getSessionFromRequest } from '@/lib/auth'
-import { QUESTION_BANK, FALLBACK_QUESTIONS } from '@/lib/questionBank'
+import { decodeAnswerHex } from '@/lib/questionBank'
 
 // POST /api/practice-test/submit
-// Server-side grading so correct answers never reach the client until after submit.
+// Server-side grading using hex-encoded correct answer text inside the question's ID (_ANS_[hex]).
+// This completely avoids any mismatch bugs, unknown encoding errors, or stale lookups.
 //
 // Request body:
 //   {
@@ -31,22 +32,6 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Build a flat lookup of question text -> correct option text
-    // by scanning the entire QUESTION_BANK plus FALLBACK_QUESTIONS.
-    const lookup = new Map<string, string>()
-    for (const subject of Object.keys(QUESTION_BANK)) {
-      for (const q of QUESTION_BANK[subject]) {
-        if (q && q.question && Array.isArray(q.options) && typeof q.correctAnswer === 'number') {
-          lookup.set(q.question, q.options[q.correctAnswer])
-        }
-      }
-    }
-    for (const q of FALLBACK_QUESTIONS) {
-      if (q && q.question && Array.isArray(q.options) && typeof q.correctAnswer === 'number') {
-        lookup.set(q.question, q.options[q.correctAnswer])
-      }
-    }
-
     const results = questions.map((q: any) => {
       const id: string = q?.id ?? ''
       const question: string = q?.question ?? ''
@@ -55,12 +40,20 @@ export async function POST(req: NextRequest) {
       const studentAnswer: number | null =
         typeof answers?.[id] === 'number' ? Number(answers[id]) : null
 
-      // Determine the correct option text from the lookup, then locate it
-      // in the (shuffled) options array sent by the client.
-      const correctText = lookup.get(question)
+      // Extract hex string after _ANS_ from question ID
+      const match = id.match(/_ANS_([0-9a-fA-F]+)$/)
+      let correctText = ''
+      if (match && match[1]) {
+        correctText = decodeAnswerHex(match[1])
+      }
+
+      // Match correctText against options array (case-insensitive & trimmed)
       let correctAnswer = -1
-      if (correctText !== undefined) {
-        correctAnswer = options.indexOf(correctText)
+      if (correctText) {
+        const normCorrect = correctText.trim().toLowerCase()
+        correctAnswer = options.findIndex(
+          (opt) => String(opt || '').trim().toLowerCase() === normCorrect,
+        )
       }
 
       const isCorrect =

@@ -12,13 +12,19 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url)
     const studentId = searchParams.get('studentId')
     const date = searchParams.get('date')
+    const startDate = searchParams.get('startDate')
+    const endDate = searchParams.get('endDate')
 
     // Students can only view their own attendance; ignore any other studentId
     if (session.role === 'STUDENT') {
-      const where: { studentId: string; date?: string } = {
+      const where: any = {
         studentId: session.studentId as string,
       }
-      if (date) where.date = date
+      if (startDate && endDate) {
+        where.date = { gte: startDate, lte: endDate }
+      } else if (date) {
+        where.date = date
+      }
 
       const attendance = await db.attendance.findMany({
         where,
@@ -40,9 +46,13 @@ export async function GET(req: NextRequest) {
     }
 
     // Admin: apply optional filters
-    const where: { studentId?: string; date?: string } = {}
+    const where: any = {}
     if (studentId) where.studentId = studentId
-    if (date) where.date = date
+    if (startDate && endDate) {
+      where.date = { gte: startDate, lte: endDate }
+    } else if (date) {
+      where.date = date
+    }
 
     const attendance = await db.attendance.findMany({
       where,

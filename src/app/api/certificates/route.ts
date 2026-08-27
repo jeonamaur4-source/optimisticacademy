@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getSessionFromRequest } from '@/lib/auth'
 
+export const dynamic = 'force-dynamic'
+
 // POST /api/certificates/auto-generate
 // ✅ NEW: Auto-generate certificate when student completes all exams
 export async function POST(req: NextRequest) {

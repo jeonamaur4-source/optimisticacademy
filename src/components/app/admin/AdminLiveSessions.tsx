@@ -40,6 +40,7 @@ import {
   Calendar,
   User,
   Link as LinkIcon,
+  PhoneOff,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -110,6 +111,8 @@ const EMPTY_FORM: FormState = {
 export default function AdminLiveSessions() {
   const [sessions, setSessions] = useState<LiveSession[]>([])
   const [loading, setLoading] = useState(true)
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null)
+  const [activeTitle, setActiveTitle] = useState<string | null>(null)
   const [activeStatus, setActiveStatus] = useState('ALL')
 
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -120,6 +123,37 @@ export default function AdminLiveSessions() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
+
+  if (activeRoomId) {
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+          <div>
+            <h2 className="text-xl font-bold text-gray-800">{activeTitle}</h2>
+            <p className="text-xs text-gray-500">Hosting Live Session</p>
+          </div>
+          <Button
+            onClick={() => {
+              setActiveRoomId(null)
+              setActiveTitle(null)
+            }}
+            variant="destructive"
+            className="bg-red-600 hover:bg-red-700 font-semibold"
+          >
+            <PhoneOff className="w-4 h-4 mr-1.5" />
+            End Host View
+          </Button>
+        </div>
+        <div className="relative aspect-video w-full rounded-xl overflow-hidden shadow-lg border border-gray-200 bg-gray-950 min-h-[550px]">
+          <iframe
+            src={`https://meet.jit.si/OptimisticAcademy_${activeRoomId}#userInfo.displayName="Administrator/Host"`}
+            allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write; clipboard-read"
+            className="absolute inset-0 w-full h-full border-none"
+          />
+        </div>
+      </div>
+    )
+  }
 
   const copyShareLink = (roomId: string) => {
     const url = `${window.location.origin}/?join=${roomId}`
@@ -186,18 +220,20 @@ export default function AdminLiveSessions() {
   }
 
   const handleSubmit = async () => {
-    if (!form.title.trim() || !form.hostName.trim() || !form.scheduledAt) {
+    const titleVal = (form.title || '').trim()
+    const hostVal = (form.hostName || '').trim()
+    if (!titleVal || !hostVal || !form.scheduledAt) {
       toast.error('Title, host name, and scheduled time are required')
       return
     }
     setSubmitting(true)
     try {
       const payload = {
-        title: form.title.trim(),
-        description: form.description.trim() || undefined,
-        hostName: form.hostName.trim(),
+        title: titleVal,
+        description: (form.description || '').trim() || undefined,
+        hostName: hostVal,
         scheduledAt: new Date(form.scheduledAt).toISOString(),
-        meetingLink: form.meetingLink.trim() || undefined,
+        meetingLink: (form.meetingLink || '').trim() || undefined,
       }
       if (editingId) {
         await api.updateLiveSession(editingId, payload)
@@ -349,10 +385,8 @@ export default function AdminLiveSessions() {
                         <Button
                           size="sm"
                           onClick={() => {
-                            // Open Jitsi Meet room (free, provides video/audio/participant count)
-                            // Room name is based on roomId so admin and students join the same room
-                            const jitsiUrl = `https://meet.jit.si/OptimisticAcademy_${s.roomId}`
-                            window.open(jitsiUrl, '_blank', 'noopener,noreferrer')
+                            setActiveRoomId(s.roomId)
+                            setActiveTitle(s.title)
                           }}
                           className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white"
                         >
@@ -475,17 +509,12 @@ export default function AdminLiveSessions() {
                 onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })}
               />
             </div>
-            <div>
-              <Label htmlFor="ls-link">Meeting Link (Google Meet / Zoom / YouTube)</Label>
-              <Input
-                id="ls-link"
-                value={form.meetingLink}
-                onChange={(e) => setForm({ ...form, meetingLink: e.target.value })}
-                placeholder="https://meet.google.com/xxx-xxxx-xxx"
-              />
-              <p className="text-xs text-gray-400 mt-1">
-                Paste your Google Meet / Zoom / YouTube Live link here. Students will click
-                &quot;Join Session&quot; to open it in a new tab when you go LIVE.
+            <div className="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-lg p-3 text-xs text-emerald-800">
+              <strong>✓ Free Integrated Live Room Attached Automatically</strong>
+              <p className="mt-1 text-emerald-700">
+                A secure, private on-page live room is automatically configured for this session.
+                Neither you nor the students will have to open Google Meet, Zoom, or any other external app.
+                Everything runs directly inside your academy website.
               </p>
             </div>
           </div>

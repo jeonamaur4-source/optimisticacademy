@@ -134,6 +134,7 @@ export type View =
   | 'login'
   | 'signup'
   | 'verify'
+  | 'gallery'
   | 'admin-dashboard'
   | 'admin-students'
   | 'admin-student-detail'

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 
+export const dynamic = 'force-dynamic'
+
 // GET /api/verify?accountNo=xxx&certificateNo=xxx
 // ✅ FIXED: Works with QR codes and manual entry
 export async function GET(req: NextRequest) {
@@ -13,75 +15,28 @@ export async function GET(req: NextRequest) {
     const enr = searchParams.get('enr')
 
     // Get the enrollment number from any available param
-    const enrollNumber = accountNo || verify || enrollment || enr || certificateNo
+    const enrollNumber = (accountNo || verify || enrollment || enr || certificateNo || '').trim()
 
     if (!enrollNumber) {
       return NextResponse.json(
-        { error: 'Please provide accountNo or certificateNo' },
+        { error: 'Please provide an Enrollment Number or Certificate Number' },
         { status: 400 }
       )
     }
 
-    console.log('[VERIFY] Looking up:', { accountNo, verify, enrollment, enr, certificateNo, enrollNumber })
+    console.log('[VERIFY] Robust lookup for:', enrollNumber)
 
-    // Strategy 1: Try finding by accountNo first (most common)
+    let certificate: any = null
     let student: any = null
-    
-    if (accountNo || verify || enrollment || enr) {
-      try {
-        student = await db.student.findUnique({
-          where: { accountNo: enrollNumber },
-          include: {
-            user: { select: { id: true, email: true, name: true } },
-            enrollments: {
-              include: {
-                course: true
-              }
-            }
-          },
-        })
-        console.log('[VERIFY] Student by accountNo:', !!student)
-      } catch (e: any) {
-        console.log('[ERROR] Finding by accountNo:', e.message)
-      }
-    }
 
-    // Strategy 2: If not found by accountNo, try certificateNo
-    if (!student && certificateNo) {
-      try {
-        const certByNo = await db.certificate.findUnique({
-          where: { certificateNo },
-          include: {
-            student: {
-              include: {
-                user: { select: { id: true, email: true, name: true } },
-                enrollments: { include: { course: true } }
-              }
-            },
-            course: true
-          }
-        })
-        
-        if (certByNo) {
-          student = certByNo.student
-          console.log('[VERIFY] Student found via certificate')
-        }
-      } catch (e: any) {
-        console.log('[ERROR] Finding by certificateNo:', e.message)
-      }
-    }
-
-    // Strategy 3: Search certificates if still no student
-    if (!student) {
-      console.log('[VERIFY] Trying certificate search...')
-      
-      // Try to find any certificate matching the number
-      const certs = await db.certificate.findMany({
+    // 1. Try to find certificate directly by certificateNo
+    try {
+      certificate = await db.certificate.findFirst({
         where: {
-          OR: [
-            { certificateNo: enrollNumber },
-            { studentId: enrollNumber }
-          ]
+          certificateNo: {
+            equals: enrollNumber,
+            mode: 'insensitive'
+          }
         },
         include: {
           student: {
@@ -91,13 +46,73 @@ export async function GET(req: NextRequest) {
             }
           },
           course: true
-        },
-        take: 1
+        }
       })
+      if (certificate) {
+        student = certificate.student
+        console.log('[VERIFY] Found by certificateNo directly')
+      }
+    } catch (e: any) {
+      console.log('[ERROR] certificateNo direct query:', e.message)
+    }
 
-      if (certs.length > 0) {
-        student = certs[0].student
-        console.log('[VERIFY] Student found via certificate search')
+    // 2. Try to find student by accountNo (enrollment number)
+    if (!student) {
+      try {
+        student = await db.student.findFirst({
+          where: {
+            accountNo: {
+              equals: enrollNumber,
+              mode: 'insensitive'
+            }
+          },
+          include: {
+            user: { select: { id: true, email: true, name: true } },
+            enrollments: { include: { course: true } }
+          }
+        })
+        if (student) {
+          console.log('[VERIFY] Found by accountNo directly')
+          // Get latest certificate for this student
+          certificate = await db.certificate.findFirst({
+            where: { studentId: student.id },
+            include: { course: true },
+            orderBy: { createdAt: 'desc' }
+          })
+        }
+      } catch (e: any) {
+        console.log('[ERROR] accountNo query:', e.message)
+      }
+    }
+
+    // 3. Fallback: Search certificates via insensitive match of certificateNo or studentId
+    if (!student) {
+      try {
+        const certs = await db.certificate.findMany({
+          where: {
+            OR: [
+              { certificateNo: { equals: enrollNumber, mode: 'insensitive' } },
+              { studentId: enrollNumber }
+            ]
+          },
+          include: {
+            student: {
+              include: {
+                user: { select: { id: true, email: true, name: true } },
+                enrollments: { include: { course: true } }
+              }
+            },
+            course: true
+          },
+          take: 1
+        })
+        if (certs.length > 0) {
+          certificate = certs[0]
+          student = certificate.student
+          console.log('[VERIFY] Found via fallback search')
+        }
+      } catch (e: any) {
+        console.log('[ERROR] Fallback certificate search query:', e.message)
       }
     }
 
@@ -107,38 +122,13 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(
         { 
           error: 'Student/Certificate not found',
-          message: `No record found for: ${enrollNumber}`,
-          searchedWith: { accountNo, verify, enrollment, enr, certificateNo }
+          message: `No record found for: ${enrollNumber}`
         },
         { status: 404 }
       )
     }
 
-    console.log('[VERIFY] Found student:', student.accountNo, student.studentName)
-
-    // Now find certificate for this student
-    let certificate: any = null
-    
-    // If we have a specific certificateNo, use it
-    if (certificateNo) {
-      certificate = await db.certificate.findFirst({
-        where: { 
-          studentId: student.id,
-          certificateNo 
-        },
-        include: { course: true },
-        orderBy: { createdAt: 'desc' }
-      })
-    }
-
-    // Otherwise get latest certificate
-    if (!certificate) {
-      certificate = await db.certificate.findFirst({
-        where: { studentId: student.id },
-        include: { course: true },
-        orderBy: { createdAt: 'desc' }
-      })
-    }
+    console.log('[VERIFY] Success:', student.accountNo, student.studentName)
 
     if (!certificate) {
       // Return student info even without certificate
@@ -209,6 +199,7 @@ export async function GET(req: NextRequest) {
         totalMarks: r.exam?.totalMarks || 100,
         status: r.status,
         takenAt: r.takenAt,
+        answers: r.answers,
         exam: {
           id: r.exam?.id,
           title: r.exam?.title,

@@ -44,7 +44,7 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
       const url = isCert
         ? `/api/verify?cert=${encodeURIComponent(value)}`
         : `/api/verify?enroll=${encodeURIComponent(value)}`
-      const res = await fetch(url)
+      const res = await fetch(url, { cache: 'no-store' })
       const data = await res.json()
       setResult(data)
     } catch {
@@ -54,11 +54,10 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
     }
   }
 
-  // Auto-verify from URL parameter ?verify=XXX
-  // (QR codes encode the full URL with ?verify=ACCOUNT_NO or ?verify=CERT_NO)
+  // Auto-verify from URL parameter (support verify, accountNo, certificateNo, etc.)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const verifyParam = params.get('verify')
+    const verifyParam = params.get('verify') || params.get('accountNo') || params.get('certificateNo') || params.get('enrollment') || params.get('enr')
     if (verifyParam) {
       setQuery(verifyParam)
       handleVerify(verifyParam)

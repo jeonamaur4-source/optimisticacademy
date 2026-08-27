@@ -22,6 +22,7 @@ export async function apiFetch<T = any>(
     const res = await fetch(url, {
       ...options,
       signal: controller.signal,
+      cache: 'no-store',
       headers: {
         'Content-Type': 'application/json',
         ...(options?.headers || {}),
@@ -109,6 +110,8 @@ export const api = {
   },
   updateExamResultMarks: (id: string, data: any) =>
     apiFetch(`/api/exam-results/${id}/marks`, { method: 'PUT', body: JSON.stringify(data) }),
+  updateExamMarks: (data: any) =>
+    apiFetch('/api/exam-results/update-marks', { method: 'POST', body: JSON.stringify(data) }),
 
   // Certificates
   listCertificates: (params: { studentId?: string } = {}) => {
@@ -160,10 +163,12 @@ export const api = {
     apiFetch(`/api/live-sessions/${id}`, { method: 'DELETE' }),
 
   // Attendance
-  listAttendance: (params: { studentId?: string; date?: string } = {}) => {
+  listAttendance: (params: { studentId?: string; date?: string; startDate?: string; endDate?: string } = {}) => {
     const q = new URLSearchParams()
     if (params.studentId) q.set('studentId', params.studentId)
     if (params.date) q.set('date', params.date)
+    if (params.startDate) q.set('startDate', params.startDate)
+    if (params.endDate) q.set('endDate', params.endDate)
     return apiFetch<any[]>(`/api/attendance?${q.toString()}`)
   },
   createAttendance: (data: any) =>
@@ -186,7 +191,7 @@ export const api = {
     apiFetch(`/api/fee-receipts/${id}`, { method: 'DELETE' }),
 
   // Practice Tests
-  getPracticeTest: () => apiFetch<any>('/api/practice-test'),
+  getPracticeTest: () => apiFetch<any>(`/api/practice-test?t=${Date.now()}`),
   submitPracticeTest: (data: { questions: any[]; answers: Record<string, number> }) =>
     apiFetch<any>('/api/practice-test/submit', {
       method: 'POST',

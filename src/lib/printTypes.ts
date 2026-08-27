@@ -29,6 +29,7 @@ export type MarksheetData = {
   session?: string
   image?: string | null
   modules: { name: string; subjects: string[] }[]
-  moduleMarks?: Record<string, ModuleMark>
+  moduleMarks?: Record<string, ModuleMark> | any[]
+  subjectMarks?: any[]
   result?: any
 }

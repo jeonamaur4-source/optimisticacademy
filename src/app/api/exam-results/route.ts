@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getSessionFromRequest } from '@/lib/auth'
 
+export const dynamic = 'force-dynamic'
+
 // PUT /api/exam-results/update-marks
 // ✅ NEW: Admin can edit marks for students
 export async function PUT(req: NextRequest) {

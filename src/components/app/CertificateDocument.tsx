@@ -24,9 +24,7 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
       certificateNo, accountNo, issueDate, image,
     } = data
 
-    const verifyUrl = typeof window !== 'undefined'
-      ? `${window.location.origin}/?verify=${certificateNo}`
-      : `/?verify=${certificateNo}`
+    const verifyUrl = `https://optimisticacademy.vercel.app/verify?verify=${certificateNo}`
     const initials = studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
     return (
@@ -63,7 +61,7 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
               <p style={{ fontSize: '6.5pt', color: '#555', marginTop: '1mm' }}>Scan to Verify</p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <img src="/assets/logo.png" alt="Logo" style={{ width: '26mm', height: '26mm', objectFit: 'contain', position: 'relative', zIndex: 3 }} />
+              <img src="/assets/logo-final.png" alt="Logo" style={{ width: '26mm', height: '26mm', objectFit: 'contain', position: 'relative', zIndex: 3 }} />
               <p style={{ fontSize: '6pt', color: '#888', marginTop: '1mm' }}>The Optimistic Academy</p>
             </div>
             <div style={{ width: '28mm', height: '35mm', border: '1.5px solid #c0392b', borderRadius: '2px', overflow: 'hidden', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -107,15 +105,15 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
           </div>
 
           {/* Stamp LEFT + Signature RIGHT */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '3mm 15mm 3mm', background: 'transparent', position: 'relative', zIndex: 2 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '55mm' }}>
-              <p style={{ fontSize: '7.5pt', color: '#444', marginBottom: '1.5mm', fontWeight: 600 }}>Center Stamp</p>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', padding: '2mm 15mm 2mm', background: 'transparent', position: 'relative', zIndex: 2 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '50mm' }}>
+              <p style={{ fontSize: '7.5pt', color: '#444', marginBottom: '1mm', fontWeight: 600 }}>Center Stamp</p>
               <img src="/assets/stamp.png" alt="Stamp" style={{ width: '28mm', height: '28mm', objectFit: 'contain', position: 'relative', zIndex: 3 }} />
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '55mm' }}>
-              <p style={{ fontSize: '7.5pt', color: '#444', marginBottom: '1.5mm', fontWeight: 600 }}>Center Signature</p>
-              <div style={{ width: '28mm', height: '18mm' }}></div>
-              <div style={{ borderTop: '1px solid #333', marginTop: '6mm', paddingTop: '1mm', fontSize: '7.5pt', color: '#444', width: '40mm', textAlign: 'center' }}>Authorised Signatory</div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '50mm' }}>
+              <p style={{ fontSize: '7.5pt', color: '#444', marginBottom: '1mm', fontWeight: 600 }}>Center Signature</p>
+              <div style={{ width: '40mm', height: '14mm' }}></div>
+              <div style={{ borderTop: '1px solid #333', paddingTop: '1mm', fontSize: '7.5pt', color: '#444', width: '45mm', textAlign: 'center' }}>Authorised Signatory</div>
             </div>
           </div>
 
