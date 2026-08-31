@@ -22,6 +22,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <link rel="stylesheet" href="https://chatzy-kb-store.s3.amazonaws.com/icons/5ab07987-b5db-477c-82ff-1287e0883acb" />
+        <script src="https://chatzy-kb-store.s3.amazonaws.com/icons/56706cc4-b3ba-4eba-9610-f2fb07008a5c" id="0117e11d-6c24-4b7b-af55-d1214b181a12" className="chatzy_widget_script" defer></script>
+      </head>
       <body
         className="antialiased bg-background text-foreground"
         style={{ fontFamily: 'system-ui, -apple-system, sans-serif' }}
