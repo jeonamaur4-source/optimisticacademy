@@ -73,6 +73,42 @@ export function buildModuleMarks(
 /**
  * Calculates totals for marksheet
  */
+export function gradeFromPercentage(percentage: number | string): string {
+  const p = typeof percentage === 'string' ? parseFloat(percentage) : percentage
+  if (p >= 90) return 'A+'
+  if (p >= 80) return 'A'
+  if (p >= 70) return 'B+'
+  if (p >= 60) return 'B'
+  if (p >= 50) return 'C'
+  if (p >= 40) return 'D'
+  return 'F'
+}
+
+export function resultFromPercentage(percentage: number | string): string {
+  const p = typeof percentage === 'string' ? parseFloat(percentage) : percentage
+  return p >= 40 ? 'PASS' : 'FAIL'
+}
+
+export function parseModules(raw: string): { name: string; subjects: string[] }[] {
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw)
+    if (Array.isArray(parsed)) {
+      return parsed
+        .filter((m) => m && typeof m === 'object')
+        .map((m) => ({
+          name: typeof m.name === 'string' ? m.name : '',
+          subjects: Array.isArray(m.subjects)
+            ? m.subjects.filter((s: any) => typeof s === 'string')
+            : [],
+        }))
+    }
+  } catch {
+    // ignore parse errors
+  }
+  return []
+}
+
 export function calculateMarksheetTotals(subjectMarks: SubjectMark[]) {
   let totalObtained = 0
   let totalMax = 0

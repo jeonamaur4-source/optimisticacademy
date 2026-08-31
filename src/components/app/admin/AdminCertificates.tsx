@@ -338,7 +338,6 @@ export default function AdminCertificates() {
             return []
           }
         })(),
-      }),
         result: studentData?.examResults?.find((r: any) => r.exam?.courseId === viewCert.courseId),
         moduleMarks: buildModuleMarks(
           (() => {
