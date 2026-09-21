@@ -5,65 +5,78 @@
  * This function creates the subject marks array for marksheet display
  */
 export function buildModuleMarks(
-  examResults: any[] = [],
-  modules: any[] = []
+  modulesInput: any = [],
+  resultInput: any = null
 ): SubjectMark[] {
   const marks: SubjectMark[] = []
+  const modulesList = Array.isArray(modulesInput) ? modulesInput : []
 
-  // If we have exam results with scores, use them
-  if (examResults && examResults.length > 0) {
-    examResults.forEach((result, index) => {
-      const score = result.score ?? 0
-      const totalMarks = result.exam?.totalMarks ?? 100
-      
-      // Calculate theory (60%) and practical (40%) breakdown
+  // Check for manual marks inside answers
+  let manualMarks: any = null
+  if (resultInput?.answers) {
+    try {
+      const parsed = typeof resultInput.answers === 'string' ? JSON.parse(resultInput.answers) : resultInput.answers
+      manualMarks = parsed?.manualMarks || null
+    } catch {
+      manualMarks = null
+    }
+  }
+
+  if (modulesList.length > 0) {
+    modulesList.forEach((mod, modIndex) => {
+      const subjects = mod.subjects
+        ? (typeof mod.subjects === 'string' ? JSON.parse(mod.subjects) : mod.subjects)
+        : []
+
+      const mMark = manualMarks?.[mod.name] || {}
+      const theoryTotal = Number(mMark.theoryTotal) || 60
+      const theoryObtained = Number(mMark.theoryObtained) || 0
+      const practicalTotal = Number(mMark.practicalTotal) || 40
+      const practicalObtained = Number(mMark.practicalObtained) || 0
+      const totalObtained = theoryObtained + practicalObtained
+
+      if (Array.isArray(subjects) && subjects.length > 0) {
+        subjects.forEach((sub: string) => {
+          marks.push({
+            name: sub,
+            moduleName: mod.name || mod.moduleName || '',
+            theoryTotal,
+            theoryObtained,
+            practicalTotal,
+            practicalObtained,
+            totalObtained
+          })
+        })
+      } else {
+        marks.push({
+          name: mod.name || mod.moduleName || `Module ${modIndex + 1}`,
+          moduleName: '',
+          theoryTotal,
+          theoryObtained,
+          practicalTotal,
+          practicalObtained,
+          totalObtained
+        })
+      }
+    })
+  } else if (Array.isArray(resultInput) && resultInput.length > 0) {
+    resultInput.forEach((res, index) => {
+      const score = res.score ?? 0
+      const totalMarks = res.exam?.totalMarks ?? 100
       const theoryTotal = 60
       const practicalTotal = 40
-      const theoryObtained = Math.round((score / totalMarks) * theoryTotal)
-      const practicalObtained = Math.round((score / totalMarks) * practicalTotal)
+      const theoryObtained = Math.round((score / Math.max(1, totalMarks)) * theoryTotal)
+      const practicalObtained = Math.round((score / Math.max(1, totalMarks)) * practicalTotal)
 
       marks.push({
-        name: result.exam?.title || result.exam?.course?.courseName || `Subject ${index + 1}`,
-        moduleName: result.exam?.moduleName || '',
+        name: res.exam?.title || res.exam?.course?.courseName || `Subject ${index + 1}`,
+        moduleName: res.exam?.moduleName || '',
         theoryTotal,
         theoryObtained,
         practicalTotal,
         practicalObtained,
         totalObtained: score
       })
-    })
-  }
-  
-  // If we have modules but no exam results, create placeholder rows
-  else if (modules && modules.length > 0) {
-    modules.forEach((mod, modIndex) => {
-      const subjects = mod.subjects ? 
-        (typeof mod.subjects === 'string' ? JSON.parse(mod.subjects) : mod.subjects) : []
-      
-      if (Array.isArray(subjects) && subjects.length > 0) {
-        subjects.forEach((sub: string, subIndex: number) => {
-          marks.push({
-            name: sub,
-            moduleName: mod.name || mod.moduleName || '',
-            theoryTotal: 60,
-            theoryObtained: 0,
-            practicalTotal: 40,
-            practicalObtained: 0,
-            totalObtained: 0
-          })
-        })
-      } else {
-        // No subjects, just show module name
-        marks.push({
-          name: mod.name || mod.moduleName || `Module ${modIndex + 1}`,
-          moduleName: '',
-          theoryTotal: 60,
-          theoryObtained: 0,
-          practicalTotal: 40,
-          practicalObtained: 0,
-          totalObtained: 0
-        })
-      }
     })
   }
 
