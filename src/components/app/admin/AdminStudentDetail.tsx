@@ -1218,7 +1218,7 @@ export default function AdminStudentDetail() {
                   <div className="text-[10px] opacity-90">Dhanaula, Punjab</div>
                 </div>
                 <div className="text-right text-[10px] opacity-90 leading-tight">
-                  <div>Ph: 98765-43210</div>
+                  <div>Ph: 98553-99561</div>
                   <div>info@optimisticacademy.com</div>
                 </div>
               </div>

@@ -192,7 +192,7 @@ export function generateFeeReceiptHTML(data: FeeReceiptData): string {
       </div>
       <div class="header-text">
         <div class="inst-name">The Optimistic Academy</div>
-        <div class="inst-addr">${escapeHtml(academyAddress)} &middot; Ph: +91-98765-43210</div>
+        <div class="inst-addr">${escapeHtml(academyAddress)} &middot; Ph: +91-98553-99561</div>
       </div>
       <div class="header-tag">FEE RECEIPT</div>
     </div>

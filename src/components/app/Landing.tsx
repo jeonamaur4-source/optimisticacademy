@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useAppStore } from '@/lib/store'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -38,12 +38,51 @@ export default function Landing() {
     { icon: Calendar, title: 'Important Dates', color: 'bg-yellow-500', desc: 'Stay updated with exam dates, holidays, and academy events' },
   ]
 
-  const courses = [
-    { name: 'Diploma in Computer Basic Application', duration: '6 Months', fee: '₹5,000', modules: ['Computer Basics', 'MS-Office', 'Internet', 'E-Learning'] },
-    { name: 'Diploma in Accounting', duration: '6 Months', fee: '₹6,000', modules: ['Tally Prime', 'GST', 'Financial Accounting', 'Taxation'] },
-    { name: 'Diploma in Graphic Designing', duration: '3 Months', fee: '₹4,000', modules: ['Photoshop', 'Illustrator', 'CorelDRAW', 'Branding'] },
-    { name: 'Web Development Course', duration: '4 Months', fee: '₹8,000', modules: ['HTML/CSS', 'JavaScript', 'React', 'Node.js'] },
-  ]
+  const [courses, setCourses] = useState<
+    { name: string; duration: string; fee: string; modules: string[] }[]
+  >([])
+
+  useEffect(() => {
+    async function fetchCourses() {
+      try {
+        const res = await fetch('/api/courses', { cache: 'no-store' })
+        if (!res.ok) return
+        const data = await res.json()
+        const rawList = Array.isArray(data) ? data : data.courses || []
+        const formatted = rawList.map((c: any) => {
+          let subjects: string[] = []
+          try {
+            const parsedMods = typeof c.modules === 'string' ? JSON.parse(c.modules) : c.modules
+            if (Array.isArray(parsedMods)) {
+              parsedMods.forEach((m: any) => {
+                if (m && Array.isArray(m.subjects)) {
+                  subjects.push(...m.subjects)
+                } else if (m && typeof m.name === 'string') {
+                  subjects.push(m.name)
+                }
+              })
+            }
+          } catch {
+            // ignore
+          }
+
+          const durationStr = c.duration ? `${c.duration} Days` : 'N/A'
+          const feeStr = c.totalFee !== undefined ? `₹${Number(c.totalFee).toLocaleString('en-IN')}` : '₹0'
+
+          return {
+            name: c.courseName || 'Course',
+            duration: durationStr,
+            fee: feeStr,
+            modules: subjects.length > 0 ? subjects : ['General Computer Skills'],
+          }
+        })
+        setCourses(formatted)
+      } catch (err) {
+        console.error('Failed to load courses on landing:', err)
+      }
+    }
+    fetchCourses()
+  }, [])
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-orange-50 via-amber-50 to-white">
