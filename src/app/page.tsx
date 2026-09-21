@@ -31,6 +31,7 @@ import StudentFeeReceipts from '@/components/app/student/StudentFeeReceipts'
 import VerifyCertificate from '@/components/app/VerifyCertificate'
 import { Loader2, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary'
 
 type LiveSession = {
   id: string
@@ -308,7 +309,11 @@ export default function Home() {
 
   return (
     <>
-      <AppShell>{renderView()}</AppShell>
+      <AppShell>
+        <ErrorBoundary key={view}>
+          {renderView()}
+        </ErrorBoundary>
+      </AppShell>
       {joinRoomId && user && (
         <AutoJoinHandler
           roomId={joinRoomId}
