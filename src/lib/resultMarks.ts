@@ -122,29 +122,45 @@ export function parseModules(raw: string): { name: string; subjects: string[] }[
   return []
 }
 
-export function calculateMarksheetTotals(subjectMarks: SubjectMark[]) {
+export function calculateMarksheetTotals(inputMarks: any) {
   let totalObtained = 0
   let totalMax = 0
 
-  subjectMarks.forEach(mark => {
-    totalObtained += mark.totalObtained ?? 0
-    totalMax += (mark.theoryTotal ?? 60) + (mark.practicalTotal ?? 40)
+  let markList: any[] = []
+  if (Array.isArray(inputMarks)) {
+    markList = inputMarks
+  } else if (inputMarks && typeof inputMarks === 'object') {
+    markList = Object.values(inputMarks)
+  }
+
+  markList.forEach((mark: any) => {
+    if (!mark || typeof mark !== 'object') return
+    const tt = Number(mark.theoryTotal) || 0
+    const pt = Number(mark.practicalTotal) || 0
+    const to = mark.theoryObtained !== undefined ? Number(mark.theoryObtained) : 0
+    const po = mark.practicalObtained !== undefined ? Number(mark.practicalObtained) : 0
+
+    totalMax += (tt || 60) + (pt || 40)
+    totalObtained += mark.totalObtained !== undefined ? Number(mark.totalObtained) : (to + po)
   })
 
-  const percentage = totalMax > 0 ? ((totalObtained / totalMax) * 100).toFixed(1) : '0'
+  const pNum = totalMax > 0 ? (totalObtained / totalMax) * 100 : 0
+  const percentage = Number(pNum.toFixed(1))
   
   let grade = '-'
-  if (parseFloat(percentage) >= 90) grade = 'A+'
-  else if (parseFloat(percentage) >= 80) grade = 'A'
-  else if (parseFloat(percentage) >= 70) grade = 'B+'
-  else if (parseFloat(percentage) >= 60) grade = 'B'
-  else if (parseFloat(percentage) >= 50) grade = 'C'
-  else if (parseFloat(percentage) >= 40) grade = 'D'
+  if (pNum >= 90) grade = 'A+'
+  else if (pNum >= 80) grade = 'A'
+  else if (pNum >= 70) grade = 'B+'
+  else if (pNum >= 60) grade = 'B'
+  else if (pNum >= 50) grade = 'C'
+  else if (pNum >= 40) grade = 'D'
   else grade = 'F'
 
-  const result = parseFloat(percentage) >= 40 ? 'PASS' : 'FAIL'
+  const result = pNum >= 40 ? 'PASS' : 'FAIL'
 
   return {
+    total: totalMax,
+    obtained: totalObtained,
     totalObtained,
     totalMax,
     percentage,
