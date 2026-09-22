@@ -3,11 +3,12 @@ import { db } from '@/lib/db'
 import { getSessionFromRequest } from '@/lib/auth'
 
 // GET /api/courses - any authenticated user
+export const dynamic = 'force-dynamic'
+
 export async function GET(req: NextRequest) {
   try {
     const session = await getSessionFromRequest(req)
-    if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
-
+    // Allow public access so landing page can view active course offerings without logging in
     const courses = await db.course.findMany({
       orderBy: { courseName: 'asc' },
       include: {
