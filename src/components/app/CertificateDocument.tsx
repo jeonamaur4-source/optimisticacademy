@@ -30,8 +30,8 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
     const initials = studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
     return (
-      <div ref={ref} className="print-area" style={{ padding: '4mm', fontFamily: 'Arial, sans-serif', backgroundImage: 'url(/assets/cert-background.png)', backgroundSize: '100% 100%', backgroundRepeat: 'no-repeat', backgroundPosition: 'center', width: '210mm', height: '297mm', overflow: 'hidden' }}>
-        <div style={{ border: '2px solid #1a1a1a', height: '289mm', display: 'flex', flexDirection: 'column', background: 'transparent', position: 'relative', zIndex: 1 }}>
+      <div ref={ref} className="print-area" style={{ padding: '4mm', fontFamily: 'Arial, sans-serif', backgroundImage: 'url(/assets/cert-background.png)', backgroundSize: '100% 100%', backgroundRepeat: 'no-repeat', backgroundPosition: 'center', width: '297mm', height: '210mm', overflow: 'hidden' }}>
+        <div style={{ border: '2px solid #1a1a1a', height: '202mm', display: 'flex', flexDirection: 'column', background: 'transparent', position: 'relative', zIndex: 1 }}>
 
           {/* Orange Header */}
           <div style={{ background: 'linear-gradient(180deg, #e8650f, #d54a08)', padding: '4mm 6mm 3mm', textAlign: 'center', color: '#fff' }}>

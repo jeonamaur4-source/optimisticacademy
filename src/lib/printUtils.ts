@@ -50,12 +50,12 @@ export function generateCertificateHTML(data: CertificateData): string {
 <meta charset="UTF-8">
 <title>Certificate - ${data.studentName}</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
+  @page { size: A4 landscape; margin: 0; }
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-  html, body { width: 210mm; height: 297mm; overflow: hidden; }
+  html, body { width: 297mm; height: 210mm; overflow: hidden; }
   body { font-family: Arial, 'Helvetica', sans-serif; }
   .cert-page {
-    width: 210mm; height: 297mm; padding: 4mm;
+    width: 297mm; height: 210mm; padding: 4mm;
     background-image: url('${bgSrc}');
     background-size: 100% 100%;
     background-repeat: no-repeat;
@@ -65,7 +65,7 @@ export function generateCertificateHTML(data: CertificateData): string {
   }
   .cert-border {
     border: 2px solid #1a1a1a;
-    height: 289mm;
+    height: 202mm;
     display: flex; flex-direction: column;
     position: relative;
     z-index: 1;
