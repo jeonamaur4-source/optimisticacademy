@@ -63,7 +63,7 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
               <p style={{ fontSize: '6.5pt', color: '#555', marginTop: '1mm' }}>Scan to Verify</p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <img src="/assets/logo.png" alt="Logo" style={{ width: '26mm', height: '26mm', objectFit: 'contain', position: 'relative', zIndex: 3 }} />
+              <img src="/assets/logo-final.png" alt="Logo" style={{ width: '26mm', height: '26mm', objectFit: 'contain', position: 'relative', zIndex: 3 }} />
               <p style={{ fontSize: '6pt', color: '#888', marginTop: '1mm' }}>The Optimistic Academy</p>
             </div>
             <div style={{ width: '28mm', height: '35mm', border: '1.5px solid #c0392b', borderRadius: '2px', overflow: 'hidden', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -107,15 +107,15 @@ export const CertificateDocument = forwardRef<HTMLDivElement, { data: Certificat
           </div>
 
           {/* Stamp LEFT + Signature RIGHT */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '3mm 15mm 3mm', background: 'transparent', position: 'relative', zIndex: 2 }}>
+          <div style={{ display: 'flex', justify: 'space-between', alignItems: 'flex-end', padding: '1mm 15mm 2mm', background: 'transparent', position: 'relative', zIndex: 2, marginTop: 'auto' }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '55mm' }}>
-              <p style={{ fontSize: '7.5pt', color: '#444', marginBottom: '1.5mm', fontWeight: 600 }}>Center Stamp</p>
+              <p style={{ fontSize: '7.5pt', color: '#444', marginBottom: '1mm', fontWeight: 600 }}>Center Stamp</p>
               <img src="/assets/stamp.png" alt="Stamp" style={{ width: '28mm', height: '28mm', objectFit: 'contain', position: 'relative', zIndex: 3 }} />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '55mm' }}>
-              <p style={{ fontSize: '7.5pt', color: '#444', marginBottom: '1.5mm', fontWeight: 600 }}>Center Signature</p>
-              <div style={{ width: '28mm', height: '18mm' }}></div>
-              <div style={{ borderTop: '1px solid #333', marginTop: '6mm', paddingTop: '1mm', fontSize: '7.5pt', color: '#444', width: '40mm', textAlign: 'center' }}>Authorised Signatory</div>
+              <p style={{ fontSize: '7.5pt', color: '#444', marginBottom: '1mm', fontWeight: 600 }}>Center Signature</p>
+              <div style={{ width: '28mm', height: '12mm' }}></div>
+              <div style={{ borderTop: '1px solid #333', marginTop: '2mm', paddingTop: '1mm', fontSize: '7.5pt', color: '#444', width: '40mm', textAlign: 'center' }}>Authorised Signatory</div>
             </div>
           </div>
 

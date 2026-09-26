@@ -316,14 +316,15 @@ export function generateMarksheetHTML(data: MarksheetData): string {
   const grade = totals.grade
   const result = totals.result
 
+  const stampSrc = `${base}${STAMP_URL}`
   const rows = data.modules.length > 0 ? data.modules.map((module, index) => {
     const m = moduleMarks[module.name] || { theoryTotal: 0, theoryObtained: 0, practicalTotal: 0, practicalObtained: 0 }
     return `<tr>
       <td>${index + 1}</td>
-      <td style="text-align:left"><b>${module.name}</b>${module.subjects.length ? ` (${module.subjects.join(', ')})` : ''}</td>
-      <td>${m.theoryTotal}</td><td>${m.theoryObtained}</td>
-      <td>${m.practicalTotal}</td><td>${m.practicalObtained}</td>
-      <td>${m.theoryTotal + m.practicalTotal}</td><td>${m.theoryObtained + m.practicalObtained}</td>
+      <td style="text-align:left"><b>${module.name}</b>${module.subjects && module.subjects.length ? ` (${module.subjects.join(', ')})` : ''}</td>
+      <td>${m.theoryTotal ?? 60}</td><td>${m.theoryObtained ?? 0}</td>
+      <td>${m.practicalTotal ?? 40}</td><td>${m.practicalObtained ?? 0}</td>
+      <td>${(m.theoryTotal ?? 60) + (m.practicalTotal ?? 40)}</td><td>${(m.theoryObtained ?? 0) + (m.practicalObtained ?? 0)}</td>
     </tr>`
   }).join('') : `<tr><td colspan="8">No modules defined</td></tr>`
 
@@ -339,7 +340,7 @@ export function generateMarksheetHTML(data: MarksheetData): string {
 <div class="center"><p><b>Center Name:</b> The Optimistic Academy</p><p><b>Address:</b> Near Leaf Store, Bangehar Patti Road, Dhanaula, Punjab, 148105</p><p><b>Course Name:</b> ${data.courseName}</p></div>
 <div class="marks"><h3>Statement Of Marks</h3><table><thead><tr><th>S.No</th><th style="text-align:left">Module (Subjects)</th><th colspan="2">Theory</th><th colspan="2">Practical</th><th colspan="2">Total</th></tr><tr><th></th><th></th><th>Max</th><th>Obt.</th><th>Max</th><th>Obt.</th><th>Max</th><th>Obt.</th></tr></thead><tbody>${rows}<tr class="total"><td colspan="2">GRAND TOTAL</td><td>${totals.theoryTotal}</td><td>${totals.theoryObtained}</td><td>${totals.practicalTotal}</td><td>${totals.practicalObtained}</td><td>${totals.total}</td><td>${totals.obtained}</td></tr></tbody></table></div>
 <div class="result"><div>Percentage<strong>${totals.percentage.toFixed(2)}%</strong></div><div>Grade<strong>${grade}</strong></div><div>Result<strong>${result}</strong></div><div>Obtained<strong>${totals.obtained}/${totals.total}</strong></div></div>
-<div class="sign"><div class="line" style="width:45mm">Student Signature</div><div class="auth">AUTHORIZED SIGNATORY<div class="line" style="width:55mm">The Optimistic Academy</div></div></div>
+<div class="sign"><div style="display:flex;flex-direction:column;align-items:center;"><span style="font-size:7.5pt;margin-bottom:1mm;font-weight:600;color:#444">Center Stamp</span><img src="${stampSrc}" style="width:28mm;height:28mm;object-fit:contain" alt="Stamp"></div><div class="auth">CENTER SIGNATURE<div class="line" style="width:50mm">Authorised Signatory</div></div></div>
 </div></div></body></html>`
 }
 

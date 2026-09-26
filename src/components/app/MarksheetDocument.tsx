@@ -29,111 +29,55 @@ type MarksheetData = {
   subjectMarks?: SubjectMark[]
 }
 
+import { buildModuleMarks, calculateMarksheetTotals } from '@/lib/resultMarks'
+
 export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetData }>(
   function MarksheetDocument({ data }, ref) {
     const {
       studentName, fatherName, courseName, courseGroup, duration,
-      certificateNo, accountNo, issueDate, admissionDate, dob, session = '2025-2026', image, modules, subjectMarks,
-    } = data
+      certificateNo, accountNo, issueDate, admissionDate, dob, session = '2025-2026', image, modules = [], subjectMarks, result: examResult, moduleMarks: rawModuleMarks,
+    } = data as any
 
-    // ✅ FIXED: Build proper subject rows with REAL marks from database
-    const subjectRows: { 
-      sno: number; 
-      subject: string; 
-      theoryTotal: number;
-      theoryObt: number | string;
-      practicalTotal: number;
-      practicalObt: number | string;
-      total: number | string;
-      percentage?: number;
-    }[] = []
+    const resolvedMarks = subjectMarks && subjectMarks.length > 0
+      ? subjectMarks
+      : buildModuleMarks(modules, rawModuleMarks || examResult)
 
-    // PRIORITY 1: Use actual exam marks (subjectMarks)
-    if (subjectMarks && subjectMarks.length > 0) {
-      console.log('[MARKSHEET] Using subjectMarks:', subjectMarks)
-      
-      subjectMarks.forEach((mark, i) => {
-        const theoryObt = mark.theoryObtained ?? 0
-        const theoryTotal = mark.theoryTotal ?? 60
-        const practicalObt = mark.practicalObtained ?? 0
-        const practicalTotal = mark.practicalTotal ?? 40
-        const total = mark.totalObtained ?? (theoryObt + practicalObt)
-        
-        // Format: "Subject Name (Module Name)"
-        const displayName = mark.moduleName 
-          ? `${mark.name} (${mark.moduleName})` 
-          : mark.name
-        
-        subjectRows.push({
-          sno: i + 1,
-          subject: displayName,
-          theoryTotal: theoryTotal || 60,
-          theoryObt: theoryObt > 0 ? Math.round(theoryObt) : '-',
-          practicalTotal: practicalTotal || 40,
-          practicalObt: practicalObt > 0 ? Math.round(practicalObt) : '-',
-          total: total > 0 ? Math.round(total) : '-',
-          percentage: total > 0 ? (total / (theoryTotal + practicalTotal)) * 100 : 0,
-        })
-      })
-    }
-    // PRIORITY 2: Use module structure (from course)
-    else if (modules && modules.length > 0) {
-      console.log('[MARKSHEET] Using modules:', modules)
-      
-      let sno = 1
-      modules.forEach((mod) => {
-        if (mod.subjects && mod.subjects.length > 0) {
-          mod.subjects.forEach((sub) => {
-            // Format: "Subject (Module)"
-            const displayName = typeof sub === 'string' ? `${sub} (${mod.name})` : sub
-            subjectRows.push({
-              sno: sno++,
-              subject: displayName,
-              theoryTotal: 60,
-              theoryObt: '-',
-              practicalTotal: 40,
-              practicalObt: '-',
-              total: '-',
-            })
-          })
-        }
-      })
-      
-      // Fallback if no subjects in modules
-      if (subjectRows.length === 0) {
-        subjectRows.push({
-          sno: 1,
-          subject: `${courseName} - Final Examination`,
-          theoryTotal: 100,
-          theoryObt: '-',
-          practicalTotal: 0,
-          practicalObt: '-',
-          total: '-',
-        })
+    const totals = calculateMarksheetTotals(resolvedMarks)
+    const grandTotal = totals.obtained ?? totals.totalObtained ?? 0
+    const maxTotal = totals.total ?? totals.totalMax ?? 100
+    const percentage = totals.percentage
+    const grade = totals.grade || '-'
+    const result = totals.result || '-'
+
+    const subjectRows = resolvedMarks.map((m: any, idx: number) => {
+      const tt = m.theoryTotal ?? 60
+      const pt = m.practicalTotal ?? 40
+      const to = m.theoryObtained ?? 0
+      const po = m.practicalObtained ?? 0
+      const tot = m.totalObtained ?? (to + po)
+
+      return {
+        sno: idx + 1,
+        subject: m.moduleName ? `${m.name} (${m.moduleName})` : m.name,
+        theoryTotal: tt,
+        theoryObt: to > 0 || (rawModuleMarks || examResult) ? to : '-',
+        practicalTotal: pt,
+        practicalObt: po > 0 || (rawModuleMarks || examResult) ? po : '-',
+        total: tot > 0 || (rawModuleMarks || examResult) ? tot : '-',
       }
-    }
-    // PRIORITY 3: Final fallback
-    else {
-      console.log('[MARKSHEET] Using fallback')
+    })
+
+    if (subjectRows.length === 0) {
       subjectRows.push({
         sno: 1,
         subject: `${courseName} - Final Examination`,
-        theoryTotal: 100,
+        theoryTotal: 60,
         theoryObt: '-',
-        practicalTotal: 0,
+        practicalTotal: 40,
         practicalObt: '-',
         total: '-',
       })
     }
-
-    // Calculate totals
-    const grandTotal = subjectRows.reduce((sum, r) => sum + (typeof r.total === 'number' ? r.total : 0), 0)
-    const maxTotal = subjectRows.reduce((sum, r) => sum + (r.theoryTotal + r.practicalTotal), 0) || 100
-    const percentage = maxTotal > 0 && grandTotal > 0 ? Math.round((grandTotal / maxTotal) * 100) : 0
-    const grade = grandTotal > 0 ? (
-      percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B+' : percentage >= 60 ? 'B' : percentage >= 50 ? 'C' : 'D'
-    ) : '-'
-    const result = grandTotal > 0 ? (percentage >= 40 ? 'PASS' : 'FAIL') : '-'
     const initials = studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
     console.log('[MARKSHEET] Calculated:', { grandTotal, maxTotal, percentage, grade, result })
@@ -222,20 +166,7 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             
             {/* Logo */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <div style={{ 
-                width: '28mm', 
-                height: '28mm', 
-                borderRadius: '50%', 
-                background: '#1a1a1a', 
-                display: 'flex', 
-                flexDirection: 'column', 
-                alignItems: 'center', 
-                justifyContent: 'center',
-                padding: '2mm'
-              }}>
-                <span style={{ fontSize: '10pt', fontWeight: 'bold', color: '#f0a500' }}>Optimistic</span>
-                <span style={{ fontSize: '7pt', color: '#fff' }}>ACADEMY</span>
-              </div>
+              <img src="/assets/logo-final.png" alt="Logo" style={{ width: '28mm', height: '28mm', objectFit: 'contain' }} />
               <p style={{ fontSize: '6pt', color: '#888', marginTop: '1mm' }}>The Optimistic Academy</p>
             </div>
             
@@ -432,34 +363,23 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             display: 'flex', 
             justifyContent: 'space-between', 
             alignItems: 'flex-end', 
-            padding: '4mm 20mm 3mm',
+            padding: '2mm 20mm 2mm',
             marginTop: 'auto'
           }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '2mm' }}>Center Stamp</p>
-              <div style={{ 
-                width: '35mm', 
-                height: '35mm', 
-                border: '2px dashed #999',
-                borderRadius: '50%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                opacity: 0.6
-              }}>
-                <span style={{ fontSize: '7pt', color: '#999', textAlign: 'center' }}>STAMP</span>
-              </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '50mm' }}>
+              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '1.5mm', fontWeight: 600 }}>Center Stamp</p>
+              <img src="/assets/stamp.png" alt="Stamp" style={{ width: '28mm', height: '28mm', objectFit: 'contain' }} />
             </div>
             
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '2mm' }}>Center Signature</p>
-              <div style={{ width: '45mm', height: '20mm' }}></div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '50mm' }}>
+              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '1.5mm', fontWeight: 600 }}>Center Signature</p>
+              <div style={{ width: '35mm', height: '12mm' }}></div>
               <div style={{ 
                 borderTop: '1px solid #333', 
                 paddingTop: '1mm', 
                 fontSize: '8pt', 
-                color: '#555', 
-                width: '50mm', 
+                color: '#444',
+                width: '45mm',
                 textAlign: 'center' 
               }}>
                 Authorised Signatory
