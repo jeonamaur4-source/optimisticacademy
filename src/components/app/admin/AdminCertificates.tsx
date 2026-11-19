@@ -8,13 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { toast } from 'sonner'
 import { Award, Eye, FileText, Hash, Pencil, Plus, Printer, Search, Trash2 } from 'lucide-react'
 import { CertificateDocument } from '@/components/app/CertificateDocument'
@@ -37,6 +31,22 @@ type Certificate = {
 const GRADES = ['A+', 'A', 'B+', 'B', 'C']
 const STATUSES = ['ISSUED', 'REVOKED']
 const todayStr = () => new Date().toISOString().slice(0, 10)
+
+// The standalone print HTML is separate from the React preview, so apply
+// certificate-only page sizing and remove its badge strip here. Marksheet HTML
+// is not passed through this function and remains portrait/unchanged.
+function prepareLandscapeCertificate(html: string): string {
+  const landscapeStyles = `
+    @page { size: A4 landscape !important; margin: 0 !important; }
+    html, body { width: 297mm !important; height: 210mm !important; overflow: hidden !important; }
+    .cert-page { width: 297mm !important; height: 210mm !important; }
+    .cert-border { height: 202mm !important; }
+    .cert-feature-badges { display: none !important; }
+  `
+  return html
+    .replace('</style>', `${landscapeStyles}</style>`)
+    .replace(/\s*<div class="cert-feature-badges">[\s\S]*?<\/div>/, '')
+}
 
 export default function AdminCertificates() {
   const [certs, setCerts] = useState<Certificate[]>([])
@@ -205,7 +215,8 @@ export default function AdminCertificates() {
     }
 
     if (viewMode === 'certificate') {
-      printHTML(generateCertificateHTML({ ...commonData, grade: viewCert.grade }))
+      const certificateHtml = generateCertificateHTML({ ...commonData, grade: viewCert.grade })
+      printHTML(prepareLandscapeCertificate(certificateHtml))
       return
     }
 
