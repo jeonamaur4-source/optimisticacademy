@@ -39,10 +39,10 @@ export default function Landing() {
   ]
 
   const courses = [
-    { name: 'Diploma in Computer Basic Application', duration: '6 Months', fee: '₹5,000', modules: ['Computer Basics', 'MS-Office', 'Internet', 'E-Learning'] },
-    { name: 'Diploma in Accounting', duration: '6 Months', fee: '₹6,000', modules: ['Tally Prime', 'GST', 'Financial Accounting', 'Taxation'] },
-    { name: 'Diploma in Graphic Designing', duration: '3 Months', fee: '₹4,000', modules: ['Photoshop', 'Illustrator', 'CorelDRAW', 'Branding'] },
-    { name: 'Web Development Course', duration: '4 Months', fee: '₹8,000', modules: ['HTML/CSS', 'JavaScript', 'React', 'Node.js'] },
+    { name: 'Diploma in Computer Basic Application', duration: '6 Months', modules: ['Computer Basics', 'MS-Office', 'Internet', 'E-Learning'] },
+    { name: 'Diploma in Accounting', duration: '6 Months', modules: ['Tally Prime', 'GST', 'Financial Accounting', 'Taxation'] },
+    { name: 'Diploma in Graphic Designing', duration: '3 Months', modules: ['Photoshop', 'Illustrator', 'CorelDRAW', 'Branding'] },
+    { name: 'Web Development Course', duration: '4 Months', modules: ['HTML/CSS', 'JavaScript', 'React', 'Node.js'] },
   ]
 
   return (
@@ -254,11 +254,7 @@ export default function Landing() {
                       </span>
                     ))}
                   </div>
-                  <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-                    <div>
-                      <span className="text-xs text-gray-500">Course Fee</span>
-                      <div className="text-2xl font-bold text-orange-600">{c.fee}</div>
-                    </div>
+                  <div className="flex items-center justify-end pt-4 border-t border-gray-100">
                     <Button
                       onClick={() => setView('login')}
                       size="sm"
