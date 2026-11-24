@@ -6,8 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { GraduationCap, ArrowLeft, Eye, EyeOff, User, Lock, Mail, AlertCircle } from 'lucide-react'
+import { GraduationCap, ArrowLeft, Eye, EyeOff, Lock, Mail, AlertCircle } from 'lucide-react'
 import { toast } from 'sonner'
+
+const MAX_PHOTO_SIZE = 2 * 1024 * 1024
+const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 export default function Signup() {
   const setView = useAppStore((s) => s.setView)
@@ -17,6 +20,8 @@ export default function Signup() {
   const [role, setRole] = useState<'STUDENT' | 'TEACHER'>('STUDENT')
   const [fatherName, setFatherName] = useState('')
   const [mobile, setMobile] = useState('')
+  const [aadhaar, setAadhaar] = useState('')
+  const [photo, setPhoto] = useState<File | null>(null)
   const [showPwd, setShowPwd] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -27,12 +32,34 @@ export default function Signup() {
     if (!name.trim()) { setError('Name is required'); return }
     if (!email.trim()) { setError('Email is required'); return }
     if (password.length < 4) { setError('Password must be at least 4 characters'); return }
+    if (role === 'STUDENT' && aadhaar.trim() && !/^\d{12}$/.test(aadhaar.trim())) {
+      setError('Aadhaar number must be 12 digits')
+      return
+    }
+
     setLoading(true)
     try {
+      const image = photo
+        ? await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read photo'))
+            reader.onerror = () => reject(new Error('Could not read photo'))
+            reader.readAsDataURL(photo)
+          })
+        : ''
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password, role, mobile, fatherName }),
+        body: JSON.stringify({
+          name,
+          email,
+          password,
+          role,
+          mobile,
+          fatherName,
+          aadhaar: role === 'STUDENT' ? aadhaar.trim() : '',
+          image: role === 'STUDENT' ? image : '',
+        }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -46,6 +73,25 @@ export default function Signup() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const handlePhotoChange = (file?: File) => {
+    setError('')
+    if (!file) {
+      setPhoto(null)
+      return
+    }
+    if (!ALLOWED_PHOTO_TYPES.includes(file.type)) {
+      setPhoto(null)
+      setError('Photo must be a JPG, PNG, or WebP image')
+      return
+    }
+    if (file.size > MAX_PHOTO_SIZE) {
+      setPhoto(null)
+      setError('Photo must be 2 MB or smaller')
+      return
+    }
+    setPhoto(file)
   }
 
   return (
@@ -132,7 +178,7 @@ export default function Signup() {
               {role === 'STUDENT' && (
                 <>
                   <div className="space-y-2">
-                    <Label className="text-gray-700 font-medium">Father's Name</Label>
+                    <Label className="text-gray-700 font-medium">Father&apos;s Name</Label>
                     <Input
                       value={fatherName}
                       onChange={(e) => setFatherName(e.target.value)}
@@ -147,6 +193,30 @@ export default function Signup() {
                       onChange={(e) => setMobile(e.target.value)}
                       placeholder="Enter your mobile number"
                     />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="aadhaar" className="text-gray-700 font-medium">Aadhaar Number (Optional)</Label>
+                    <Input
+                      id="aadhaar"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={12}
+                      value={aadhaar}
+                      onChange={(e) => setAadhaar(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                      placeholder="Enter 12-digit Aadhaar number"
+                    />
+                    <p className="text-xs text-gray-500">You can leave this blank if you don&apos;t want to provide it.</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="student-photo" className="text-gray-700 font-medium">Student Photo (Optional)</Label>
+                    <Input
+                      id="student-photo"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => handlePhotoChange(e.target.files?.[0])}
+                    />
+                    <p className="text-xs text-gray-500">JPG, PNG, or WebP; maximum 2 MB. Optional.</p>
                   </div>
                 </>
               )}
