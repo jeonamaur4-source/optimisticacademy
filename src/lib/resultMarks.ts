@@ -94,18 +94,24 @@ export function buildModuleMarks(
     }
   }
 
-  // Older results may lack per-module metadata; retain their score rather than inventing marks.
+  // Older exam results may only have a score (and no per-question answers).
+  // Use that score to populate the marksheet instead of leaving every module blank.
+  const hasRecordedScore = result?.score !== null && result?.score !== undefined
   if (
-    gradedAnswers.length > 0 &&
+    hasRecordedScore &&
     modules.length > 0 &&
     Object.values(output).every((mark) => mark.theoryTotal === 0 && mark.practicalTotal === 0)
   ) {
-    const total = n(result?.score)
-    const perModule = total / modules.length
+    const score = Math.max(0, n(result.score))
+    const examTotal = Math.max(0, n(result.exam?.totalMarks, 100)) || 100
+    const percentage = Math.min(100, (score / examTotal) * 100)
+
+    // Per-module detail is not available in legacy results. Show the recorded
+    // percentage consistently for each module rather than fabricating a split.
     for (const module of modules) {
       output[module.name] = {
         theoryTotal: 100,
-        theoryObtained: Math.round(perModule),
+        theoryObtained: Math.round(percentage),
         practicalTotal: 0,
         practicalObtained: 0,
       }
