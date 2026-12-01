@@ -94,8 +94,7 @@ export function buildModuleMarks(
     }
   }
 
-  // Older exam results may only have a score (and no per-question answers).
-  // Use that score to populate the marksheet instead of leaving every module blank.
+  // Preserve legacy exam scores when per-question/per-module metadata is unavailable.
   const hasRecordedScore = result?.score !== null && result?.score !== undefined
   if (
     hasRecordedScore &&
@@ -106,8 +105,6 @@ export function buildModuleMarks(
     const examTotal = Math.max(0, n(result.exam?.totalMarks, 100)) || 100
     const percentage = Math.min(100, (score / examTotal) * 100)
 
-    // Per-module detail is not available in legacy results. Show the recorded
-    // percentage consistently for each module rather than fabricating a split.
     for (const module of modules) {
       output[module.name] = {
         theoryTotal: 100,
