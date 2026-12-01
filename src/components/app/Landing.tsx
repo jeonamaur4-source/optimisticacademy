@@ -1,7 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAppStore } from '@/lib/store'
+import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -28,6 +29,61 @@ import {
 export default function Landing() {
   const setView = useAppStore((s) => s.setView)
   const [mobileMenu, setMobileMenu] = useState(false)
+  const [courses, setCourses] = useState<any[]>([
+    { name: 'Diploma in Computer Basic Application', duration: '6 Months', modules: ['Computer Basics', 'MS-Office', 'Internet', 'E-Learning'] },
+    { name: 'Diploma in Accounting', duration: '6 Months', modules: ['Tally Prime', 'GST', 'Financial Accounting', 'Taxation'] },
+    { name: 'Diploma in Graphic Designing', duration: '3 Months', modules: ['Photoshop', 'Illustrator', 'CorelDRAW', 'Branding'] },
+    { name: 'Web Development Course', duration: '4 Months', modules: ['HTML/CSS', 'JavaScript', 'React', 'Node.js'] },
+  ])
+
+  useEffect(() => {
+    let cancelled = false
+
+    api.listCourses()
+      .then((res: any) => {
+        if (cancelled) return
+        const records = Array.isArray(res) ? res : res?.courses || []
+        if (!records.length) return
+
+        const liveCourses = records.map((course: any) => {
+          let modules: string[] = []
+          try {
+            const parsed = typeof course.modules === 'string'
+              ? JSON.parse(course.modules)
+              : course.modules
+            if (Array.isArray(parsed)) {
+              modules = parsed.flatMap((module: any) =>
+                Array.isArray(module?.subjects)
+                  ? module.subjects.map((subject: any) => String(subject))
+                  : [],
+              ).filter(Boolean)
+            }
+          } catch {
+            modules = []
+          }
+
+          const durationDays = Number(course.duration) || 0
+          const durationLabel = durationDays
+            ? `${Math.max(1, Math.round(durationDays / 30))} Months`
+            : 'Course Duration'
+
+          return {
+            name: course.courseName || 'Course',
+            duration: durationLabel,
+            modules,
+          }
+        })
+
+        setCourses(liveCourses)
+      })
+      .catch(() => {
+        // Keep the existing homepage course cards if courses cannot be loaded.
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const features = [
     { icon: Users, title: 'Student Management', color: 'bg-amber-500', desc: 'Complete student records, profiles, and ID cards management system' },
@@ -36,13 +92,6 @@ export default function Landing() {
     { icon: Video, title: 'Online Videos', color: 'bg-sky-500', desc: 'Access recorded video lectures and course materials anytime' },
     { icon: Wifi, title: 'Live Sessions', color: 'bg-violet-500', desc: 'Join live interactive classes with our expert instructors' },
     { icon: Calendar, title: 'Important Dates', color: 'bg-yellow-500', desc: 'Stay updated with exam dates, holidays, and academy events' },
-  ]
-
-  const courses = [
-    { name: 'Diploma in Computer Basic Application', duration: '6 Months', modules: ['Computer Basics', 'MS-Office', 'Internet', 'E-Learning'] },
-    { name: 'Diploma in Accounting', duration: '6 Months', modules: ['Tally Prime', 'GST', 'Financial Accounting', 'Taxation'] },
-    { name: 'Diploma in Graphic Designing', duration: '3 Months', modules: ['Photoshop', 'Illustrator', 'CorelDRAW', 'Branding'] },
-    { name: 'Web Development Course', duration: '4 Months', modules: ['HTML/CSS', 'JavaScript', 'React', 'Node.js'] },
   ]
 
   return (
@@ -199,7 +248,7 @@ export default function Landing() {
       {/* Features Section */}
       <section id="features" className="py-16 px-4 bg-white">
         <div className="container mx-auto">
-          <div className="text-center mb-12">
+          <div class="text-center mb-12">
             <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-3">
               Everything You Need to <span className="text-orange-600">Succeed</span>
             </h2>
@@ -237,20 +286,20 @@ export default function Landing() {
           </div>
 
           <div className="grid sm:grid-cols-2 gap-6">
-            {courses.map((c, i) => (
+            {courses.map((course: any, i: number) => (
               <Card key={i} className="border-0 shadow-md hover:shadow-xl transition-all overflow-hidden">
                 <div className="h-2 bg-gradient-to-r from-orange-500 to-amber-600" />
                 <CardContent className="p-6">
                   <div className="flex items-start justify-between mb-4">
-                    <h3 className="text-xl font-bold text-gray-800 pr-4">{c.name}</h3>
+                    <h3 className="text-xl font-bold text-gray-800 pr-4">{course.name}</h3>
                     <span className="px-3 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-bold whitespace-nowrap">
-                      {c.duration}
+                      {course.duration}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-2 mb-4">
-                    {c.modules.map((m, j) => (
+                    {(course.modules || []).map((module: string, j: number) => (
                       <span key={j} className="px-2.5 py-1 rounded-md bg-gray-100 text-gray-700 text-xs font-medium">
-                        {m}
+                        {module}
                       </span>
                     ))}
                   </div>
