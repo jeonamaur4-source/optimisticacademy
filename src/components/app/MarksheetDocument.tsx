@@ -41,18 +41,22 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
         height: '297mm',
         padding: '4mm',
         fontFamily: 'Arial, sans-serif',
+        backgroundColor: '#fff',
         backgroundImage: 'url(/assets/cert-background.png)',
         backgroundSize: '100% 100%',
         backgroundRepeat: 'no-repeat',
         backgroundPosition: 'center',
         overflow: 'hidden',
+        WebkitPrintColorAdjust: 'exact',
+        printColorAdjust: 'exact',
       }}>
         <div style={{
           height: '289mm',
           border: '2px solid #1a1a1a',
           display: 'flex',
           flexDirection: 'column',
-          background: 'rgba(255,255,255,.9)',
+          background: 'rgba(255,255,255,.72)',
+          position: 'relative',
         }}>
           <div style={{ background: 'linear-gradient(180deg,#e8650f,#d54a08)', padding: '4mm 6mm 3mm', textAlign: 'center', color: '#fff' }}>
             <h1 style={{ fontSize: '24pt', color: '#ffd700', margin: 0 }}>The Optimistic Academy</h1>
@@ -142,9 +146,15 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
             <div>Obtained<strong style={{ display: 'block', fontSize: '12pt' }}>{totals.obtained}/{totals.total}</strong></div>
           </div>
 
-          <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', padding: '12mm 10mm 8mm', fontSize: '8pt' }}>
-            <div style={{ borderTop: '1px solid #333', width: '45mm', paddingTop: '2mm', textAlign: 'center' }}>Student Signature</div>
-            <div style={{ textAlign: 'center' }}><div style={{ fontWeight: 'bold', fontSize: '10pt', marginBottom: '8mm' }}>AUTHORIZED SIGNATORY</div><div style={{ borderTop: '1px solid #333', width: '55mm', paddingTop: '2mm' }}>The Optimistic Academy</div></div>
+          <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', padding: '4mm 10mm 3mm', fontSize: '8pt' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '45mm' }}>
+              <span style={{ marginBottom: '1mm', color: '#555' }}>Center Stamp</span>
+              <img src="/assets/stamp.png" alt="Center Stamp" style={{ width: '28mm', height: '28mm', objectFit: 'contain' }} />
+            </div>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontWeight: 'bold', fontSize: '10pt', marginBottom: '8mm' }}>AUTHORIZED SIGNATORY</div>
+              <div style={{ borderTop: '1px solid #333', width: '55mm', paddingTop: '2mm' }}>The Optimistic Academy</div>
+            </div>
           </div>
         </div>
       </div>
