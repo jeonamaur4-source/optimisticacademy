@@ -1,16 +1,7 @@
 'use client'
 
 import { forwardRef } from 'react'
-
-type SubjectMark = {
-  name: string
-  moduleName?: string
-  theoryTotal?: number
-  theoryObtained?: number
-  practicalTotal?: number
-  practicalObtained?: number
-  totalObtained?: number
-}
+import { buildModuleMarks, calculateMarksheetTotals, type ModuleMarks } from '@/lib/resultMarks'
 
 type MarksheetData = {
   studentName: string
@@ -25,473 +16,140 @@ type MarksheetData = {
   dob: string
   session?: string
   image?: string | null
-  modules?: { name: string; subjects: string[] }[]
-  subjectMarks?: SubjectMark[]
+  modules: { name: string; subjects: string[] }[]
+  moduleMarks?: ModuleMarks
+  result?: any
+}
+
+const tableCell: React.CSSProperties = {
+  border: '1px solid #222',
+  padding: '1.6mm 1.5mm',
+  textAlign: 'center',
+  verticalAlign: 'middle',
 }
 
 export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetData }>(
   function MarksheetDocument({ data }, ref) {
-    const {
-      studentName, fatherName, courseName, courseGroup, duration,
-      certificateNo, accountNo, issueDate, admissionDate, dob, session = '2025-2026', image, modules, subjectMarks,
-    } = data
-
-    // ✅ FIXED: Build proper subject rows with REAL marks from database
-    const subjectRows: { 
-      sno: number; 
-      subject: string; 
-      theoryTotal: number;
-      theoryObt: number | string;
-      practicalTotal: number;
-      practicalObt: number | string;
-      total: number | string;
-      percentage?: number;
-    }[] = []
-
-    // PRIORITY 1: Use actual exam marks (subjectMarks)
-    if (subjectMarks && subjectMarks.length > 0) {
-      console.log('[MARKSHEET] Using subjectMarks:', subjectMarks)
-      
-      subjectMarks.forEach((mark, i) => {
-        const theoryObt = mark.theoryObtained ?? 0
-        const theoryTotal = mark.theoryTotal ?? 60
-        const practicalObt = mark.practicalObtained ?? 0
-        const practicalTotal = mark.practicalTotal ?? 40
-        const total = mark.totalObtained ?? (theoryObt + practicalObt)
-        
-        // Format: "Subject Name (Module Name)"
-        const displayName = mark.moduleName 
-          ? `${mark.name} (${mark.moduleName})` 
-          : mark.name
-        
-        subjectRows.push({
-          sno: i + 1,
-          subject: displayName,
-          theoryTotal: theoryTotal || 60,
-          theoryObt: theoryObt > 0 ? Math.round(theoryObt) : '-',
-          practicalTotal: practicalTotal || 40,
-          practicalObt: practicalObt > 0 ? Math.round(practicalObt) : '-',
-          total: total > 0 ? Math.round(total) : '-',
-          percentage: total > 0 ? (total / (theoryTotal + practicalTotal)) * 100 : 0,
-        })
-      })
-    }
-    // PRIORITY 2: Use module structure (from course)
-    else if (modules && modules.length > 0) {
-      console.log('[MARKSHEET] Using modules:', modules)
-      
-      let sno = 1
-      modules.forEach((mod) => {
-        if (mod.subjects && mod.subjects.length > 0) {
-          mod.subjects.forEach((sub) => {
-            // Format: "Subject (Module)"
-            const displayName = typeof sub === 'string' ? `${sub} (${mod.name})` : sub
-            subjectRows.push({
-              sno: sno++,
-              subject: displayName,
-              theoryTotal: 60,
-              theoryObt: '-',
-              practicalTotal: 40,
-              practicalObt: '-',
-              total: '-',
-            })
-          })
-        }
-      })
-      
-      // Fallback if no subjects in modules
-      if (subjectRows.length === 0) {
-        subjectRows.push({
-          sno: 1,
-          subject: `${courseName} - Final Examination`,
-          theoryTotal: 100,
-          theoryObt: '-',
-          practicalTotal: 0,
-          practicalObt: '-',
-          total: '-',
-        })
-      }
-    }
-    // PRIORITY 3: Final fallback
-    else {
-      console.log('[MARKSHEET] Using fallback')
-      subjectRows.push({
-        sno: 1,
-        subject: `${courseName} - Final Examination`,
-        theoryTotal: 100,
-        theoryObt: '-',
-        practicalTotal: 0,
-        practicalObt: '-',
-        total: '-',
-      })
-    }
-
-    // Calculate totals
-    const grandTotal = subjectRows.reduce((sum, r) => sum + (typeof r.total === 'number' ? r.total : 0), 0)
-    const maxTotal = subjectRows.reduce((sum, r) => sum + (r.theoryTotal + r.practicalTotal), 0) || 100
-    const percentage = maxTotal > 0 && grandTotal > 0 ? Math.round((grandTotal / maxTotal) * 100) : 0
-    const grade = grandTotal > 0 ? (
-      percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B+' : percentage >= 60 ? 'B' : percentage >= 50 ? 'C' : 'D'
-    ) : '-'
-    const result = grandTotal > 0 ? (percentage >= 40 ? 'PASS' : 'FAIL') : '-'
-    const initials = studentName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
-
-    console.log('[MARKSHEET] Calculated:', { grandTotal, maxTotal, percentage, grade, result })
+    const modules = data.modules || []
+    const moduleMarks = data.moduleMarks || buildModuleMarks(modules, data.result)
+    const totals = calculateMarksheetTotals(moduleMarks)
+    const initials = data.studentName.split(' ').map((name) => name[0]).join('').slice(0, 2).toUpperCase()
 
     return (
-      <div ref={ref} className="print-area" style={{ 
-        padding: '4mm', 
-        fontFamily: 'Arial, sans-serif', 
-        backgroundImage: 'url(/assets/cert-background.png)', 
-        backgroundSize: '100% 100%', 
-        backgroundRepeat: 'no-repeat', 
-        backgroundPosition: 'center', 
-        width: '210mm', 
-        height: '297mm', 
-        overflow: 'hidden' 
+      <div ref={ref} className="print-area" style={{
+        width: '210mm',
+        height: '297mm',
+        padding: '4mm',
+        fontFamily: 'Arial, sans-serif',
+        backgroundImage: 'url(/assets/cert-background.png)',
+        backgroundSize: '100% 100%',
+        backgroundRepeat: 'no-repeat',
+        backgroundPosition: 'center',
+        overflow: 'hidden',
       }}>
-        <div style={{ 
-          border: '2px solid #1a1a1a', 
-          height: '289mm', 
-          display: 'flex', 
-          flexDirection: 'column', 
-          background: 'transparent', 
-          position: 'relative', 
-          zIndex: 1 
+        <div style={{
+          height: '289mm',
+          border: '2px solid #1a1a1a',
+          display: 'flex',
+          flexDirection: 'column',
+          background: 'rgba(255,255,255,.9)',
         }}>
+          <div style={{ background: 'linear-gradient(180deg,#e8650f,#d54a08)', padding: '4mm 6mm 3mm', textAlign: 'center', color: '#fff' }}>
+            <h1 style={{ fontSize: '24pt', color: '#ffd700', margin: 0 }}>The Optimistic Academy</h1>
+            <p style={{ fontSize: '8pt', margin: '1.5mm 0 2mm' }}>DHANAULA, PUNJAB, 148105 | PHONE: 9217521029 | EMAIL: THEOPTIMISTICACADEMY@GMAIL.COM</p>
+            <span style={{ fontSize: '7pt', background: '#6c1d2f', padding: '1mm 4mm', fontWeight: 600 }}>ISO 9001:2015 CERTIFIED INSTITUTION</span>
+          </div>
 
-          {/* Orange Header */}
-          <div style={{ 
-            background: 'linear-gradient(180deg, #e8650f, #d54a08)', 
-            padding: '4mm 6mm 3mm', 
-            textAlign: 'center', 
-            color: '#fff' 
-          }}>
-            <h1 style={{ 
-              fontSize: '22pt', 
-              fontWeight: 'bold', 
-              color: '#ffd700', 
-              margin: 0, 
-              letterSpacing: '2px' 
-            }}>The Optimistic Academy</h1>
-            <p style={{ fontSize: '7pt', color: '#fff', margin: '1mm 0 2mm' }}>
-              DHANAULA, PUNJAB, 148105 &nbsp;|&nbsp; PHONE NO: 9217521029 &nbsp;|&nbsp; EMAIL: THEOPTIMISTICACADEMY@GMAIL.COM
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1mm', alignItems: 'center' }}>
-              <span style={{ fontSize: '6.5pt', color: '#fff', background: '#c0392b', padding: '1mm 4mm', fontWeight: 600 }}>
-                ISO 9001:2015 CERTIFIED INSTITUTION FOR QUALITY &amp; EXCELLENCE
-              </span>
-              <span style={{ fontSize: '6.5pt', color: '#fff', background: '#6c1d2f', padding: '1mm 4mm', fontWeight: 600 }}>
-                AN MSME REGISTERED CENTER COMMITTED TO STANDARDIZED EDUCATION AND GROWTH
-              </span>
+          <div style={{ textAlign: 'center', padding: '2mm', borderBottom: '1px solid #e8c44a' }}>
+            <span style={{ fontSize: '16pt', fontWeight: 'bold', color: '#c0392b', letterSpacing: '4px' }}>MARKSHEET</span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '3mm 6mm' }}>
+            <div style={{ width: '28mm', textAlign: 'center' }}>
+              <img src={`/api/qr?size=120&data=${encodeURIComponent(`/?verify=${encodeURIComponent(data.certificateNo)}`)}`} alt="QR" style={{ width: '22mm', height: '22mm' }} />
+              <div style={{ fontSize: '6.5pt', color: '#555' }}>Scan to Verify</div>
+            </div>
+            <img src="/assets/logo.png" alt="Logo" style={{ width: '24mm', height: '24mm', objectFit: 'contain' }} />
+            <div style={{ width: '28mm', height: '35mm', border: '1.5px solid #c0392b', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+              {data.image
+                ? <img src={data.image} alt="Student" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                : <span style={{ fontSize: '14pt', fontWeight: 'bold', color: '#ccc' }}>{initials}</span>}
             </div>
           </div>
 
-          {/* MARKSHEET Title */}
-          <div style={{ 
-            background: 'transparent', 
-            textAlign: 'center', 
-            padding: '2.5mm', 
-            borderBottom: '1px solid #c0392b' 
-          }}>
-            <span style={{ 
-              fontSize: '18pt', 
-              fontWeight: 'bold', 
-              color: '#8B0000', 
-              letterSpacing: '6px' 
-            }}>MARKSHEET</span>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '3mm', padding: '3mm 6mm', borderTop: '1px solid #e8c44a', borderBottom: '1px solid #e8c44a', fontSize: '9pt' }}>
+            <div><b>Name of Student:</b><div>{data.studentName}</div><b>Enrollment No.:</b><div>{data.accountNo}</div><b>Duration:</b><div>{Math.round(data.duration / 30)} Months</div></div>
+            <div><b>Father&apos;s Name:</b><div>{data.fatherName}</div><b>Certificate No.:</b><div>{data.certificateNo}</div><b>Issue Date:</b><div>{data.issueDate}</div></div>
+            <div><b>Date Of Birth:</b><div>{data.dob || '-'}</div><b>Admission Date:</b><div>{data.admissionDate}</div><b>Session:</b><div>{data.session || `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`}</div></div>
           </div>
 
-          {/* QR / Logo / Photo Row */}
-          <div style={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'space-between', 
-            padding: '3mm 6mm', 
-            background: 'transparent' 
-          }}>
-            {/* QR Code - Links to verification page */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '28mm' }}>
-              <img 
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(`https://your-domain.com/verify?accountNo=${accountNo}`)}`} 
-                alt="QR" 
-                style={{ width: '24mm', height: '24mm', border: '1px solid #ccc' }} 
-              />
-              <p style={{ fontSize: '6pt', color: '#666', marginTop: '1mm' }}>Scan to Verify</p>
-            </div>
-            
-            {/* Logo */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <div style={{ 
-                width: '28mm', 
-                height: '28mm', 
-                borderRadius: '50%', 
-                background: '#1a1a1a', 
-                display: 'flex', 
-                flexDirection: 'column', 
-                alignItems: 'center', 
-                justifyContent: 'center',
-                padding: '2mm'
-              }}>
-                <span style={{ fontSize: '10pt', fontWeight: 'bold', color: '#f0a500' }}>Optimistic</span>
-                <span style={{ fontSize: '7pt', color: '#fff' }}>ACADEMY</span>
-              </div>
-              <p style={{ fontSize: '6pt', color: '#888', marginTop: '1mm' }}>The Optimistic Academy</p>
-            </div>
-            
-            {/* Student Photo */}
-            <div style={{ 
-              width: '30mm', 
-              height: '38mm', 
-              border: '2px solid #8B0000', 
-              overflow: 'hidden', 
-              background: '#f5f5f5', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center' 
-            }}>
-              {image ? (
-                <img src={image} alt="Student" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              ) : (
-                <span style={{ fontSize: '16pt', fontWeight: 'bold', color: '#ccc' }}>{initials}</span>
-              )}
-            </div>
+          <div style={{ padding: '2mm 6mm', textAlign: 'center', fontSize: '9pt' }}>
+            <p><strong>Center Name:</strong> The Optimistic Academy</p>
+            <p><strong>Address:</strong> Near Leaf Store, Bangehar Patti Road, Dhanaula, Punjab, 148105</p>
+            <p><strong>Course Name:</strong> {data.courseName}</p>
           </div>
 
-          {/* Student Details */}
-          <div style={{ 
-            padding: '2mm 6mm', 
-            fontSize: '8pt',
-            background: 'transparent'
-          }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '2mm 4mm' }}>
-              {/* Row 1 */}
-              <div>
-                <span style={{ color: '#555' }}>Name of Student:</span><br/>
-                <span style={{ fontWeight: 'bold', color: '#000', fontSize: '9pt' }}>{studentName}</span>
-              </div>
-              <div>
-                <span style={{ color: '#555' }}>Father's Name:</span><br/>
-                <span style={{ fontWeight: 'bold', color: '#000', fontSize: '9pt' }}>{fatherName}</span>
-              </div>
-              <div>
-                <span style={{ color: '#555' }}>Date Of Birth:</span><br/>
-                <span style={{ fontWeight: 'bold', color: '#000', fontSize: '9pt' }}>{dob || '-'}</span>
-              </div>
-              
-              {/* Row 2 */}
-              <div>
-                <span style={{ color: '#555' }}>Enrollment No.:</span><br/>
-                <span style={{ fontWeight: 'bold', color: '#000', fontSize: '9pt' }}>{accountNo}</span>
-              </div>
-              <div>
-                <span style={{ color: '#555' }}>Certificate No.:</span><br/>
-                <span style={{ fontWeight: 'bold', color: '#000', fontSize: '9pt' }}>{certificateNo}</span>
-              </div>
-              <div>
-                <span style={{ color: '#555' }}>Admission Date:</span><br/>
-                <span style={{ fontWeight: 'bold', color: '#000', fontSize: '9pt' }}>{admissionDate}</span>
-              </div>
-              
-              {/* Row 3 */}
-              <div>
-                <span style={{ color: '#555' }}>Duration Of Course:</span><br/>
-                <span style={{ fontWeight: 'bold', color: '#000', fontSize: '9pt' }}>Months: {Math.round(duration / 30)}</span>
-              </div>
-              <div>
-                <span style={{ color: '#555' }}>Issue Date:</span><br/>
-                <span style={{ fontWeight: 'bold', color: '#000', fontSize: '9pt' }}>{issueDate}</span>
-              </div>
-              <div>
-                <span style={{ color: '#555' }}>Session:</span><br/>
-                <span style={{ fontWeight: 'bold', color: '#000', fontSize: '9pt' }}>{session}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Center Details */}
-          <div style={{ 
-            padding: '2mm 6mm', 
-            textAlign: 'center', 
-            fontSize: '8pt', 
-            color: '#333',
-            borderTop: '1px solid #ddd',
-            paddingTop: '2mm'
-          }}>
-            <p><strong>Center Name :</strong> The Optimistic Academy</p>
-            <p><strong>Address :</strong> Near Leaf Store, Bangehar Patti Road, Dhanaula, Punjab, 148105</p>
-            <p><strong>Course Name:</strong> {courseName}</p>
-          </div>
-
-          {/* Statement Of Marks Table - ✅ FIXED FORMAT */}
-          <div style={{ padding: '0 6mm 2mm', flex: 1 }}>
-            <h3 style={{ 
-              fontSize: '11pt', 
-              fontWeight: 'bold', 
-              textAlign: 'center', 
-              margin: '1mm 0 2mm',
-              textDecoration: 'underline'
-            }}>Statement Of Marks</h3>
-            
-            <table style={{ 
-              width: '100%', 
-              borderCollapse: 'collapse', 
-              fontSize: '8pt',
-              border: '2px solid #333'
-            }}>
+          <div style={{ padding: '0 6mm 3mm' }}>
+            <h3 style={{ fontSize: '11pt', textAlign: 'center', margin: '1mm 0 2mm', textDecoration: 'underline' }}>Statement Of Marks</h3>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '8pt' }}>
               <thead>
-                <tr style={{ background: '#f0f0f0' }}>
-                  <th style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold' }}>S.No</th>
-                  <th style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold' }}>Subject</th>
-                  <th colSpan={2} style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold', textAlign: 'center' }}>Theory</th>
-                  <th colSpan={2} style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold', textAlign: 'center' }}>Practical</th>
-                  <th style={{ border: '1px solid #333', padding: '2mm', fontWeight: 'bold', textAlign: 'center' }}>Total</th>
+                <tr>
+                  <th style={tableCell}>S.No</th>
+                  <th style={{ ...tableCell, textAlign: 'left' }}>Module (Subjects)</th>
+                  <th style={tableCell} colSpan={2}>Theory</th>
+                  <th style={tableCell} colSpan={2}>Practical</th>
+                  <th style={tableCell} colSpan={2}>Total</th>
                 </tr>
-                <tr style={{ background: '#f8f8f8', fontSize: '7pt' }}>
-                  <th style={{ border: '1px solid #333', padding: '1mm' }}></th>
-                  <th style={{ border: '1px solid #333', padding: '1mm' }}></th>
-                  <th style={{ border: '1px solid #333', padding: '1mm' }}>Total</th>
-                  <th style={{ border: '1px solid #333', padding: '1mm' }}>Obt.</th>
-                  <th style={{ border: '1px solid #333', padding: '1mm' }}>Total</th>
-                  <th style={{ border: '1px solid #333', padding: '1mm' }}>Obt.</th>
-                  <th style={{ border: '1px solid #333', padding: '1mm' }}></th>
+                <tr>
+                  <th style={tableCell}></th>
+                  <th style={tableCell}></th>
+                  <th style={tableCell}>Max</th><th style={tableCell}>Obt.</th>
+                  <th style={tableCell}>Max</th><th style={tableCell}>Obt.</th>
+                  <th style={tableCell}>Max</th><th style={tableCell}>Obt.</th>
                 </tr>
               </thead>
               <tbody>
-                {subjectRows.map((r) => (
-                  <tr key={r.sno}>
-                    <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontWeight: 'bold' }}>{r.sno}</td>
-                    <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'left' }}>{r.subject}</td>
-                    <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center' }}>{r.theoryTotal}</td>
-                    <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontWeight: 'bold', color: '#1a6b1a' }}>{r.theoryObt}</td>
-                    <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center' }}>{r.practicalTotal}</td>
-                    <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontWeight: 'bold', color: '#1a6b1a' }}>{r.practicalObt}</td>
-                    <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontWeight: 'bold' }}>{r.total}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr style={{ background: '#DAA520', color: '#000', fontWeight: 'bold' }}>
-                  <td colSpan={6} style={{ border: '1px solid #333', padding: '2mm', textAlign: 'right', fontSize: '10pt' }}>
-                    GRAND TOTAL
-                  </td>
-                  <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt' }}>/ {maxTotal}</td>
-                  <td style={{ border: '1px solid #333', padding: '2mm', textAlign: 'center', fontSize: '10pt', fontWeight: 'bold' }}>{grandTotal || '-'}</td>
+                {modules.map((module, index) => {
+                  const mark = moduleMarks[module.name] || { theoryTotal: 0, theoryObtained: 0, practicalTotal: 0, practicalObtained: 0 }
+                  const subjectLabel = module.subjects.length > 0 ? ` (${module.subjects.join(', ')})` : ''
+                  return (
+                    <tr key={module.name}>
+                      <td style={tableCell}>{index + 1}</td>
+                      <td style={{ ...tableCell, textAlign: 'left' }}><b>{module.name}</b>{subjectLabel}</td>
+                      <td style={tableCell}>{mark.theoryTotal}</td>
+                      <td style={tableCell}>{mark.theoryObtained}</td>
+                      <td style={tableCell}>{mark.practicalTotal}</td>
+                      <td style={tableCell}>{mark.practicalObtained}</td>
+                      <td style={tableCell}>{mark.theoryTotal + mark.practicalTotal}</td>
+                      <td style={tableCell}>{mark.theoryObtained + mark.practicalObtained}</td>
+                    </tr>
+                  )
+                })}
+                <tr style={{ fontWeight: 'bold', background: '#fff2dc' }}>
+                  <td style={tableCell} colSpan={2}>GRAND TOTAL</td>
+                  <td style={tableCell}>{totals.theoryTotal}</td><td style={tableCell}>{totals.theoryObtained}</td>
+                  <td style={tableCell}>{totals.practicalTotal}</td><td style={tableCell}>{totals.practicalObtained}</td>
+                  <td style={tableCell}>{totals.total}</td><td style={tableCell}>{totals.obtained}</td>
                 </tr>
-              </tfoot>
+              </tbody>
             </table>
           </div>
 
-          {/* Result Section */}
-          <div style={{ 
-            padding: '2mm 6mm', 
-            display: 'flex', 
-            justifyContent: 'space-around',
-            alignItems: 'center',
-            margin: '0 6mm',
-            border: '1px solid #999',
-            borderRadius: '3px'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '2mm' }}>
-              <span style={{ fontSize: '10pt', fontWeight: '600', color: '#333' }}>Percentage:</span>
-              <span style={{ fontSize: '14pt', fontWeight: 'bold', color: '#000' }}>
-                {grandTotal > 0 ? `${percentage}%` : '-'}
-              </span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '2mm' }}>
-              <span style={{ fontSize: '10pt', fontWeight: '600', color: '#333' }}>Grade:</span>
-              <span style={{ 
-                display: 'inline-flex', 
-                alignItems: 'center', 
-                justifyContent: 'center',
-                width: '22px', 
-                height: '22px', 
-                borderRadius: '50%', 
-                background: '#DAA520', 
-                color: '#000', 
-                fontSize: '12pt', 
-                fontWeight: 'bold' 
-              }}>
-                {grade}
-              </span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '2mm' }}>
-              <span style={{ fontSize: '10pt', fontWeight: '600', color: '#333' }}>Result:</span>
-              <span style={{ 
-                fontSize: '16pt', 
-                fontWeight: 'bold', 
-                color: result === 'PASS' ? '#228B22' : result === 'FAIL' ? '#FF0000' : '#333' 
-              }}>
-                {result}
-              </span>
-            </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', padding: '3mm 6mm', borderTop: '1px solid #e8c44a', borderBottom: '1px solid #e8c44a', textAlign: 'center', fontSize: '8pt' }}>
+            <div>Percentage<strong style={{ display: 'block', fontSize: '12pt' }}>{totals.percentage.toFixed(2)}%</strong></div>
+            <div>Grade<strong style={{ display: 'block', fontSize: '12pt' }}>{totals.grade}</strong></div>
+            <div>Result<strong style={{ display: 'block', fontSize: '12pt', color: totals.result === 'PASS' ? '#16803c' : '#b42318' }}>{totals.result}</strong></div>
+            <div>Obtained<strong style={{ display: 'block', fontSize: '12pt' }}>{totals.obtained}/{totals.total}</strong></div>
           </div>
 
-          {/* Stamp & Signature */}
-          <div style={{ 
-            display: 'flex', 
-            justifyContent: 'space-between', 
-            alignItems: 'flex-end', 
-            padding: '4mm 20mm 3mm',
-            marginTop: 'auto'
-          }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '2mm' }}>Center Stamp</p>
-              <div style={{ 
-                width: '35mm', 
-                height: '35mm', 
-                border: '2px dashed #999',
-                borderRadius: '50%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                opacity: 0.6
-              }}>
-                <span style={{ fontSize: '7pt', color: '#999', textAlign: 'center' }}>STAMP</span>
-              </div>
-            </div>
-            
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <p style={{ fontSize: '8pt', color: '#555', marginBottom: '2mm' }}>Center Signature</p>
-              <div style={{ width: '45mm', height: '20mm' }}></div>
-              <div style={{ 
-                borderTop: '1px solid #333', 
-                paddingTop: '1mm', 
-                fontSize: '8pt', 
-                color: '#555', 
-                width: '50mm', 
-                textAlign: 'center' 
-              }}>
-                Authorised Signatory
-              </div>
-            </div>
+          <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', padding: '12mm 10mm 8mm', fontSize: '8pt' }}>
+            <div style={{ borderTop: '1px solid #333', width: '45mm', paddingTop: '2mm', textAlign: 'center' }}>Student Signature</div>
+            <div style={{ textAlign: 'center' }}><div style={{ fontWeight: 'bold', fontSize: '10pt', marginBottom: '8mm' }}>AUTHORIZED SIGNATORY</div><div style={{ borderTop: '1px solid #333', width: '55mm', paddingTop: '2mm' }}>The Optimistic Academy</div></div>
           </div>
-
-          {/* Bottom Bar */}
-          <div style={{ 
-            display: 'flex', 
-            justifyContent: 'space-around', 
-            background: '#1a1a1a', 
-            color: '#fff', 
-            padding: '2.5mm 6mm',
-            fontSize: '7pt'
-          }}>
-            <div style={{ textAlign: 'center' }}>
-              <div style={{ color: '#DAA520', textTransform: 'uppercase', fontSize: '6pt' }}>Enrollment No.</div>
-              <div style={{ fontWeight: 'bold', fontFamily: "'Courier New', monospace", fontSize: '9pt' }}>{accountNo}</div>
-            </div>
-            <div style={{ textAlign: 'center' }}>
-              <div style={{ color: '#DAA520', textTransform: 'uppercase', fontSize: '6pt' }}>Certificate No.</div>
-              <div style={{ fontWeight: 'bold', fontFamily: "'Courier New', monospace", fontSize: '9pt' }}>{certificateNo}</div>
-            </div>
-            <div style={{ textAlign: 'center' }}>
-              <div style={{ color: '#DAA520', textTransform: 'uppercase', fontSize: '6pt' }}>Issue Date</div>
-              <div style={{ fontWeight: 'bold', fontFamily: "'Courier New', monospace", fontSize: '9pt' }}>{issueDate}</div>
-            </div>
-          </div>
-
         </div>
       </div>
     )
   }
 )
+
+MarksheetDocument.displayName = 'MarksheetDocument'
