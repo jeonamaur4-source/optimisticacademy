@@ -42,21 +42,25 @@ export const MarksheetDocument = forwardRef<HTMLDivElement, { data: MarksheetDat
         padding: '4mm',
         fontFamily: 'Arial, sans-serif',
         backgroundColor: '#fff',
-        backgroundImage: 'url(/assets/cert-background.png)',
-        backgroundSize: '100% 100%',
-        backgroundRepeat: 'no-repeat',
-        backgroundPosition: 'center',
+        position: 'relative',
         overflow: 'hidden',
         WebkitPrintColorAdjust: 'exact',
         printColorAdjust: 'exact',
       }}>
+        <img
+          src="/assets/cert-background.png"
+          alt=""
+          aria-hidden="true"
+          style={{ position: 'absolute', inset: '4mm', width: 'calc(100% - 8mm)', height: 'calc(100% - 8mm)', objectFit: 'fill', zIndex: 0, pointerEvents: 'none' }}
+        />
         <div style={{
           height: '289mm',
           border: '2px solid #1a1a1a',
           display: 'flex',
           flexDirection: 'column',
-          background: 'rgba(255,255,255,.72)',
+          background: 'rgba(255,255,255,.55)',
           position: 'relative',
+          zIndex: 1,
         }}>
           <div style={{ background: 'linear-gradient(180deg,#e8650f,#d54a08)', padding: '4mm 6mm 3mm', textAlign: 'center', color: '#fff' }}>
             <h1 style={{ fontSize: '24pt', color: '#ffd700', margin: 0 }}>The Optimistic Academy</h1>
