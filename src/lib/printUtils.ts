@@ -1,45 +1,46 @@
-'use client'
+'use client';
 
-import type { CertificateData, MarksheetData } from './printTypes'
-import { buildModuleMarks, calculateMarksheetTotals } from './resultMarks'
+import type { CertificateData, MarksheetData } from './printTypes';
+import { buildModuleMarks, calculateMarksheetTotals } from './resultMarks';
 
-const LOGO_URL = '/assets/logo-final.png'
-const STAMP_URL = '/assets/stamp.png'
+const LOGO_URL = '/assets/logo-final.png';
+const STAMP_URL = '/assets/stamp.png';
 
 export type IDCardData = {
-  studentName: string
-  fatherName: string
-  accountNo: string
-  dob: string
-  admissionDate: string
-  courseName: string
-  image?: string | null
-}
+  studentName: string;
+  fatherName: string;
+  accountNo: string;
+  dob: string;
+  admissionDate: string;
+  courseName: string;
+  image?: string | null;
+};
 
 function getBaseUrl() {
   if (typeof window !== 'undefined') {
-    return window.location.origin
+    return window.location.origin;
   }
-  return ''
+  return '';
 }
 
 function qrUrl(data: string): string {
-  return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=1&data=${encodeURIComponent(data)}`
+  return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=1&data=${encodeURIComponent(data)}`;
 }
 
 export function generateCertificateHTML(data: CertificateData): string {
-  const base = getBaseUrl()
-  const logoSrc = `${base}${LOGO_URL}`
-  const stampSrc = `${base}${STAMP_URL}`
-  const bgSrc = `${base}/assets/cert-background.png` const logosBannerSrc = `${base}/assets/cert-logos-clean.png`
-  const verifyUrl = `${base}/?verify=${data.certificateNo}`
-  const qrSrc = qrUrl(verifyUrl)
+  const base = getBaseUrl();
+  const logoSrc = `${base}${LOGO_URL}`;
+  const stampSrc = `${base}${STAMP_URL}`;
+  const bgSrc = `${base}/assets/cert-background.png`;
+  const logosBannerSrc = `${base}/assets/cert-logos-clean.png`;
+  const verifyUrl = `${base}/?verify=${data.certificateNo}`;
+  const qrSrc = qrUrl(verifyUrl);
   const initials = data.studentName
     .split(' ')
     .map((n) => n[0])
     .join('')
     .slice(0, 2)
-    .toUpperCase()
+    .toUpperCase();
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -206,24 +207,26 @@ export function generateCertificateHTML(data: CertificateData): string {
     </div>
   </div>
 </body>
-</html>`
+</html>`;
 }
 
 export function generateMarksheetHTML(data: MarksheetData): string {
-  const base = getBaseUrl()
-  const logoSrc = `${base}${LOGO_URL}` const stampSrc = `${base}${STAMP_URL}` const bgSrc = `${base}/assets/cert-background.png`
-  const verifyUrl = `${base}/?verify=${encodeURIComponent(data.certificateNo)}`
-  const qrSrc = qrUrl(verifyUrl)
+  const base = getBaseUrl();
+  const logoSrc = `${base}${LOGO_URL}`;
+  const stampSrc = `${base}${STAMP_URL}`;
+  const bgSrc = `${base}/assets/cert-background.png`;
+  const verifyUrl = `${base}/?verify=${encodeURIComponent(data.certificateNo)}`;
+  const qrSrc = qrUrl(verifyUrl);
   const initials = data.studentName
     .split(' ')
     .map((n) => n[0])
     .join('')
     .slice(0, 2)
-    .toUpperCase()
-  const moduleMarks = data.moduleMarks || buildModuleMarks(data.modules, data.result)
-  const totals = calculateMarksheetTotals(moduleMarks)
-  const grade = totals.grade
-  const result = totals.result
+    .toUpperCase();
+  const moduleMarks = data.moduleMarks || buildModuleMarks(data.modules, data.result);
+  const totals = calculateMarksheetTotals(moduleMarks);
+  const grade = totals.grade;
+  const result = totals.result;
 
   const rows =
     data.modules.length > 0
@@ -234,7 +237,7 @@ export function generateMarksheetHTML(data: MarksheetData): string {
               theoryObtained: 0,
               practicalTotal: 0,
               practicalObtained: 0,
-            }
+            };
             return `<tr>
               <td>${index + 1}</td>
               <td class="sub-col"><b>${module.name}</b>${module.subjects.length ? ` (${module.subjects.join(', ')})` : ''}</td>
@@ -244,10 +247,10 @@ export function generateMarksheetHTML(data: MarksheetData): string {
               <td><b>${m.practicalObtained}</b></td>
               <td>${m.theoryTotal + m.practicalTotal}</td>
               <td><b>${m.theoryObtained + m.practicalObtained}</b></td>
-            </tr>`
+            </tr>`;
           })
           .join('')
-      : `<tr><td colspan="8">No modules defined</td></tr>`
+      : `<tr><td colspan="8">No modules defined</td></tr>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -670,4 +673,108 @@ export function generateMarksheetHTML(data: MarksheetData): string {
       </div>
 
       <div class="bottom-bar">
-        <div class="bottom-item
+        <div class="bottom-item"><div class="bottom-label">Enrollment No.</div><div class="bottom-value">${data.accountNo}</div></div>
+        <div class="bottom-item"><div class="bottom-label">Certificate No.</div><div class="bottom-value">${data.certificateNo}</div></div>
+        <div class="bottom-item"><div class="bottom-label">Issue Date</div><div class="bottom-value">${data.issueDate}</div></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+export function generateIDCardHTML(data: IDCardData): string {
+  const base = getBaseUrl();
+  const logoSrc = `${base}${LOGO_URL}`;
+  const verifyUrl = `${base}/?verify=${data.accountNo}`;
+  const qrSrc = qrUrl(verifyUrl);
+  const initials = data.studentName
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ID Card - ${data.studentName}</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { font-family: Arial, sans-serif; background: white; display: flex; justify-content: center; padding-top: 20mm; }
+    .id-card { width: 340px; background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.12); overflow: hidden; border: 1px solid #e5e5e5; }
+    .id-header { background: linear-gradient(90deg, #e8650f, #d54a08); color: white; padding: 12px; display: flex; align-items: center; gap: 12px; }
+    .id-logo-circle { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; }
+    .id-logo-img { width: 28px; height: 28px; object-fit: contain; }
+    .id-inst { flex: 1; }
+    .id-inst-name { font-weight: bold; font-size: 14px; line-height: 1.2; color: #ffd700; }
+    .id-inst-addr { font-size: 10px; opacity: 0.9; }
+    .id-contact { text-align: right; font-size: 10px; opacity: 0.9; line-height: 1.3; }
+    .id-body { padding: 12px; display: flex; gap: 12px; }
+    .id-photo { width: 80px; height: 96px; border-radius: 4px; border: 2px solid #e8650f; overflow: hidden; background: #f3f4f6; flex-shrink: 0; }
+    .id-photo img { width: 100%; height: 100%; object-fit: cover; }
+    .id-photo-placeholder { width: 100%; height: 100%; background: linear-gradient(135deg, #fbbf24, #d97706); display: flex; align-items: center; justify-content: center; color: white; font-size: 24px; font-weight: bold; }
+    .id-fields { flex: 1; }
+    .id-field { margin-bottom: 4px; }
+    .id-field-label { font-size: 9px; color: #888; text-transform: uppercase; }
+    .id-field-value { font-size: 11px; color: #1a1a1a; font-weight: 600; border-bottom: 0.5px dotted #ccc; padding-bottom: 1px; }
+    .id-footer-row { padding: 0 12px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .id-qr { width: 64px; height: 64px; background: white; border: 1px solid #e5e5e5; border-radius: 4px; padding: 4px; flex-shrink: 0; }
+    .id-qr img { width: 100%; height: 100%; }
+    .id-bottom { background: #1f2937; color: white; font-size: 9px; padding: 8px; text-align: center; line-height: 1.3; }
+  </style>
+</head>
+<body>
+  <div class="id-card">
+    <div class="id-header">
+      <div class="id-logo-circle"><img src="${logoSrc}" alt="Logo" class="id-logo-img" /></div>
+      <div class="id-inst">
+        <div class="id-inst-name">The Optimistic Academy</div>
+        <div class="id-inst-addr">Dhanaula, Punjab</div>
+      </div>
+      <div class="id-contact">
+        <div>Ph: 9217521029</div>
+        <div>theoptimisticacademy@gmail.com</div>
+      </div>
+    </div>
+    <div class="id-body">
+      <div class="id-photo">
+        ${data.image ? `<img src="${data.image}" alt="Student" />` : `<div class="id-photo-placeholder">${initials}</div>`}
+      </div>
+      <div class="id-fields">
+        <div class="id-field"><div class="id-field-label">Name</div><div class="id-field-value">${data.studentName}</div></div>
+        <div class="id-field"><div class="id-field-label">Father's Name</div><div class="id-field-value">${data.fatherName}</div></div>
+        <div class="id-field"><div class="id-field-label">Account No.</div><div class="id-field-value">${data.accountNo}</div></div>
+        <div class="id-field"><div class="id-field-label">D.O.B</div><div class="id-field-value">${data.dob || '-'}</div></div>
+        <div class="id-field"><div class="id-field-label">Admission Date</div><div class="id-field-value">${data.admissionDate}</div></div>
+      </div>
+    </div>
+    <div class="id-footer-row">
+      <div style="flex:1;"><div class="id-field"><div class="id-field-label">Course</div><div class="id-field-value">${data.courseName}</div></div></div>
+      <div class="id-qr"><img src="${qrSrc}" alt="QR" /></div>
+    </div>
+    <div class="id-bottom">Near Leaf Store, Bangahar Patti Road, Dhanaula, Punjab. 148105</div>
+  </div>
+</body>
+</html>`;
+}
+
+export function printHTML(html: string): void {
+  if (typeof window === 'undefined') return;
+  const printWindow = window.open('', '_blank');
+  if (!printWindow) {
+    alert('Please allow popups to print this document.');
+    return;
+  }
+  printWindow.document.open();
+  printWindow.document.write(html);
+  printWindow.document.close();
+  printWindow.onload = () => {
+    setTimeout(() => {
+      printWindow.focus();
+      printWindow.print();
+    }, 300);
+  };
+}
