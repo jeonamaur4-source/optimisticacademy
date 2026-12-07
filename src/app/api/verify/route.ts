@@ -1,5 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { buildModuleMarks, calculateMarksheetTotals } from '@/lib/resultMarks';
+
+function parseJsonSafe(val: any): any {
+  if (!val) return null;
+  if (typeof val === 'object') return val;
+  if (typeof val === 'string') {
+    try {
+      return JSON.parse(val);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
 
 // GET /api/verify?accountNo=xxx&certificateNo=xxx&cert=xxx&enroll=xxx
 export async function GET(req: NextRequest) {
@@ -164,30 +178,47 @@ export async function GET(req: NextRequest) {
 
     // Parse modules from course
     let modules: any[] = [];
-    try {
-      if (certificate.course?.modules) {
-        modules = JSON.parse(certificate.course.modules);
-      }
-    } catch {
-      // ignore
+    const parsedModules = parseJsonSafe(certificate.course?.modules);
+    if (Array.isArray(parsedModules)) {
+      modules = parsedModules;
     }
 
-    // Also include enrollment marks if stored on enrollment
-    const matchingEnrollment = student.enrollments?.find(
-      (e: any) => e.courseId === certificate.courseId
-    ) || student.enrollments?.[0];
+    const matchingEnrollment =
+      student.enrollments?.find((e: any) => e.courseId === certificate.courseId) ||
+      student.enrollments?.[0];
 
-    let moduleMarks: any = null;
-    try {
-      if (matchingEnrollment?.moduleMarks) {
-        moduleMarks =
-          typeof matchingEnrollment.moduleMarks === 'string'
-            ? JSON.parse(matchingEnrollment.moduleMarks)
-            : matchingEnrollment.moduleMarks;
-      }
-    } catch {
-      // ignore
-    }
+    // Check every possible field where moduleMarks / marks JSON might be saved
+    const rawModuleMarks =
+      parseJsonSafe((certificate as any).moduleMarks) ||
+      parseJsonSafe((certificate as any).marks) ||
+      parseJsonSafe(matchingEnrollment?.moduleMarks) ||
+      parseJsonSafe((matchingEnrollment as any)?.marks) ||
+      parseJsonSafe((student as any).moduleMarks);
+
+    const formattedExams = examResults.map((r) => ({
+      id: r.id,
+      score: r.score,
+      totalMarks: r.exam?.totalMarks || 100,
+      status: r.status,
+      takenAt: r.takenAt,
+      exam: {
+        id: r.exam?.id,
+        title: r.exam?.title,
+        moduleName: r.exam?.moduleName || '',
+        courseId: r.exam?.courseId,
+        course: r.exam?.course ? { courseName: r.exam.course.courseName } : null,
+      },
+    }));
+
+    // Build complete moduleMarks using saved marks or examResults fallback
+    const resolvedModuleMarks =
+      rawModuleMarks && Object.keys(rawModuleMarks).length > 0
+        ? rawModuleMarks
+        : buildModuleMarks(modules, formattedExams);
+
+    const totals = calculateMarksheetTotals(resolvedModuleMarks);
+    const computedGrade =
+      totals.total > 0 ? totals.grade : certificate.grade || 'A';
 
     return NextResponse.json({
       valid: true,
@@ -197,7 +228,7 @@ export async function GET(req: NextRequest) {
         id: certificate.id,
         certificateNo: certificate.certificateNo,
         issueDate: certificate.issueDate,
-        grade: certificate.grade || 'A',
+        grade: computedGrade,
         status: certificate.status || 'ISSUED',
       },
       student: formattedStudent,
@@ -209,22 +240,10 @@ export async function GET(req: NextRequest) {
         courseGroup: certificate.course?.courseGroup || '',
         duration: certificate.course?.duration || 180,
       },
-      examResults: examResults.map((r) => ({
-        id: r.id,
-        score: r.score,
-        totalMarks: r.exam?.totalMarks || 100,
-        status: r.status,
-        takenAt: r.takenAt,
-        exam: {
-          id: r.exam?.id,
-          title: r.exam?.title,
-          moduleName: r.exam?.moduleName || '',
-          courseId: r.exam?.courseId,
-          course: r.exam?.course ? { courseName: r.exam.course.courseName } : null,
-        },
-      })),
+      examResults: formattedExams,
       modules,
-      moduleMarks,
+      moduleMarks: resolvedModuleMarks,
+      totals,
       verifiedAt: new Date().toISOString(),
     });
   } catch (err: any) {
