@@ -270,13 +270,37 @@ export const CertificateDocument = forwardRef<
             </span>
             .
           </p>
+        <p
+            style={{
+              fontSize: '9.5pt',
+              color: '#333',
+              lineHeight: 1.55,
+              textAlign: 'center',
+              margin: '1.5mm auto',
+              maxWidth: '245mm',
+            }}
+          >
+            S/o, D/o <strong>{fatherName}</strong> has successfully completed the{' '}
+            <strong>{courseGroup}</strong> course in{' '}
+            <span style={{ color: '#c0392b', fontWeight: 'bold' }}>
+              {courseName}
+            </span>
+            <br />
+            (Duration: {duration} Days / {Math.round(duration / 30)} Months) and
+            has been awarded Grade{' '}
+            <span style={{ color: '#c0392b', fontWeight: 'bold' }}>
+              {grade}
+            </span>
+            .
+          </p>
           <p
             style={{
-              fontSize: '10pt',
+              fontSize: '9.5pt',
               color: '#333',
               lineHeight: 1.5,
               textAlign: 'center',
-              margin: '1mm 0',
+              margin: '1mm auto',
+              maxWidth: '245mm',
             }}
           >
             This certificate is awarded in recognition of successful completion
