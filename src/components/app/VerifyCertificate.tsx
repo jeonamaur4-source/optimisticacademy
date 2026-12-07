@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,11 +20,11 @@ import {
   BookOpen,
   Award,
   Hash,
-  Phone,
-  Mail,
   RotateCcw,
   Printer,
   FileText,
+  QrCode,
+  X,
 } from 'lucide-react';
 import { buildModuleMarks, calculateMarksheetTotals } from '@/lib/resultMarks';
 import {
@@ -33,22 +33,76 @@ import {
   printHTML,
 } from '@/lib/printUtils';
 
+// Extract Certificate No., Enrollment No., or ?verify= parameter from any old or new QR text
+function extractVerifyCode(raw: string): string {
+  const text = raw.trim();
+  if (!text) return '';
+
+  // 1. If QR contains a URL with ?verify=...
+  try {
+    if (text.startsWith('http://') || text.startsWith('https://')) {
+      const url = new URL(text);
+      const v =
+        url.searchParams.get('verify') ||
+        url.searchParams.get('certificateNo') ||
+        url.searchParams.get('cert') ||
+        url.searchParams.get('accountNo') ||
+        url.searchParams.get('enroll');
+      if (v) return v.trim();
+    }
+  } catch {
+    // ignore URL parse error
+  }
+
+  // 2. If old QR contains plain text like "Certificate No: OA-2025-001" or "Enrollment: 2025001"
+  const certMatch = text.match(
+    /(?:certificate\s*(?:no\.?|number|#)?|serial\s*(?:no\.?)?)\s*[:\-]?\s*([A-Z0-9\-\/]+)/i
+  );
+  if (certMatch?.[1]) return certMatch[1].trim();
+
+  const enrollMatch = text.match(
+    /(?:enrollment\s*(?:no\.?|number|#)?|account\s*(?:no\.?)?|reg(?:istration)?\s*(?:no\.?)?)\s*[:\-]?\s*([A-Z0-9\-\/]+)/i
+  );
+  if (enrollMatch?.[1]) return enrollMatch[1].trim();
+
+  // 3. Return raw value if it's already a single code/number
+  return text.split(/\s+/)[0].trim();
+}
+
 export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [searched, setSearched] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState('');
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const scanTimerRef = useRef<number | null>(null);
+
+  const stopScanner = useCallback(() => {
+    if (scanTimerRef.current) {
+      window.clearInterval(scanTimerRef.current);
+      scanTimerRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setScanning(false);
+  }, []);
 
   const handleVerify = useCallback(
     async (q?: string) => {
-      const value = (q ?? query).trim();
+      const value = extractVerifyCode(q ?? query);
       if (!value) return;
+      setQuery(value);
       setLoading(true);
       setSearched(true);
       setResult(null);
 
       try {
-        // First try verifying by Certificate Number
         const certRes = await fetch(
           `/api/verify?certificateNo=${encodeURIComponent(value)}`
         );
@@ -59,7 +113,6 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
           return;
         }
 
-        // Fallback: try verifying by Account / Enrollment Number
         const enrollRes = await fetch(
           `/api/verify?accountNo=${encodeURIComponent(value)}`
         );
@@ -74,19 +127,75 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
     [query]
   );
 
+  const startScanner = async () => {
+    setScanError('');
+    if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setScanError('Camera is not supported on this browser.');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+      });
+      streamRef.current = stream;
+      setScanning(true);
+
+      setTimeout(async () => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+        }
+
+        const BarcodeDetectorClass = (window as any).BarcodeDetector;
+        if (!BarcodeDetectorClass) {
+          setScanError(
+            'Live auto-scan works best in Chrome/Android. You can also type the Certificate No. below.'
+          );
+          return;
+        }
+
+        const detector = new BarcodeDetectorClass({ formats: ['qr_code'] });
+        scanTimerRef.current = window.setInterval(async () => {
+          if (!videoRef.current || videoRef.current.readyState < 2) return;
+          try {
+            const barcodes = await detector.detect(videoRef.current);
+            if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+              const extracted = extractVerifyCode(barcodes[0].rawValue);
+              if (extracted) {
+                stopScanner();
+                handleVerify(extracted);
+              }
+            }
+          } catch {
+            // continue scanning
+          }
+        }, 400);
+      }, 150);
+    } catch {
+      setScanError('Camera permission denied. Please allow camera access or enter the number manually.');
+      setScanning(false);
+    }
+  };
+
+  useEffect(() => {
+    return () => stopScanner();
+  }, [stopScanner]);
+
   // Auto-verify from URL parameter ?verify=XXX
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const verifyParam = params.get('verify');
     if (verifyParam && verifyParam.trim()) {
-      const cleanParam = verifyParam.trim();
+      const cleanParam = extractVerifyCode(verifyParam);
       setQuery(cleanParam);
       handleVerify(cleanParam);
     }
   }, [handleVerify]);
 
   const resetSearch = () => {
+    stopScanner();
     setQuery('');
     setResult(null);
     setSearched(false);
@@ -117,7 +226,10 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
           </div>
           <Button
             variant="ghost"
-            onClick={onBack}
+            onClick={() => {
+              stopScanner();
+              onBack();
+            }}
             className="text-gray-600 hover:text-orange-600"
           >
             <ArrowLeft className="w-4 h-4 mr-1" />
@@ -137,18 +249,65 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
             Verify <span className="text-orange-600">Certificate &amp; Result</span>
           </h2>
           <p className="text-gray-600 max-w-xl mx-auto">
-            Enter the Certificate Number or Enrollment Number to view verified
-            certificate and marksheet details.
+            Scan any old or new certificate QR code, or enter the Certificate /
+            Enrollment Number below to verify authenticity.
           </p>
         </div>
 
-        {/* Search Box */}
+        {/* Search & QR Scan Box */}
         <div className="container mx-auto max-w-2xl">
           <Card className="border-0 shadow-lg">
-            <CardContent className="p-6">
-              <Label className="text-gray-700 font-medium mb-2 block">
-                Certificate No. or Enrollment No.
-              </Label>
+            <CardContent className="p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <Label className="text-gray-700 font-medium">
+                  Certificate No. or Enrollment No.
+                </Label>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={scanning ? 'destructive' : 'outline'}
+                  onClick={scanning ? stopScanner : startScanner}
+                  className={
+                    scanning
+                      ? ''
+                      : 'border-orange-300 text-orange-700 hover:bg-orange-50'
+                  }
+                >
+                  {scanning ? (
+                    <>
+                      <X className="w-4 h-4 mr-1.5" />
+                      Close Camera
+                    </>
+                  ) : (
+                    <>
+                      <QrCode className="w-4 h-4 mr-1.5" />
+                      Scan QR Code
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {scanning && (
+                <div className="rounded-xl overflow-hidden border-2 border-orange-400 bg-black relative">
+                  <video
+                    ref={videoRef}
+                    className="w-full max-h-72 object-cover"
+                    playsInline
+                    muted
+                  />
+                  <div className="bg-black/75 text-white text-xs text-center py-2 px-3">
+                    Point camera at the QR code on the certificate — it will verify
+                    automatically
+                  </div>
+                </div>
+              )}
+
+              {scanError && (
+                <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
+                  {scanError}
+                </p>
+              )}
+
               <div className="flex gap-2">
                 <Input
                   value={query}
@@ -171,9 +330,9 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
                   <span className="hidden sm:inline ml-1">Verify</span>
                 </Button>
               </div>
-              <p className="text-xs text-gray-500 mt-2">
-                Enter the <strong>Certificate No.</strong> or the{' '}
-                <strong>Enrollment No.</strong> printed on the certificate.
+              <p className="text-xs text-gray-500">
+                Supports all old and new certificates via QR scan, Certificate No.,
+                or Enrollment No.
               </p>
             </CardContent>
           </Card>
@@ -246,9 +405,9 @@ export default function VerifyCertificate({ onBack }: { onBack: () => void }) {
           <div className="container mx-auto max-w-3xl grid sm:grid-cols-3 gap-4">
             {[
               {
-                icon: Search,
-                title: 'Enter Number',
-                desc: 'Type the Certificate or Enrollment number',
+                icon: QrCode,
+                title: 'Scan QR or Type No.',
+                desc: 'Works with both old & new certificate QR codes',
                 color: 'text-orange-500',
               },
               {
@@ -308,7 +467,6 @@ function ValidResult({ result }: { result: any }) {
   const modules = Array.isArray(result.modules) ? result.modules : [];
   const examResults = Array.isArray(result.examResults) ? result.examResults : [];
 
-  // Build module marks from stored moduleMarks or examResults
   const latestScore =
     examResults.length > 0
       ? Math.round(
@@ -368,7 +526,6 @@ function ValidResult({ result }: { result: any }) {
 
   return (
     <div className="space-y-6">
-      {/* Top Verification Status Banner */}
       <Card className="border-2 border-emerald-300 shadow-lg overflow-hidden">
         <div className="bg-gradient-to-r from-emerald-500 to-green-600 text-white p-5 text-center">
           <CheckCircle2 className="w-12 h-12 mx-auto mb-2" />
@@ -381,7 +538,6 @@ function ValidResult({ result }: { result: any }) {
         </div>
 
         <CardContent className="p-6 space-y-5">
-          {/* Student photo + name + print actions */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b">
             <div className="flex items-center gap-4">
               <div className="w-20 h-24 rounded-lg overflow-hidden border-2 border-orange-300 bg-gray-100 flex items-center justify-center flex-shrink-0">
@@ -433,7 +589,6 @@ function ValidResult({ result }: { result: any }) {
             </div>
           </div>
 
-          {/* Details grid */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <DetailItem
               icon={Hash}
@@ -674,7 +829,6 @@ function ValidResult({ result }: { result: any }) {
             </p>
           )}
 
-          {/* Result Summary Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-gradient-to-r from-orange-50 to-amber-50 border border-amber-200 rounded-lg p-4 text-center">
             <div>
               <span className="text-xs text-gray-500 block">Marks Obtained</span>
