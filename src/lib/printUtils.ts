@@ -336,3 +336,349 @@ export function generateCertificateHTML(data: CertificateData): string {
 </body>
 </html>`;
 }
+export function generateMarksheetHTML(data: MarksheetData): string {
+  const base = getBaseUrl();
+  const logoSrc = `${base}${LOGO_URL}`;
+  const stampSrc = `${base}${STAMP_URL}`;
+  const bgSrc = `${base}/assets/cert-background.png`;
+  const verifyUrl = `${SITE_URL}/?verify=${encodeURIComponent(data.certificateNo)}`;
+  const qrSrc = qrUrl(verifyUrl);
+  const initials = data.studentName
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  const moduleMarks = data.moduleMarks || buildModuleMarks(data.modules, data.result);
+  const totals = calculateMarksheetTotals(moduleMarks);
+
+  const moduleRows = data.modules
+    .map((mod, idx) => {
+      const m = moduleMarks[mod.name] || {
+        theoryTotal: 0,
+        theoryObtained: 0,
+        practicalTotal: 0,
+        practicalObtained: 0,
+      };
+      const subjectText = mod.subjects.length > 0 ? ` (${mod.subjects.join(', ')})` : '';
+      return `
+      <tr>
+        <td style="border:1px solid #222;padding:1.4mm 1mm;text-align:center;">${idx + 1}</td>
+        <td style="border:1px solid #222;padding:1.4mm 2mm;text-align:left;line-height:1.25;"><b>${mod.name}</b>${subjectText}</td>
+        <td style="border:1px solid #222;padding:1.4mm 1mm;text-align:center;">${m.theoryTotal}</td>
+        <td style="border:1px solid #222;padding:1.4mm 1mm;text-align:center;font-weight:bold;">${m.theoryObtained}</td>
+        <td style="border:1px solid #222;padding:1.4mm 1mm;text-align:center;">${m.practicalTotal}</td>
+        <td style="border:1px solid #222;padding:1.4mm 1mm;text-align:center;font-weight:bold;">${m.practicalObtained}</td>
+        <td style="border:1px solid #222;padding:1.4mm 1mm;text-align:center;">${m.theoryTotal + m.practicalTotal}</td>
+        <td style="border:1px solid #222;padding:1.4mm 1mm;text-align:center;font-weight:bold;">${m.theoryObtained + m.practicalObtained}</td>
+      </tr>`;
+    })
+    .join('');
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Marksheet - ${data.studentName}</title>
+  <style>
+    @page { size: A4 portrait; margin: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 210mm;
+      height: 297mm;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #fff;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      overflow: hidden;
+    }
+    .ms-wrapper {
+      width: 210mm;
+      height: 297mm;
+      padding: 4mm;
+      position: relative;
+      overflow: hidden;
+      background: #fff;
+    }
+    .ms-bg-img {
+      position: absolute;
+      inset: 4mm;
+      width: calc(100% - 8mm);
+      height: calc(100% - 8mm);
+      object-fit: fill;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .ms-border {
+      height: 100%;
+      border: 2px solid #1a1a1a;
+      display: flex;
+      flex-direction: column;
+      background: rgba(255,255,255,0.55);
+      position: relative;
+      z-index: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="ms-wrapper">
+    <img class="ms-bg-img" src="${bgSrc}" alt="" />
+    <div class="ms-border">
+      <div style="background:linear-gradient(180deg,#e8650f,#d54a08);padding:3.5mm 6mm 3mm;text-align:center;color:#fff;">
+        <h1 style="font-size:23pt;color:#ffd700;margin:0;letter-spacing:1px;">The Optimistic Academy</h1>
+        <p style="font-size:7.5pt;margin:1.2mm 0 2mm;">DHANAULA, PUNJAB, 148105 | PHONE: 9217521029 | EMAIL: THEOPTIMISTICACADEMY@GMAIL.COM</p>
+        <span style="font-size:7pt;background:#6c1d2f;padding:0.8mm 4mm;font-weight:600;display:inline-block;">ISO 9001:2015 CERTIFIED INSTITUTION</span>
+      </div>
+      <div style="text-align:center;padding:1.8mm;border-bottom:1px solid #e8c44a;">
+        <span style="font-size:15pt;font-weight:bold;color:#c0392b;letter-spacing:4px;">MARKSHEET</span>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:2.5mm 6mm;">
+        <div style="width:28mm;text-align:center;">
+          <img src="${qrSrc}" alt="QR" style="width:21mm;height:21mm;display:block;margin:0 auto;" />
+          <div style="font-size:6.5pt;color:#555;margin-top:0.5mm;">Scan to Verify</div>
+        </div>
+        <img src="${logoSrc}" alt="Logo" style="width:23mm;height:23mm;object-fit:contain;" />
+        <div style="width:26mm;height:33mm;border:1.5px solid #c0392b;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#f9f9f9;">
+          ${data.image ? `<img src="${data.image}" alt="Student" style="width:100%;height:100%;object-fit:cover;" />` : `<span style="font-size:14pt;font-weight:bold;color:#ccc;">${initials}</span>`}
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:2.5mm;padding:2.5mm 6mm;border-top:1px solid #e8c44a;border-bottom:1px solid #e8c44a;font-size:8.5pt;line-height:1.35;">
+        <div>
+          <b>Name of Student:</b><div style="margin-bottom:1mm;">${data.studentName}</div>
+          <b>Enrollment No.:</b><div style="margin-bottom:1mm;">${data.accountNo}</div>
+          <b>Duration:</b><div>${Math.round(data.duration / 30)} Months</div>
+        </div>
+        <div>
+          <b>Father's Name:</b><div style="margin-bottom:1mm;">${data.fatherName}</div>
+          <b>Certificate No.:</b><div style="margin-bottom:1mm;">${data.certificateNo}</div>
+          <b>Issue Date:</b><div>${data.issueDate}</div>
+        </div>
+        <div>
+          <b>Date Of Birth:</b><div style="margin-bottom:1mm;">${data.dob || '-'}</div>
+          <b>Admission Date:</b><div style="margin-bottom:1mm;">${data.admissionDate}</div>
+          <b>Session:</b><div>${new Date().getFullYear()}-${new Date().getFullYear() + 1}</div>
+        </div>
+      </div>
+      <div style="padding:2mm 6mm;text-align:center;font-size:8.5pt;line-height:1.35;">
+        <p><strong>Center Name:</strong> The Optimistic Academy</p>
+        <p><strong>Address:</strong> Near Leaf Store, Bangehar Patti Road, Dhanaula, Punjab, 148105</p>
+        <p><strong>Course Name:</strong> ${data.courseName}</p>
+      </div>
+      <div style="padding:0 6mm 2mm;">
+        <h3 style="font-size:10.5pt;text-align:center;margin:1mm 0 1.5mm;text-decoration:underline;">Statement Of Marks</h3>
+        <table style="width:100%;border-collapse:collapse;font-size:7.8pt;table-layout:fixed;">
+          <colgroup>
+            <col style="width:6%;" />
+            <col style="width:46%;" />
+            <col style="width:8%;" />
+            <col style="width:8%;" />
+            <col style="width:8%;" />
+            <col style="width:8%;" />
+            <col style="width:8%;" />
+            <col style="width:8%;" />
+          </colgroup>
+          <thead>
+            <tr style="background:#f5efe0;">
+              <th rowspan="2" style="border:1px solid #222;padding:1.4mm 1mm;">S.No</th>
+              <th rowspan="2" style="border:1px solid #222;padding:1.4mm 2mm;text-align:left;">Module (Subjects)</th>
+              <th colspan="2" style="border:1px solid #222;padding:1.4mm 1mm;">Theory</th>
+              <th colspan="2" style="border:1px solid #222;padding:1.4mm 1mm;">Practical</th>
+              <th colspan="2" style="border:1px solid #222;padding:1.4mm 1mm;">Total</th>
+            </tr>
+            <tr style="background:#faf6eb;font-size:7.2pt;">
+              <th style="border:1px solid #222;padding:1mm;">Max</th>
+              <th style="border:1px solid #222;padding:1mm;">Obt.</th>
+              <th style="border:1px solid #222;padding:1mm;">Max</th>
+              <th style="border:1px solid #222;padding:1mm;">Obt.</th>
+              <th style="border:1px solid #222;padding:1mm;">Max</th>
+              <th style="border:1px solid #222;padding:1mm;">Obt.</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${moduleRows}
+            <tr style="font-weight:bold;background:#fff2dc;">
+              <td colspan="2" style="border:1px solid #222;padding:1.4mm 3mm;text-align:right;">GRAND TOTAL</td>
+              <td style="border:1px solid #222;padding:1.4mm 1mm;text-align:center;">${totals.theoryTotal}</td>
+              <td style="border:1px solid #222;padding:1.4mm 1mm;text-align:center;">${totals.theoryObtained}</td>
+              <td style="border:1px solid #222;padding:1.4mm 1mm;text-align:center;">${totals.practicalTotal}</td>
+              <td style="border:1px solid #222;padding:1.4mm 1mm;text-align:center;">${totals.practicalObtained}</td>
+              <td style="border:1px solid #222;padding:1.4mm 1mm;text-align:center;">${totals.total}</td>
+              <td style="border:1px solid #222;padding:1.4mm 1mm;text-align:center;">${totals.obtained}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);padding:2.5mm 6mm;border-top:1px solid #e8c44a;border-bottom:1px solid #e8c44a;text-align:center;font-size:8pt;background:rgba(255,255,255,0.7);">
+        <div>Percentage<strong style="display:block;font-size:12pt;">${totals.percentage.toFixed(2)}%</strong></div>
+        <div>Grade<strong style="display:block;font-size:12pt;">${totals.grade}</strong></div>
+        <div>Result<strong style="display:block;font-size:12pt;color:${totals.result === 'PASS' ? '#16803c' : '#b42318'};">${totals.result}</strong></div>
+        <div>Obtained<strong style="display:block;font-size:12pt;">${totals.obtained}/${totals.total}</strong></div>
+      </div>
+      <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;padding:3mm 12mm 4mm;font-size:8pt;">
+        <div style="display:flex;flex-direction:column;align-items:center;width:48mm;">
+          <img src="${stampSrc}" alt="Stamp" style="width:26mm;height:26mm;object-fit:contain;margin-bottom:1mm;" />
+          <span style="color:#333;font-weight:600;">Center Stamp</span>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;width:55mm;">
+          <div style="height:20mm;display:flex;align-items:flex-end;justify-content:center;padding-bottom:1.5mm;font-weight:bold;font-size:9.5pt;">AUTHORIZED SIGNATORY</div>
+          <div style="border-top:1px solid #333;width:100%;padding-top:1.5mm;text-align:center;font-weight:600;color:#333;">The Optimistic Academy</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+export function generateIDCardHTML(data: IDCardData): string {
+  const base = getBaseUrl();
+  const logoSrc = `${base}${LOGO_URL}`;
+  const verifyUrl = `${SITE_URL}/?verify=${encodeURIComponent(data.accountNo)}`;
+  const qrSrc = qrUrl(verifyUrl);
+  const initials = data.studentName
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>ID Card - ${data.studentName}</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; display: flex; justify-content: center; padding-top: 10mm; }
+    .id-card {
+      width: 54mm;
+      height: 86mm;
+      border: 1.5px solid #d54a08;
+      border-radius: 3mm;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+    }
+    .id-header {
+      background: linear-gradient(135deg, #e8650f, #d54a08);
+      color: #fff;
+      padding: 2.5mm 2mm;
+      text-align: center;
+    }
+    .id-header img { width: 8mm; height: 8mm; object-fit: contain; margin-bottom: 0.5mm; }
+    .id-header h1 { font-size: 8.5pt; color: #ffd700; margin: 0; }
+    .id-header p { font-size: 5pt; opacity: 0.95; }
+    .id-tag { background: #1a1a1a; color: #ffd700; text-align: center; font-size: 6.5pt; font-weight: bold; padding: 0.8mm; letter-spacing: 1px; }
+    .id-photo-wrap { display: flex; justify-content: center; padding: 2.5mm 0 1.5mm; }
+    .id-photo { width: 18mm; height: 22mm; border: 1px solid #d54a08; border-radius: 1.5mm; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #f5f5f5; }
+    .id-photo img { width: 100%; height: 100%; object-fit: cover; }
+    .id-name { text-align: center; font-size: 9pt; font-weight: bold; color: #1a1a1a; padding: 0 2mm; }
+    .id-details { padding: 1.5mm 3mm; font-size: 6pt; line-height: 1.45; color: #333; flex: 1; }
+    .id-details div { display: flex; justify-content: space-between; border-bottom: 0.5px dashed #eee; padding: 0.4mm 0; }
+    .id-footer { display: flex; align-items: center; justify-content: space-between; padding: 1.5mm 3mm; background: #fff7ed; border-top: 1px solid #fed7aa; }
+    .id-footer img { width: 11mm; height: 11mm; }
+    .id-footer span { font-size: 5.5pt; color: #9a3412; font-weight: bold; text-align: right; }
+  </style>
+</head>
+<body>
+  <div class="id-card">
+    <div class="id-header">
+      <img src="${logoSrc}" alt="Logo" />
+      <h1>The Optimistic Academy</h1>
+      <p>Dhanaula, Punjab - 148105 | Ph: 9217521029</p>
+    </div>
+    <div class="id-tag">STUDENT IDENTITY CARD</div>
+    <div class="id-photo-wrap">
+      <div class="id-photo">
+        ${data.image ? `<img src="${data.image}" alt="Student" />` : `<span style="font-weight:bold;color:#bbb;">${initials}</span>`}
+      </div>
+    </div>
+    <div class="id-name">${data.studentName}</div>
+    <div class="id-details">
+      <div><b>Father:</b> <span>${data.fatherName}</span></div>
+      <div><b>Enroll No:</b> <span>${data.accountNo}</span></div>
+      <div><b>Course:</b> <span>${data.courseName}</span></div>
+      <div><b>DOB:</b> <span>${data.dob || '-'}</span></div>
+      <div><b>Admission:</b> <span>${data.admissionDate}</span></div>
+    </div>
+    <div class="id-footer">
+      <img src="${qrSrc}" alt="QR" />
+      <span>Valid Student ID<br/>Scan to Verify</span>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+export function printHTML(htmlContent: string) {
+  const existing = document.getElementById('__oa_print_frame__');
+  if (existing) existing.remove();
+
+  const iframe = document.createElement('iframe');
+  iframe.id = '__oa_print_frame__';
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  iframe.style.opacity = '0';
+  iframe.style.pointerEvents = 'none';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentDocument || iframe.contentWindow?.document;
+  if (!doc) {
+    alert('Unable to initialize print frame.');
+    return;
+  }
+
+  doc.open();
+  doc.write(htmlContent);
+  doc.close();
+
+  const triggerPrint = () => {
+    try {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    } catch {
+      window.print();
+    }
+    setTimeout(() => {
+      iframe.remove();
+    }, 1500);
+  };
+
+  const images = Array.from(doc.images);
+  if (images.length === 0) {
+    setTimeout(triggerPrint, 250);
+    return;
+  }
+
+  let loadedCount = 0;
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    setTimeout(triggerPrint, 200);
+  };
+
+  images.forEach((img) => {
+    if (img.complete) {
+      loadedCount++;
+      if (loadedCount >= images.length) finish();
+    } else {
+      img.onload = () => {
+        loadedCount++;
+        if (loadedCount >= images.length) finish();
+      };
+      img.onerror = () => {
+        loadedCount++;
+        if (loadedCount >= images.length) finish();
+      };
+    }
+  });
+
+  setTimeout(finish, 3000);
+}
