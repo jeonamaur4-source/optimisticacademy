@@ -454,3 +454,136 @@ export const MarksheetDocument = forwardRef<
               padding: '2.5mm 6mm',
               borderTop: '1px solid #e8c44a',
               borderBottom:
+borderBottom: '1px solid #e8c44a',
+              textAlign: 'center',
+              fontSize: '8pt',
+              background: 'rgba(255,255,255,0.7)',
+            }}
+          >
+            <div>
+              Percentage
+              <strong
+                style={{
+                  display: 'block',
+                  fontSize: '12pt',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {totals.percentage.toFixed(2)}%
+              </strong>
+            </div>
+            <div>
+              Grade
+              <strong
+                style={{
+                  display: 'block',
+                  fontSize: '12pt',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {totals.grade}
+              </strong>
+            </div>
+            <div>
+              Result
+              <strong
+                style={{
+                  display: 'block',
+                  fontSize: '12pt',
+                  whiteSpace: 'nowrap',
+                  color: totals.result === 'PASS' ? '#16803c' : '#b42318',
+                }}
+              >
+                {totals.result}
+              </strong>
+            </div>
+            <div>
+              Obtained
+              <strong
+                style={{
+                  display: 'block',
+                  fontSize: '12pt',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {totals.obtained}/{totals.total}
+              </strong>
+            </div>
+          </div>
+
+          {/* Stamp & Signature Footer */}
+          <div
+            style={{
+              marginTop: 'auto',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-end',
+              padding: '3mm 12mm 4mm',
+              fontSize: '8pt',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                width: '48mm',
+              }}
+            >
+              <img
+                src="/assets/stamp.png"
+                alt="Center Stamp"
+                style={{
+                  width: '26mm',
+                  height: '26mm',
+                  objectFit: 'contain',
+                  marginBottom: '1mm',
+                }}
+              />
+              <span style={{ color: '#333', fontWeight: 600 }}>
+                Center Stamp
+              </span>
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                width: '55mm',
+              }}
+            >
+              <div
+                style={{
+                  height: '20mm',
+                  display: 'flex',
+                  alignItems: 'flex-end',
+                  justifyContent: 'center',
+                  paddingBottom: '1.5mm',
+                  fontWeight: 'bold',
+                  fontSize: '9.5pt',
+                  color: '#1a1a1a',
+                }}
+              >
+                AUTHORIZED SIGNATORY
+              </div>
+              <div
+                style={{
+                  borderTop: '1px solid #333',
+                  width: '100%',
+                  paddingTop: '1.5mm',
+                  textAlign: 'center',
+                  fontWeight: 600,
+                  color: '#333',
+                }}
+              >
+                The Optimistic Academy
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  )
+})
+
+MarksheetDocument.displayName = 'MarksheetDocument'
