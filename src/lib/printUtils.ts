@@ -19,7 +19,6 @@ export type IDCardData = {
 
 function getBaseUrl() {
   if (typeof window !== 'undefined' && window.location.origin) {
-    // Use official custom domain in production so QR codes always point to theoptimisticacademy.in
     if (
       window.location.hostname.includes('theoptimisticacademy.in') ||
       window.location.hostname.includes('vercel.app')
@@ -199,55 +198,3 @@ export function generateCertificateHTML(data: CertificateData): string {
           <img src="${stampSrc}" alt="Stamp" class="cert-stamp-img" />
         </div>
         <div class="cert-sig-block">
-          <p class="cert-sig-label">Center Signature</p>
-          <div class="cert-sig-img"></div>
-          <div class="cert-sig-line">Authorised Signatory</div>
-        </div>
-      </div>
-
-      <div class="cert-bottom-bar">
-        <div class="cert-bottom-item"><div class="cert-bottom-label">Enrollment No.</div><div class="cert-bottom-value">${data.accountNo}</div></div>
-        <div class="cert-bottom-item"><div class="cert-bottom-label">Certificate No.</div><div class="cert-bottom-value">${data.certificateNo}</div></div>
-        <div class="cert-bottom-item"><div class="cert-bottom-label">Issue Date</div><div class="cert-bottom-value">${data.issueDate}</div></div>
-      </div>
-    </div>
-  </div>
-</body>
-</html>`;
-}
-
-export function generateMarksheetHTML(data: MarksheetData): string {
-  const base = getBaseUrl();
-  const logoSrc = `${base}${LOGO_URL}`; const stampSrc = `${base}${STAMP_URL}`; const bgSrc = `${base}/assets/cert-background.png`;
-  const verifyUrl = `${SITE_URL}/?verify=${encodeURIComponent(data.certificateNo)}`;
-  const qrSrc = qrUrl(verifyUrl);
-  const initials = data.studentName
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
-
-  const moduleMarks = data.moduleMarks || buildModuleMarks(data.modules, data.result);
-  const totals = calculateMarksheetTotals(moduleMarks);
-  const grade = totals.grade;
-  const result = totals.result;
-
-  const rows = data.modules.length > 0
-    ? data.modules
-        .map((module, index) => {
-          const m = moduleMarks[module.name] || {
-            theoryTotal: 0,
-            theoryObtained: 0,
-            practicalTotal: 0,
-            practicalObtained: 0,
-          };
-          return `<tr>
-            <td>${index + 1}</td>
-            <td class="sub-col"><b>${module.name}</b>${module.subjects.length ? ` (${module.subjects.join(', ')})` : ''}</td>
-            <td>${m.theoryTotal}</td>
-            <td><b>${m.theoryObtained}</b></td>
-            <td>${m.practicalTotal}</td>
-            <td><b>${m.practicalObtained}</b></td>
-            <td>${m.theoryTotal + m.practicalTotal}</td>
-            <td><b>${m.theoryObtained + m.practicalObtained}</b></td>
