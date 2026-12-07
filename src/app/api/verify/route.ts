@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { buildModuleMarks, calculateMarksheetTotals } from '@/lib/resultMarks';
+import {
+  buildModuleMarks,
+  calculateMarksheetTotals,
+  getManualMarks,
+  type ModuleMarks,
+} from '@/lib/resultMarks';
 
 function parseJsonSafe(val: any): any {
   if (!val) return null;
@@ -165,7 +170,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Get exam results with marks
+    // Fetch all examResults INCLUDING answers (where manualMarks & gradedAnswers live!)
     const examResults = await db.examResult.findMany({
       where: { studentId: student.id },
       include: {
@@ -177,23 +182,38 @@ export async function GET(req: NextRequest) {
     });
 
     // Parse modules from course
-    let modules: any[] = [];
+    let modules: { name: string; subjects: string[] }[] = [];
     const parsedModules = parseJsonSafe(certificate.course?.modules);
     if (Array.isArray(parsedModules)) {
-      modules = parsedModules;
+      modules = parsedModules.map((m: any) => ({
+        name: String(m?.name || m?.title || 'Module'),
+        subjects: Array.isArray(m?.subjects) ? m.subjects.map(String) : [],
+      }));
     }
 
-    const matchingEnrollment =
-      student.enrollments?.find((e: any) => e.courseId === certificate.courseId) ||
-      student.enrollments?.[0];
+    // Find best matching examResult for this course (preferring one with manualMarks)
+    const courseExamResults = examResults.filter(
+      (r) => !certificate.courseId || r.exam?.courseId === certificate.courseId
+    );
+    const candidateResults =
+      courseExamResults.length > 0 ? courseExamResults : examResults;
 
-    // Check every possible field where moduleMarks / marks JSON might be saved
-    const rawModuleMarks =
-      parseJsonSafe((certificate as any).moduleMarks) ||
-      parseJsonSafe((certificate as any).marks) ||
-      parseJsonSafe(matchingEnrollment?.moduleMarks) ||
-      parseJsonSafe((matchingEnrollment as any)?.marks) ||
-      parseJsonSafe((student as any).moduleMarks);
+    let bestResult = candidateResults[0] || null;
+    for (const r of candidateResults) {
+      const m = getManualMarks(r);
+      if (m && Object.keys(m).length > 0) {
+        bestResult = r;
+        break;
+      }
+    }
+
+    const resolvedModuleMarks: ModuleMarks = buildModuleMarks(
+      modules,
+      bestResult
+    );
+    const totals = calculateMarksheetTotals(resolvedModuleMarks);
+    const computedGrade =
+      totals.total > 0 ? totals.grade : certificate.grade || 'A';
 
     const formattedExams = examResults.map((r) => ({
       id: r.id,
@@ -201,6 +221,7 @@ export async function GET(req: NextRequest) {
       totalMarks: r.exam?.totalMarks || 100,
       status: r.status,
       takenAt: r.takenAt,
+      answers: r.answers,
       exam: {
         id: r.exam?.id,
         title: r.exam?.title,
@@ -209,16 +230,6 @@ export async function GET(req: NextRequest) {
         course: r.exam?.course ? { courseName: r.exam.course.courseName } : null,
       },
     }));
-
-    // Build complete moduleMarks using saved marks or examResults fallback
-    const resolvedModuleMarks =
-      rawModuleMarks && Object.keys(rawModuleMarks).length > 0
-        ? rawModuleMarks
-        : buildModuleMarks(modules, formattedExams);
-
-    const totals = calculateMarksheetTotals(resolvedModuleMarks);
-    const computedGrade =
-      totals.total > 0 ? totals.grade : certificate.grade || 'A';
 
     return NextResponse.json({
       valid: true,
