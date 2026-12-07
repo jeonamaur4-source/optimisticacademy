@@ -453,8 +453,7 @@ export const MarksheetDocument = forwardRef<
               gridTemplateColumns: 'repeat(4, 1fr)',
               padding: '2.5mm 6mm',
               borderTop: '1px solid #e8c44a',
-              borderBottom:
-borderBottom: '1px solid #e8c44a',
+              borderBottom: '1px solid #e8c44a',
               textAlign: 'center',
               fontSize: '8pt',
               background: 'rgba(255,255,255,0.7)',
