@@ -1,88 +1,174 @@
-import { NextRequest } from 'next/server'
-import { db } from '@/lib/db'
-import { getSessionFromRequest } from '@/lib/auth'
-
-// GET /api/courses - any authenticated user
-export async function GET(req: NextRequest) {
-  try {
-    const session = await getSessionFromRequest(req)
-    if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
-
-    const courses = await db.course.findMany({
-      orderBy: { courseName: 'asc' },
-      include: {
-        _count: { select: { enrollments: true, exams: true, videos: true } },
-      },
-    })
-    return Response.json({ courses })
-  } catch (err) {
-    console.error('GET /api/courses error:', err)
-    return Response.json({ error: 'Failed to fetch courses' }, { status: 500 })
-  }
+generator client {
+  provider = "prisma-client-js"
 }
 
-// POST /api/courses - admin only (auto-creates a default exam for the new course)
-export async function POST(req: NextRequest) {
-  try {
-    const session = await getSessionFromRequest(req)
-    if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
-    if (session.role !== 'ADMIN') {
-      return Response.json({ error: 'Forbidden' }, { status: 403 })
-    }
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
 
-    const body = await req.json()
-    const {
-      courseGroup,
-      courseName,
-      duration,
-      admissionFee,
-      tuitionFee,
-      totalFee,
-      modules,
-    } = body
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  role      String   @default("STUDENT")
+  student   Student?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
 
-    if (!courseGroup || !courseName || duration === undefined) {
-      return Response.json(
-        { error: 'courseGroup, courseName, and duration are required' },
-        { status: 400 },
-      )
-    }
+model Student {
+  id             String        @id @default(cuid())
+  accountNo      String        @unique
+  studentName    String
+  fatherName     String
+  motherName     String?
+  dob            String
+  gender         String?
+  category       String?
+  mobile         String
+  email          String
+  address        String?
+  qualification  String?
+  photoUrl       String?
+  signatureUrl   String?
+  admissionDate  String
+  status         String        @default("ACTIVE")
+  userId         String        @unique
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enrollments    Enrollment[]
+  fees           Fee[]
+  examResults    ExamResult[]
+  certificates   Certificate[]
+  notifications  Notification[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
 
-    // Ensure modules is a JSON string
-    const modulesStr = typeof modules === 'string' ? modules : JSON.stringify(modules || [])
+model Course {
+  id           String        @id @default(cuid())
+  courseGroup  String
+  courseName   String        @unique
+  duration     Int
+  admissionFee Float         @default(0)
+  tuitionFee   Float         @default(0)
+  totalFee     Float         @default(0)
+  modules      String
+  enrollments  Enrollment[]
+  exams        Exam[]
+  videos       Video[]
+  certificates Certificate[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
 
-    const existing = await db.course.findUnique({ where: { courseName } })
-    if (existing) {
-      return Response.json({ error: 'Course name already exists' }, { status: 409 })
-    }
+model Enrollment {
+  id          String   @id @default(cuid())
+  studentId   String
+  student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enrollDate  String
+  status      String   @default("ACTIVE")
+  fees        Fee[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-    const course = await db.course.create({
-      data: {
-        courseGroup,
-        courseName,
-        duration: Number(duration),
-        admissionFee: Number(admissionFee) || 0,
-        tuitionFee: Number(tuitionFee) || 0,
-        totalFee: Number(totalFee) || 0,
-        modules: modulesStr,
-      },
-    })
+  @@unique([studentId, courseId])
+}
 
-    // Auto-create default exam using exact Prisma Exam fields
-    await db.exam.create({
-      data: {
-        courseId: course.id,
-        title: `${course.courseName} - Final Exam`,
-        description: `Final assessment for ${course.courseName}`,
-        duration: 30,
-        totalMarks: 100,
-        questions: '[]',
-      },
-    })
+model Fee {
+  id            String     @id @default(cuid())
+  studentId     String
+  student       Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  enrollmentId  String
+  enrollment    Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  amount        Float
+  feeType       String
+  paymentDate   String
+  paymentMode   String     @default("CASH")
+  receiptNo     String     @unique
+  remarks       String?
+  createdAt     DateTime   @default(now())
+}
 
-    return Response.json({ course }, { status: 201 })
-  } catch (err) {
-    console.error('POST /api/courses error:', err)
-    return Response.json({ error: 'Failed to create course' }, { status: 500 })
-  }
+model Exam {
+  id          String       @id @default(cuid())
+  title       String
+  courseId    String
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  description String?
+  duration    Int          @default(60)
+  totalMarks  Int          @default(100)
+  questions   String
+  results     ExamResult[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model ExamResult {
+  id        String   @id @default(cuid())
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  examId    String
+  exam      Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  score     Float
+  status    String
+  answers   String?
+  takenAt   DateTime @default(now())
+}
+
+model Certificate {
+  id            String   @id @default(cuid())
+  studentId     String
+  student       Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId      String
+  course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  certificateNo String   @unique
+  issueDate     String
+  grade         String?
+  status        String   @default("ISSUED")
+  template      String   @default("default")
+  createdAt     DateTime @default(now())
+}
+
+model Video {
+  id          String   @id @default(cuid())
+  title       String
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  youtubeUrl  String
+  description String?
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  studentId String?
+  student   Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   @default("INFO")
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model GalleryItem {
+  id        String   @id @default(cuid())
+  title     String
+  imageUrl  String
+  category  String   @default("GENERAL")
+  createdAt DateTime @default(now())
+}
+
+model Inquiry {
+  id        String   @id @default(cuid())
+  name      String
+  mobile    String
+  email     String?
+  course    String?
+  message   String?
+  status    String   @default("NEW")
+  createdAt DateTime @default(now())
 }
