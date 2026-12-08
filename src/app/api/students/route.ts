@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
               course: {
                 select: {
                   id: true,
-                  title: true,
+                  courseName: true,
                 },
               },
             },
