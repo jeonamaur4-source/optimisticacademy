@@ -54,9 +54,12 @@ export async function GET(req: NextRequest) {
     })
 
     return Response.json({ enrollments })
-  } catch (err) {
+  } catch (err: any) {
     console.error('GET /api/enrollments error:', err)
-    return Response.json({ error: 'Failed to fetch enrollments' }, { status: 500 })
+    return Response.json(
+      { error: `Failed to fetch enrollments: ${err?.message || 'Unknown error'}` },
+      { status: 500 },
+    )
   }
 }
 
@@ -183,8 +186,11 @@ export async function POST(req: NextRequest) {
     }
 
     return Response.json({ enrollment, exam }, { status: 201 })
-  } catch (err) {
+  } catch (err: any) {
     console.error('POST /api/enrollments error:', err)
-    return Response.json({ error: 'Failed to create enrollment' }, { status: 500 })
+    return Response.json(
+      { error: `Failed to create enrollment: ${err?.message || 'Unknown error'}` },
+      { status: 500 },
+    )
   }
 }
