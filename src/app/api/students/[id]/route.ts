@@ -35,7 +35,7 @@ export async function GET(
         status: true,
         createdAt: true,
         user: {
-          select: { id: true, email: true, name: true, role: true },
+          select: { id: true, email: true, role: true },
         },
       },
     })
@@ -122,7 +122,6 @@ export async function PUT(
 
     const userUpdate: any = {}
     if (email !== undefined) userUpdate.email = String(email).toLowerCase().trim()
-    if (studentName !== undefined) userUpdate.name = studentName
     if (password && String(password).trim().length >= 4) {
       userUpdate.password = hashPassword(String(password).trim())
     }
