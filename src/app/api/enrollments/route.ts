@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json()
-    const { studentId, courseId } = body
+    const { studentId, courseId, enrollDate } = body
 
     if (!studentId || !courseId) {
       return Response.json(
@@ -110,6 +110,7 @@ export async function POST(req: NextRequest) {
       data: {
         studentId,
         courseId,
+        enrollDate: enrollDate ? String(enrollDate) : new Date().toISOString().slice(0, 10),
       },
       select: {
         id: true,
