@@ -16,7 +16,6 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url)
     const studentId = searchParams.get('studentId')
 
-    // Students can only view their own enrollments
     if (session.role === 'STUDENT' && studentId && session.studentId !== studentId) {
       return Response.json({ error: 'Forbidden' }, { status: 403 })
     }
@@ -29,7 +28,6 @@ export async function GET(req: NextRequest) {
         id: true,
         studentId: true,
         courseId: true,
-        paidAmount: true,
         status: true,
         createdAt: true,
         student: {
@@ -72,7 +70,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json()
-    const { studentId, courseId, paidAmount, enrollDate } = body
+    const { studentId, courseId, enrollDate } = body
 
     if (!studentId || !courseId) {
       return Response.json(
@@ -97,7 +95,6 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Course not found' }, { status: 404 })
     }
 
-    // Check if already enrolled (active)
     const existing = await db.enrollment.findFirst({
       where: { studentId, courseId, status: 'ACTIVE' },
       select: { id: true },
@@ -114,13 +111,11 @@ export async function POST(req: NextRequest) {
         studentId,
         courseId,
         enrollDate: enrollDate ? String(enrollDate) : new Date().toISOString().slice(0, 10),
-        paidAmount: Number(paidAmount) || 0,
       },
       select: {
         id: true,
         studentId: true,
         courseId: true,
-        paidAmount: true,
         status: true,
         createdAt: true,
         course: {
@@ -142,9 +137,6 @@ export async function POST(req: NextRequest) {
       },
     })
 
-    // Every active enrollment must have an exam available. Create it immediately
-    // from the course's current modules so the student sees it without an extra
-    // admin action.
     const existingExam = await db.exam.findFirst({
       where: { courseId },
       orderBy: { createdAt: 'desc' },
