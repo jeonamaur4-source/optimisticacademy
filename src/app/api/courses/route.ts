@@ -11,9 +11,12 @@ export async function GET(req: NextRequest) {
     const courses = await db.course.findMany({
       orderBy: { courseName: 'asc' },
       include: {
-        _count: { select: { enrollments: true, exams: true, videos: true } },
+        _count: {
+          select: { enrollments: true, exams: true, videos: true },
+        },
       },
     })
+
     return Response.json({ courses })
   } catch (err) {
     console.error('GET /api/courses error:', err)
@@ -21,7 +24,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST /api/courses - admin only (auto-creates a default exam for the new course)
+// POST /api/courses - admin only
 export async function POST(req: NextRequest) {
   try {
     const session = await getSessionFromRequest(req)
@@ -44,13 +47,11 @@ export async function POST(req: NextRequest) {
     if (!courseGroup || !courseName || duration === undefined) {
       return Response.json(
         { error: 'courseGroup, courseName, and duration are required' },
-        { status: 400 },
+        { status: 400 }
       )
     }
 
-    // Ensure modules is a JSON string
     const modulesStr = typeof modules === 'string' ? modules : JSON.stringify(modules || [])
-
     const existing = await db.course.findUnique({ where: { courseName } })
     if (existing) {
       return Response.json({ error: 'Course name already exists' }, { status: 409 })
@@ -65,18 +66,6 @@ export async function POST(req: NextRequest) {
         tuitionFee: Number(tuitionFee) || 0,
         totalFee: Number(totalFee) || 0,
         modules: modulesStr,
-      },
-    })
-
-    // Auto-create default exam using exact Prisma Exam fields
-    await db.exam.create({
-      data: {
-        courseId: course.id,
-        title: `${course.courseName} - Final Exam`,
-        description: `Final assessment for ${course.courseName}`,
-        duration: 30,
-        totalMarks: 100,
-        questions: '[]',
       },
     })
 
