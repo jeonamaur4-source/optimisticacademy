@@ -49,6 +49,19 @@ export async function GET(req: NextRequest) {
           admissionDate: true,
           status: true,
           createdAt: true,
+          enrollments: {
+            select: {
+              id: true,
+              studentId: true,
+              courseId: true,
+              course: {
+                select: {
+                  id: true,
+                  title: true,
+                },
+              },
+            },
+          },
         },
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
