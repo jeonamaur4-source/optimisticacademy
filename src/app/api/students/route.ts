@@ -46,7 +46,6 @@ export async function GET(req: NextRequest) {
           mobile: true,
           email: true,
           address: true,
-          image: true,
           admissionDate: true,
           status: true,
           createdAt: true,
@@ -92,7 +91,6 @@ export async function POST(req: NextRequest) {
       mobile,
       email,
       address,
-      image,
       admissionDate,
       password,
     } = body
@@ -142,7 +140,6 @@ export async function POST(req: NextRequest) {
             mobile,
             email: normalizedEmail,
             address: address || '',
-            image: image || null,
             admissionDate: admissionDate || new Date().toISOString().slice(0, 10),
           },
         },
