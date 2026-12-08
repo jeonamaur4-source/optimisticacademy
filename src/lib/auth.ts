@@ -22,31 +22,49 @@ export function verifyPassword(password: string, hashed: string): boolean {
 const SESSION_COOKIE = 'toa_session'
 const SESSION_DURATION = 7 * 24 * 60 * 60 * 1000 // 7 days
 
+function getSessionModel(): any {
+  return (db as any)?.session
+}
+
 export async function createSession(user: SessionUser): Promise<string> {
   const token = crypto.randomBytes(32).toString('hex')
-  await db.session.create({
-    data: {
-      token,
-      userId: user.id,
-      role: user.role,
-      studentId: user.studentId || null,
-      expiresAt: new Date(Date.now() + SESSION_DURATION),
-    },
-  })
+  const sessionModel = getSessionModel()
+  if (sessionModel?.create) {
+    await sessionModel
+      .create({
+        data: {
+          token,
+          userId: user.id,
+          role: user.role,
+          studentId: user.studentId || null,
+          expiresAt: new Date(Date.now() + SESSION_DURATION),
+        },
+      })
+      .catch(() => {})
+  }
   return token
 }
 
 export async function getSession(token: string | undefined): Promise<SessionUser | null> {
   if (!token) return null
-  const session = await db.session.findUnique({
-    where: { token },
-    include: { user: true },
-  })
-  if (!session) return null
-  if (session.expiresAt < new Date()) {
-    await db.session.delete({ where: { id: session.id } }).catch(() => {})
+  const sessionModel = getSessionModel()
+  if (!sessionModel?.findUnique) return null
+
+  const session = await sessionModel
+    .findUnique({
+      where: { token },
+      include: { user: true },
+    })
+    .catch(() => null)
+
+  if (!session || !session.user) return null
+  if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
+    if (sessionModel?.delete) {
+      await sessionModel.delete({ where: { id: session.id } }).catch(() => {})
+    }
     return null
   }
+
   return {
     id: session.user.id,
     email: session.user.email,
@@ -58,7 +76,10 @@ export async function getSession(token: string | undefined): Promise<SessionUser
 
 export async function destroySession(token: string | undefined): Promise<void> {
   if (!token) return
-  await db.session.deleteMany({ where: { token } }).catch(() => {})
+  const sessionModel = getSessionModel()
+  if (sessionModel?.deleteMany) {
+    await sessionModel.deleteMany({ where: { token } }).catch(() => {})
+  }
 }
 
 export async function getSessionFromRequest(req: NextRequest): Promise<SessionUser | null> {
