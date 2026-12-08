@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
     const normalizedEmail = String(email).toLowerCase().trim()
     const user = await (db as any)?.user?.findUnique?.({
       where: { email: normalizedEmail },
-      include: { student: true },
+      include: { student: { select: { id: true } } },
     })
 
     if (!user || !verifyPassword(String(password), user.password)) {
