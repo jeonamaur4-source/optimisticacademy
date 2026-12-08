@@ -68,15 +68,15 @@ export async function POST(req: NextRequest) {
       },
     })
 
-    // Auto-create a default exam for the newly added course so students can immediately appear & get auto-certified
+    // Auto-create default exam using exact Prisma Exam fields
     await db.exam.create({
       data: {
         courseId: course.id,
         title: `${course.courseName} - Final Exam`,
+        description: `Final assessment for ${course.courseName}`,
         duration: 30,
         totalMarks: 100,
         questions: '[]',
-        isActive: true,
       },
     })
 
