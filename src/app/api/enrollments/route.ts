@@ -1,7 +1,11 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getSessionFromRequest } from '@/lib/auth'
-import { attachMetadataToLegacyQuestions, buildQuestionsFromModules, parseCourseModules } from '@/lib/examGeneration'
+import {
+  attachMetadataToLegacyQuestions,
+  buildQuestionsFromModules,
+  parseCourseModules,
+} from '@/lib/examGeneration'
 
 // GET /api/enrollments?studentId=
 export async function GET(req: NextRequest) {
@@ -21,7 +25,14 @@ export async function GET(req: NextRequest) {
 
     const enrollments = await db.enrollment.findMany({
       where,
-      include: {
+      select: {
+        id: true,
+        studentId: true,
+        courseId: true,
+        paymentType: true,
+        paidAmount: true,
+        status: true,
+        createdAt: true,
         student: {
           select: {
             id: true,
@@ -31,7 +42,13 @@ export async function GET(req: NextRequest) {
             email: true,
           },
         },
-        course: true,
+        course: {
+          select: {
+            id: true,
+            courseName: true,
+            duration: true,
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
     })
@@ -62,12 +79,18 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const student = await db.student.findUnique({ where: { id: studentId } })
+    const student = await db.student.findUnique({
+      where: { id: studentId },
+      select: { id: true, studentName: true, accountNo: true, mobile: true, email: true },
+    })
     if (!student) {
       return Response.json({ error: 'Student not found' }, { status: 404 })
     }
 
-    const course = await db.course.findUnique({ where: { id: courseId } })
+    const course = await db.course.findUnique({
+      where: { id: courseId },
+      select: { id: true, courseName: true, duration: true, modules: true },
+    })
     if (!course) {
       return Response.json({ error: 'Course not found' }, { status: 404 })
     }
@@ -75,6 +98,7 @@ export async function POST(req: NextRequest) {
     // Check if already enrolled (active)
     const existing = await db.enrollment.findFirst({
       where: { studentId, courseId, status: 'ACTIVE' },
+      select: { id: true },
     })
     if (existing) {
       return Response.json(
@@ -90,7 +114,31 @@ export async function POST(req: NextRequest) {
         paymentType: paymentType || 'ONE_TIME',
         paidAmount: Number(paidAmount) || 0,
       },
-      include: { course: true, student: true },
+      select: {
+        id: true,
+        studentId: true,
+        courseId: true,
+        paymentType: true,
+        paidAmount: true,
+        status: true,
+        createdAt: true,
+        course: {
+          select: {
+            id: true,
+            courseName: true,
+            duration: true,
+          },
+        },
+        student: {
+          select: {
+            id: true,
+            studentName: true,
+            accountNo: true,
+            mobile: true,
+            email: true,
+          },
+        },
+      },
     })
 
     // Every active enrollment must have an exam available. Create it immediately
@@ -99,8 +147,8 @@ export async function POST(req: NextRequest) {
     const existingExam = await db.exam.findFirst({
       where: { courseId },
       orderBy: { createdAt: 'desc' },
+      select: { id: true, questions: true },
     })
-
     const modules = parseCourseModules(course.modules)
     let exam = existingExam
     if (!exam) {
@@ -115,6 +163,7 @@ export async function POST(req: NextRequest) {
             totalMarks: 100,
             questions: JSON.stringify(questions),
           },
+          select: { id: true, questions: true },
         })
       }
     } else {
@@ -122,7 +171,11 @@ export async function POST(req: NextRequest) {
         const questions = JSON.parse(exam.questions)
         const upgraded = attachMetadataToLegacyQuestions(questions, modules)
         if (JSON.stringify(questions) !== JSON.stringify(upgraded)) {
-          exam = await db.exam.update({ where: { id: exam.id }, data: { questions: JSON.stringify(upgraded) } })
+          exam = await db.exam.update({
+            where: { id: exam.id },
+            data: { questions: JSON.stringify(upgraded) },
+            select: { id: true, questions: true },
+          })
         }
       } catch {
         // Keep the existing exam if its question JSON is malformed; the exam API will report the issue.
