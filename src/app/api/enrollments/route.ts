@@ -29,7 +29,6 @@ export async function GET(req: NextRequest) {
         id: true,
         studentId: true,
         courseId: true,
-        paymentType: true,
         paidAmount: true,
         status: true,
         createdAt: true,
@@ -73,7 +72,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json()
-    const { studentId, courseId, paymentType, paidAmount, enrollDate } = body
+    const { studentId, courseId, paidAmount, enrollDate } = body
 
     if (!studentId || !courseId) {
       return Response.json(
@@ -115,14 +114,12 @@ export async function POST(req: NextRequest) {
         studentId,
         courseId,
         enrollDate: enrollDate ? String(enrollDate) : new Date().toISOString().slice(0, 10),
-        paymentType: paymentType || 'ONE_TIME',
         paidAmount: Number(paidAmount) || 0,
       },
       select: {
         id: true,
         studentId: true,
         courseId: true,
-        paymentType: true,
         paidAmount: true,
         status: true,
         createdAt: true,
