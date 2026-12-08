@@ -14,7 +14,6 @@ export async function GET(req: NextRequest) {
         _count: { select: { enrollments: true, exams: true, videos: true } },
       },
     })
-
     return Response.json({ courses })
   } catch (err) {
     console.error('GET /api/courses error:', err)
@@ -22,7 +21,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST /api/courses - admin only
+// POST /api/courses - admin only (auto-creates a default exam for the new course)
 export async function POST(req: NextRequest) {
   try {
     const session = await getSessionFromRequest(req)
@@ -50,8 +49,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Ensure modules is a JSON string
-    const modulesStr =
-      typeof modules === 'string' ? modules : JSON.stringify(modules || [])
+    const modulesStr = typeof modules === 'string' ? modules : JSON.stringify(modules || [])
 
     const existing = await db.course.findUnique({ where: { courseName } })
     if (existing) {
@@ -67,6 +65,18 @@ export async function POST(req: NextRequest) {
         tuitionFee: Number(tuitionFee) || 0,
         totalFee: Number(totalFee) || 0,
         modules: modulesStr,
+      },
+    })
+
+    // Auto-create a default exam for the newly added course so students can immediately appear & get auto-certified
+    await db.exam.create({
+      data: {
+        courseId: course.id,
+        title: `${course.courseName} - Final Exam`,
+        duration: 30,
+        totalMarks: 100,
+        questions: '[]',
+        isActive: true,
       },
     })
 
