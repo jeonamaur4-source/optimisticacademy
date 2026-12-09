@@ -1,11 +1,7 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getSessionFromRequest } from '@/lib/auth'
-import {
-  attachMetadataToLegacyQuestions,
-  buildQuestionsFromModules,
-  parseCourseModules,
-} from '@/lib/examGeneration'
+import { attachMetadataToLegacyQuestions, buildQuestionsFromModules, parseCourseModules } from '@/lib/examGeneration'
 
 // GET /api/enrollments?studentId=
 export async function GET(req: NextRequest) {
@@ -16,6 +12,7 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url)
     const studentId = searchParams.get('studentId')
 
+    // Students can only view their own enrollments
     if (session.role === 'STUDENT' && studentId && session.studentId !== studentId) {
       return Response.json({ error: 'Forbidden' }, { status: 403 })
     }
@@ -24,12 +21,7 @@ export async function GET(req: NextRequest) {
 
     const enrollments = await db.enrollment.findMany({
       where,
-      select: {
-        id: true,
-        studentId: true,
-        courseId: true,
-        status: true,
-        createdAt: true,
+      include: {
         student: {
           select: {
             id: true,
@@ -39,24 +31,15 @@ export async function GET(req: NextRequest) {
             email: true,
           },
         },
-        course: {
-          select: {
-            id: true,
-            courseName: true,
-            duration: true,
-          },
-        },
+        course: true,
       },
       orderBy: { createdAt: 'desc' },
     })
 
     return Response.json({ enrollments })
-  } catch (err: any) {
+  } catch (err) {
     console.error('GET /api/enrollments error:', err)
-    return Response.json(
-      { error: `Failed to fetch enrollments: ${err?.message || 'Unknown error'}` },
-      { status: 500 },
-    )
+    return Response.json({ error: 'Failed to fetch enrollments' }, { status: 500 })
   }
 }
 
@@ -70,7 +53,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json()
-    const { studentId, courseId } = body
+    const { studentId, courseId, paymentType, paidAmount } = body
 
     if (!studentId || !courseId) {
       return Response.json(
@@ -79,25 +62,19 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const student = await db.student.findUnique({
-      where: { id: studentId },
-      select: { id: true, studentName: true, accountNo: true, mobile: true, email: true },
-    })
+    const student = await db.student.findUnique({ where: { id: studentId } })
     if (!student) {
       return Response.json({ error: 'Student not found' }, { status: 404 })
     }
 
-    const course = await db.course.findUnique({
-      where: { id: courseId },
-      select: { id: true, courseName: true, duration: true, modules: true },
-    })
+    const course = await db.course.findUnique({ where: { id: courseId } })
     if (!course) {
       return Response.json({ error: 'Course not found' }, { status: 404 })
     }
 
+    // Check if already enrolled (active)
     const existing = await db.enrollment.findFirst({
       where: { studentId, courseId, status: 'ACTIVE' },
-      select: { id: true },
     })
     if (existing) {
       return Response.json(
@@ -110,37 +87,20 @@ export async function POST(req: NextRequest) {
       data: {
         studentId,
         courseId,
+        paymentType: paymentType || 'ONE_TIME',
+        paidAmount: Number(paidAmount) || 0,
       },
-      select: {
-        id: true,
-        studentId: true,
-        courseId: true,
-        status: true,
-        createdAt: true,
-        course: {
-          select: {
-            id: true,
-            courseName: true,
-            duration: true,
-          },
-        },
-        student: {
-          select: {
-            id: true,
-            studentName: true,
-            accountNo: true,
-            mobile: true,
-            email: true,
-          },
-        },
-      },
+      include: { course: true, student: true },
     })
 
+    // Every active enrollment must have an exam available. Create it immediately
+    // from the course's current modules so the student sees it without an extra
+    // admin action.
     const existingExam = await db.exam.findFirst({
       where: { courseId },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, questions: true },
     })
+
     const modules = parseCourseModules(course.modules)
     let exam = existingExam
     if (!exam) {
@@ -155,7 +115,6 @@ export async function POST(req: NextRequest) {
             totalMarks: 100,
             questions: JSON.stringify(questions),
           },
-          select: { id: true, questions: true },
         })
       }
     } else {
@@ -163,11 +122,7 @@ export async function POST(req: NextRequest) {
         const questions = JSON.parse(exam.questions)
         const upgraded = attachMetadataToLegacyQuestions(questions, modules)
         if (JSON.stringify(questions) !== JSON.stringify(upgraded)) {
-          exam = await db.exam.update({
-            where: { id: exam.id },
-            data: { questions: JSON.stringify(upgraded) },
-            select: { id: true, questions: true },
-          })
+          exam = await db.exam.update({ where: { id: exam.id }, data: { questions: JSON.stringify(upgraded) } })
         }
       } catch {
         // Keep the existing exam if its question JSON is malformed; the exam API will report the issue.
@@ -175,11 +130,8 @@ export async function POST(req: NextRequest) {
     }
 
     return Response.json({ enrollment, exam }, { status: 201 })
-  } catch (err: any) {
+  } catch (err) {
     console.error('POST /api/enrollments error:', err)
-    return Response.json(
-      { error: `Failed to create enrollment: ${err?.message || 'Unknown error'}` },
-      { status: 500 },
-    )
+    return Response.json({ error: 'Failed to create enrollment' }, { status: 500 })
   }
 }

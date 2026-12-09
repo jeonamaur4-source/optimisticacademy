@@ -35,32 +35,9 @@ export async function GET(req: NextRequest) {
     const [students, total] = await Promise.all([
       db.student.findMany({
         where,
-        select: {
-          id: true,
-          userId: true,
-          accountNo: true,
-          studentName: true,
-          fatherName: true,
-          motherName: true,
-          dob: true,
-          mobile: true,
-          email: true,
-          address: true,
-          admissionDate: true,
-          status: true,
-          createdAt: true,
+        include: {
           enrollments: {
-            select: {
-              id: true,
-              studentId: true,
-              courseId: true,
-              course: {
-                select: {
-                  id: true,
-                  courseName: true,
-                },
-              },
-            },
+            include: { course: true },
           },
         },
         orderBy: { createdAt: 'desc' },
@@ -74,12 +51,9 @@ export async function GET(req: NextRequest) {
       students,
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     })
-  } catch (err: any) {
+  } catch (err) {
     console.error('GET /api/students error:', err)
-    return Response.json(
-      { error: `Failed to fetch students: ${err?.message || 'Unknown error'}` },
-      { status: 500 }
-    )
+    return Response.json({ error: 'Failed to fetch students' }, { status: 500 })
   }
 }
 
@@ -100,8 +74,11 @@ export async function POST(req: NextRequest) {
       dob,
       mobile,
       email,
+      aadhaar,
       address,
+      image,
       admissionDate,
+      username,
       password,
     } = body
 
@@ -112,12 +89,14 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    // Email is used as the login username. If a separate password is provided use it,
+    // otherwise default to "student123"
     const normalizedEmail = String(email).toLowerCase().trim()
-    const finalPassword =
-      password && String(password).trim().length >= 4
-        ? String(password).trim()
-        : 'student123'
+    const finalPassword = password && String(password).trim().length >= 4
+      ? String(password).trim()
+      : 'student123'
 
+    // Check if email already exists
     const existingUser = await db.user.findUnique({ where: { email: normalizedEmail } })
     if (existingUser) {
       return Response.json({ error: 'Email already registered' }, { status: 409 })
@@ -125,6 +104,7 @@ export async function POST(req: NextRequest) {
 
     const hashedPassword = hashPassword(finalPassword)
 
+    // Generate unique account number with retry
     let accountNo = generateAccountNo()
     let attempts = 0
     while (attempts < 10) {
@@ -134,6 +114,7 @@ export async function POST(req: NextRequest) {
       attempts++
     }
 
+    // Create User + Student in a transaction
     const user = await db.user.create({
       data: {
         email: normalizedEmail,
@@ -149,12 +130,14 @@ export async function POST(req: NextRequest) {
             dob: dob || '',
             mobile,
             email: normalizedEmail,
+            aadhaar: aadhaar || '',
             address: address || '',
+            image: image || null,
             admissionDate: admissionDate || new Date().toISOString().slice(0, 10),
           },
         },
       },
-      include: { student: { select: { id: true, accountNo: true, studentName: true } } },
+      include: { student: true },
     })
 
     return Response.json(
@@ -169,11 +152,8 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 },
     )
-  } catch (err: any) {
+  } catch (err) {
     console.error('POST /api/students error:', err)
-    return Response.json(
-      { error: `Failed to create student: ${err?.message || 'Unknown error'}` },
-      { status: 500 }
-    )
+    return Response.json({ error: 'Failed to create student' }, { status: 500 })
   }
 }

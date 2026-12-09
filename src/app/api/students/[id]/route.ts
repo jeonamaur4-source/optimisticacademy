@@ -20,22 +20,19 @@ export async function GET(
 
     const student = await db.student.findUnique({
       where: { id },
-      select: {
-        id: true,
-        userId: true,
-        accountNo: true,
-        studentName: true,
-        fatherName: true,
-        motherName: true,
-        dob: true,
-        mobile: true,
-        email: true,
-        address: true,
-        admissionDate: true,
-        status: true,
-        createdAt: true,
-        user: {
-          select: { id: true, email: true, role: true },
+      include: {
+        user: { select: { id: true, email: true, name: true, role: true } },
+        enrollments: {
+          include: { course: true },
+          orderBy: { createdAt: 'desc' },
+        },
+        examResults: {
+          include: { exam: { include: { course: true } } },
+          orderBy: { takenAt: 'desc' },
+        },
+        certificates: {
+          include: { course: true },
+          orderBy: { createdAt: 'desc' },
         },
       },
     })
@@ -45,12 +42,9 @@ export async function GET(
     }
 
     return Response.json({ student })
-  } catch (err: any) {
+  } catch (err) {
     console.error('GET /api/students/[id] error:', err)
-    return Response.json(
-      { error: `Failed to fetch student: ${err?.message || 'Unknown error'}` },
-      { status: 500 }
-    )
+    return Response.json({ error: 'Failed to fetch student' }, { status: 500 })
   }
 }
 
@@ -69,10 +63,7 @@ export async function PUT(
     const { id } = await params
     const body = await req.json()
 
-    const existing = await db.student.findUnique({
-      where: { id },
-      select: { id: true, userId: true },
-    })
+    const existing = await db.student.findUnique({ where: { id } })
     if (!existing) {
       return Response.json({ error: 'Student not found' }, { status: 404 })
     }
@@ -84,12 +75,15 @@ export async function PUT(
       dob,
       mobile,
       email,
+      aadhaar,
       address,
+      image,
       admissionDate,
       status,
       password,
     } = body
 
+    // Update student
     const updated = await db.student.update({
       where: { id },
       data: {
@@ -99,33 +93,25 @@ export async function PUT(
         ...(dob !== undefined && { dob }),
         ...(mobile !== undefined && { mobile }),
         ...(email !== undefined && { email: String(email).toLowerCase().trim() }),
+        ...(aadhaar !== undefined && { aadhaar }),
         ...(address !== undefined && { address }),
+        ...(image !== undefined && { image }),
         ...(admissionDate !== undefined && { admissionDate }),
         ...(status !== undefined && { status }),
       },
-      select: {
-        id: true,
-        userId: true,
-        accountNo: true,
-        studentName: true,
-        fatherName: true,
-        motherName: true,
-        dob: true,
-        mobile: true,
-        email: true,
-        address: true,
-        admissionDate: true,
-        status: true,
-        createdAt: true,
+      include: {
+        enrollments: { include: { course: true } },
       },
     })
 
+    // Update linked user (email, name, and optionally password)
     const userUpdate: any = {}
     if (email !== undefined) userUpdate.email = String(email).toLowerCase().trim()
+    if (studentName !== undefined) userUpdate.name = studentName
     if (password && String(password).trim().length >= 4) {
       userUpdate.password = hashPassword(String(password).trim())
     }
-    if (Object.keys(userUpdate).length > 0 && existing.userId) {
+    if (Object.keys(userUpdate).length > 0) {
       await db.user.update({
         where: { id: existing.userId },
         data: userUpdate,
@@ -133,12 +119,9 @@ export async function PUT(
     }
 
     return Response.json({ student: updated })
-  } catch (err: any) {
+  } catch (err) {
     console.error('PUT /api/students/[id] error:', err)
-    return Response.json(
-      { error: `Failed to update student: ${err?.message || 'Unknown error'}` },
-      { status: 500 }
-    )
+    return Response.json({ error: 'Failed to update student' }, { status: 500 })
   }
 }
 
@@ -155,26 +138,18 @@ export async function DELETE(
     }
 
     const { id } = await params
-    const existing = await db.student.findUnique({
-      where: { id },
-      select: { id: true, userId: true },
-    })
+
+    const existing = await db.student.findUnique({ where: { id } })
     if (!existing) {
       return Response.json({ error: 'Student not found' }, { status: 404 })
     }
 
-    if (existing.userId) {
-      await db.user.delete({ where: { id: existing.userId } })
-    } else {
-      await db.student.delete({ where: { id } })
-    }
+    // Cascade: deleting the User will cascade-delete the Student (per schema)
+    await db.user.delete({ where: { id: existing.userId } })
 
     return Response.json({ success: true })
-  } catch (err: any) {
+  } catch (err) {
     console.error('DELETE /api/students/[id] error:', err)
-    return Response.json(
-      { error: `Failed to delete student: ${err?.message || 'Unknown error'}` },
-      { status: 500 }
-    )
+    return Response.json({ error: 'Failed to delete student' }, { status: 500 })
   }
 }

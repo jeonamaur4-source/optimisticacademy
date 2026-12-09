@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getSessionFromRequest } from '@/lib/auth'
 
-// POST /api/certificates - Generate certificate for student+course
+// POST /api/certificates/auto-generate
+// ✅ NEW: Auto-generate certificate when student completes all exams
 export async function POST(req: NextRequest) {
   try {
     const session = await getSessionFromRequest(req)
@@ -11,8 +12,10 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json()
-    const { studentId, courseId, grade: customGrade, issueDate: customIssueDate } = body
+    const { studentId, courseId } = body
 
+    // Admin can generate for any student
+    // Student can only generate for themselves
     if (session.role === 'STUDENT' && studentId !== session.studentId) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
@@ -24,105 +27,112 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    // Get student info
     const student = await db.student.findUnique({
       where: { id: studentId },
-      include: { user: true },
+      include: { user: true }
     })
 
     if (!student) {
       return NextResponse.json({ error: 'Student not found' }, { status: 404 })
     }
 
+    // Get course info
     const course = await db.course.findUnique({
-      where: { id: courseId },
+      where: { id: courseId }
     })
 
     if (!course) {
       return NextResponse.json({ error: 'Course not found' }, { status: 404 })
     }
 
+    // Check if certificate already exists for this student+course
     const existingCert = await db.certificate.findFirst({
-      where: {
+      where: { 
         studentId,
         courseId,
-        status: { not: 'REVOKED' },
-      },
+        status: { not: 'REVOKED' }
+      }
     })
 
     if (existingCert) {
       return NextResponse.json({
         success: true,
         message: 'Certificate already exists',
-        certificate: existingCert,
+        certificate: existingCert
       })
     }
 
-    // Filter by exam.courseId inside top-level where (not inside include)
+    // Get all exam results for this student in this course
     const examResults = await db.examResult.findMany({
-      where: {
-        studentId,
-        exam: { courseId },
-      },
+      where: { studentId },
       include: {
         exam: {
-          include: { course: true },
-        },
-      },
+          where: { courseId },
+          include: { course: true }
+        }
+      }
     })
 
+    // Calculate grade based on scores
     let totalScore = 0
     let totalMarks = 0
 
-    examResults.forEach((result) => {
+    examResults.forEach(result => {
       if (result.exam) {
         totalScore += result.score || 0
         totalMarks += result.exam.totalMarks || 100
       }
     })
 
-    const overallPercentage = totalMarks > 0 ? (totalScore / totalMarks) * 100 : 100
+    const overallPercentage = totalMarks > 0 ? (totalScore / totalMarks) * 100 : 0
+    
+    // Determine grade
+    let grade = 'D'
+    if (overallPercentage >= 90) grade = 'A+'
+    else if (overallPercentage >= 80) grade = 'A'
+    else if (overallPercentage >= 70) grade = 'B+'
+    else if (overallPercentage >= 60) grade = 'B'
+    else if (overallPercentage >= 50) grade = 'C'
 
-    let grade = customGrade || 'D'
-    if (!customGrade) {
-      if (overallPercentage >= 90) grade = 'A+'
-      else if (overallPercentage >= 80) grade = 'A'
-      else if (overallPercentage >= 70) grade = 'B+'
-      else if (overallPercentage >= 60) grade = 'B'
-      else if (overallPercentage >= 50) grade = 'C'
-      else if (examResults.length === 0) grade = 'A+'
-    }
+    // Generate unique certificate number
+    const certPrefix = 'OPT'
+    const certNumber = `${certPrefix}${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 100).toString().padStart(2, '0')}`
 
-    const certNumber = `${new Date().getFullYear()}${Math.floor(
-      1000000000 + Math.random() * 9000000000
-    )}`
-
+    // Create certificate
     const certificate = await db.certificate.create({
       data: {
         studentId,
         courseId,
         certificateNo: certNumber,
-        issueDate: customIssueDate || new Date().toISOString().split('T')[0],
+        issueDate: new Date().toISOString().split('T')[0],
         grade,
         status: 'ISSUED',
-        template: 'default',
-      },
+        template: 'default'
+      }
     })
 
-    return NextResponse.json(
-      {
-        success: true,
-        message: 'Certificate generated successfully!',
-        certificate,
-        stats: {
-          totalExams: examResults.length,
-          totalScore,
-          totalMarks,
-          percentage: Math.round(overallPercentage),
-          grade,
-        },
-      },
-      { status: 201 }
-    )
+    console.log('[AUTO-CERT] Generated certificate:', {
+      certificateNo: certNumber,
+      student: student.studentName,
+      course: course.courseName,
+      grade,
+      overallPercentage: Math.round(overallPercentage)
+    })
+
+    return NextResponse.json({
+      success: true,
+      message: 'Certificate generated successfully!',
+      certificate,
+      stats: {
+        totalExams: examResults.length,
+        totalScore,
+        totalMarks,
+        percentage: Math.round(overallPercentage),
+        grade
+      }
+    }, { status: 201 })
+
   } catch (err: any) {
     console.error('[AUTO-CERT ERROR]:', err)
     return NextResponse.json(
@@ -144,7 +154,8 @@ export async function GET(req: NextRequest) {
     const studentId = searchParams.get('studentId')
 
     const where: any = {}
-
+    
+    // Students can only see their own certificates
     if (session.role === 'STUDENT') {
       where.studentId = session.studentId
     } else if (studentId) {
@@ -159,15 +170,16 @@ export async function GET(req: NextRequest) {
             id: true,
             studentName: true,
             accountNo: true,
-            email: true,
-          },
+            email: true
+          }
         },
-        course: true,
+        course: true
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: 'desc' }
     })
 
     return NextResponse.json({ certificates })
+
   } catch (err: any) {
     console.error('[CERT LIST ERROR]:', err)
     return NextResponse.json(

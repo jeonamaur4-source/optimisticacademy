@@ -11,9 +11,7 @@ export async function GET(req: NextRequest) {
     const courses = await db.course.findMany({
       orderBy: { courseName: 'asc' },
       include: {
-        _count: {
-          select: { enrollments: true, exams: true, videos: true },
-        },
+        _count: { select: { enrollments: true, exams: true, videos: true } },
       },
     })
 
@@ -47,11 +45,14 @@ export async function POST(req: NextRequest) {
     if (!courseGroup || !courseName || duration === undefined) {
       return Response.json(
         { error: 'courseGroup, courseName, and duration are required' },
-        { status: 400 }
+        { status: 400 },
       )
     }
 
-    const modulesStr = typeof modules === 'string' ? modules : JSON.stringify(modules || [])
+    // Ensure modules is a JSON string
+    const modulesStr =
+      typeof modules === 'string' ? modules : JSON.stringify(modules || [])
+
     const existing = await db.course.findUnique({ where: { courseName } })
     if (existing) {
       return Response.json({ error: 'Course name already exists' }, { status: 409 })

@@ -10,11 +10,6 @@ export type SessionUser = {
   studentId?: string
 }
 
-const SESSION_SECRET =
-  process.env.SESSION_SECRET ||
-  process.env.NEXTAUTH_SECRET ||
-  'optimistic-academy-session-secret'
-
 // Simple hash function (not crypto-secure but sufficient for demo)
 export function hashPassword(password: string): string {
   return crypto.createHash('sha256').update(password).digest('hex')
@@ -27,77 +22,43 @@ export function verifyPassword(password: string, hashed: string): boolean {
 const SESSION_COOKIE = 'toa_session'
 const SESSION_DURATION = 7 * 24 * 60 * 60 * 1000 // 7 days
 
-function signToken(payloadB64: string): string {
-  return crypto.createHmac('sha256', SESSION_SECRET).update(payloadB64).digest('hex')
-}
-
-function encodeSessionToken(user: SessionUser): string {
-  const payload = {
-    ...user,
-    exp: Date.now() + SESSION_DURATION,
-  }
-  const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url')
-  const sig = signToken(payloadB64)
-  return `${payloadB64}.${sig}`
-}
-
-function decodeSessionToken(token: string | undefined): SessionUser | null {
-  if (!token) return null
-  const parts = token.split('.')
-  if (parts.length !== 2) return null
-  const [payloadB64, sig] = parts
-  const expectedSig = signToken(payloadB64)
-  if (sig.length !== expectedSig.length) return null
-  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) return null
-
-  try {
-    const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'))
-    if (!parsed || typeof parsed !== 'object') return null
-    if (typeof parsed.exp === 'number' && parsed.exp < Date.now()) return null
-    if (!parsed.id || !parsed.email || !parsed.role) return null
-    return {
-      id: String(parsed.id),
-      email: String(parsed.email),
-      name: String(parsed.name || parsed.email),
-      role: parsed.role === 'ADMIN' ? 'ADMIN' : 'STUDENT',
-      studentId: parsed.studentId ? String(parsed.studentId) : undefined,
-    }
-  } catch {
-    return null
-  }
-}
-
 export async function createSession(user: SessionUser): Promise<string> {
-  return encodeSessionToken(user)
+  const token = crypto.randomBytes(32).toString('hex')
+  await db.session.create({
+    data: {
+      token,
+      userId: user.id,
+      role: user.role,
+      studentId: user.studentId || null,
+      expiresAt: new Date(Date.now() + SESSION_DURATION),
+    },
+  })
+  return token
 }
 
 export async function getSession(token: string | undefined): Promise<SessionUser | null> {
-  const decoded = decodeSessionToken(token)
-  if (!decoded) return null
-
-  // If user exists in DB, refresh basic fields safely; if DB lookup fails, still allow valid signed token
-  try {
-    if ((db as any)?.user?.findUnique) {
-      const dbUser = await (db as any).user.findUnique({ where: { id: decoded.id } })
-      if (dbUser) {
-        return {
-          id: dbUser.id,
-          email: dbUser.email,
-          name: dbUser.name || decoded.name,
-          role: dbUser.role === 'ADMIN' ? 'ADMIN' : 'STUDENT',
-          studentId: decoded.studentId,
-        }
-      }
-    }
-  } catch {
-    // ignore transient DB errors so session doesn't break
+  if (!token) return null
+  const session = await db.session.findUnique({
+    where: { token },
+    include: { user: true },
+  })
+  if (!session) return null
+  if (session.expiresAt < new Date()) {
+    await db.session.delete({ where: { id: session.id } }).catch(() => {})
+    return null
   }
-
-  return decoded
+  return {
+    id: session.user.id,
+    email: session.user.email,
+    name: session.user.name,
+    role: session.user.role as 'ADMIN' | 'STUDENT',
+    studentId: session.studentId || undefined,
+  }
 }
 
-export async function destroySession(_token: string | undefined): Promise<void> {
-  // Stateless signed cookie session is cleared via clearSessionCookie
+export async function destroySession(token: string | undefined): Promise<void> {
+  if (!token) return
+  await db.session.deleteMany({ where: { token } }).catch(() => {})
 }
 
 export async function getSessionFromRequest(req: NextRequest): Promise<SessionUser | null> {
