@@ -65,12 +65,9 @@ export async function POST(req: NextRequest) {
 
     // Get all exam results for this student in this course
     const examResults = await db.examResult.findMany({
-      where: { studentId },
+      where: { studentId, exam: { courseId } },
       include: {
-        exam: {
-          where: { courseId },
-          include: { course: true }
-        }
+        exam: { include: { course: true } }
       }
     })
 
