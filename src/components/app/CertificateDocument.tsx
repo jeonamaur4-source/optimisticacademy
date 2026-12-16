@@ -17,6 +17,25 @@ type CertificateData = {
   image?: string | null
 }
 
+// Course period (admission date + course duration), shown in the certificate paragraph
+function getCoursePeriod(admissionDate?: string | null, durationDays?: number | string | null): { from: string; to: string } | null {
+  if (!admissionDate) return null
+  const text = String(admissionDate).trim()
+  let start: Date | null = null
+  const m = text.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (m) {
+    start = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
+  } else {
+    const d = new Date(text)
+    if (!isNaN(d.getTime())) start = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
+  }
+  if (!start || isNaN(start.getTime())) return null
+  const end = new Date(start.getTime() + (Number(durationDays) || 0) * 86400000)
+  const fmt = (d: Date) =>
+    `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`
+  return { from: fmt(start), to: fmt(end) }
+}
+
 const SITE_URL = 'https://theoptimisticacademy.in'
 
 export const CertificateDocument = forwardRef<
@@ -33,8 +52,10 @@ export const CertificateDocument = forwardRef<
     certificateNo,
     accountNo,
     issueDate,
+    admissionDate,
     image,
   } = data
+  const period = getCoursePeriod(admissionDate, duration)
 
   const verifyUrl = `${SITE_URL}/?verify=${encodeURIComponent(certificateNo)}`
 
@@ -264,6 +285,11 @@ export const CertificateDocument = forwardRef<
             <span style={{ color: '#c0392b', fontWeight: 'bold' }}>
               {courseName}
             </span>
+            {period && (
+              <>
+                {' '}from <strong>{period.from}</strong> to <strong>{period.to}</strong>
+              </>
+            )}
             <br />
             (Duration: {duration} Days / {Math.round(duration / 30)} Months) and
             has been awarded Grade{' '}
