@@ -34,6 +34,25 @@ function qrUrl(data: string): string {
   return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=1&data=${encodeURIComponent(data)}`;
 }
 
+// Course period (admission date + course duration), shown in the certificate paragraph
+function coursePeriodHTML(admissionDate?: string | null, durationDays?: number | string | null): string {
+  if (!admissionDate) return ''
+  const text = String(admissionDate).trim()
+  let start: Date | null = null
+  const m = text.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (m) {
+    start = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
+  } else {
+    const d = new Date(text)
+    if (!isNaN(d.getTime())) start = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
+  }
+  if (!start || isNaN(start.getTime())) return ''
+  const end = new Date(start.getTime() + (Number(durationDays) || 0) * 86400000)
+  const fmt = (d: Date) =>
+    `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`
+  return ` from <strong>${fmt(start)}</strong> to <strong>${fmt(end)}</strong>`
+}
+
 export function generateCertificateHTML(data: CertificateData): string {
   const base = getBaseUrl();
   const logoSrc = `${base}${LOGO_URL}`;
@@ -306,7 +325,7 @@ export function generateCertificateHTML(data: CertificateData): string {
         <p class="cert-intro">This is to certify that</p>
         <div><span class="cert-student-name">${data.studentName}</span></div>
         <p class="cert-body-text">
-          S/o, D/o <strong>${data.fatherName}</strong> has successfully completed the <strong>${data.courseGroup}</strong> course in <span class="cert-course-name">${data.courseName}</span><br />(Duration: ${data.duration} Days / ${Math.round(data.duration / 30)} Months) and has been awarded Grade <span class="cert-grade-text">${data.grade}</span>.
+          S/o, D/o <strong>${data.fatherName}</strong> has successfully completed the <strong>${data.courseGroup}</strong> course in <span class="cert-course-name">${data.courseName}</span>${coursePeriodHTML(data.admissionDate, data.duration)}<br />(Duration: ${data.duration} Days / ${Math.round(data.duration / 30)} Months) and has been awarded Grade <span class="cert-grade-text">${data.grade}</span>.
         </p>
         <p class="cert-body-text">
           This certificate is awarded in recognition of successful completion of the course requirements as set forth by <strong>The Optimistic Academy</strong>.
